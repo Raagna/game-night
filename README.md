@@ -128,6 +128,7 @@ A map game for 1 to 10 players. Each round, a clue for a place in the world show
 - **The reveal**: the map flies to the real place, every pin drops in with its player's name, and a line runs from each pin to the answer along the shortest route over the globe. The side panel lists everyone closest first, with their distance and points, and each phone shows its own result.
 - **Scoring**: up to 1,000 points a round, falling off smoothly with distance: anything within a short distance of the spot (25 km on the World map, 8 km on the USA and Canada maps) scores the full 1,000, and the scores fall off faster on the smaller maps. The closest pin earns 100 more (shared on a tie; only when two or more pins are down). A pin that isn't locked in when the clock runs out still counts.
 - **Maps**: World (126 places), USA (48) and Canada (38), 212 in all, in `src/pindrop/places.json`. Every clue was written for this project and each place has its own coordinates and a difficulty.
+- **Photo clues** (on by default; "Photo clues" in setup): PHOTO_COUNT of the 212 places come with a freely licensed photo from [Wikimedia Commons](https://commons.wikimedia.org), chosen so it doesn't name the place. On the TV it's pinned to the map sheet while pins go in, then moves into the clue's postcard at the reveal; on phones it's a strip above the map that opens full size when tapped. Each photo shows its credit (photographer, licence, Wikimedia Commons) small under it, and the photos load from Wikimedia while you play, so none are stored here. `scripts/build-pindrop-photos.py` rebuilds `src/pindrop/photos.json` through the Wikidata and Commons APIs. A place without a photo plays as a text clue.
 - **Settings**: 5, 8 or 12 rounds; 30, 45, 60 or 90 seconds a pin; Easy, Mixed (easier places first, harder ones later) or Hard; distances in kilometres or miles (miles by default on the USA map). Places played recently on this TV come up last.
 - **Practice round** (on by default, off on Play again): one easy practice place, with tips on the TV and every phone. Nothing scores. With a host, the host can skip it; without one, players vote on their phones and it skips once more than half of them want to.
 - **With a host**, the controller shows the answer from the start, and the host reveals early and moves to the next round. **Without one**, the reveal comes when everyone has locked in or the clock runs out, and the next round starts by itself 18 seconds later. Either way, players only ever move their own pin.
@@ -227,7 +228,7 @@ src/                  React client
   tongue/             Tip of the Tongue screens, styles and its word pack (words.json)
   budget/             Word Budget screens and styles (its cards come from tongue/words.json)
   herring/            Red Herring screens, styles, sounds, lab tasks and pictograms (icons.jsx)
-  pindrop/            Pin Drop screens, the map, styles and its places (places.json)
+  pindrop/            Pin Drop screens, the map, styles, its places (places.json) and photo clues (photos.json)
   minds/              Great Minds screens, styles, sounds and its prompt pack (prompts.json)
   FastMoney.jsx       Fast Money finale
   BoardEditor.jsx     custom board editor
@@ -270,6 +271,7 @@ scripts/
   check-wheel-puzzles.mjs   checks the Spin & Solve puzzle packs (npm run check:puzzles)
   build-fan-puzzles.mjs     rebuilds public/data/puzzles-fans.json from answers collected from wheeloffortuneanswer.com
   build-openprices-pack.py  rebuilds the Price Check packs from the Open Prices API (--country US or CA)
+  build-pindrop-photos.py   rebuilds Pin Drop's photo clues (src/pindrop/photos.json) from Wikidata and Wikimedia Commons
 docs/
   wheel-of-fortune-plan.md  the Spin & Solve design: rules, server state, socket events and screens
   tutorial.md               how a game adds a practice round (tutorial): steps, skip events and the coach banner
@@ -287,7 +289,7 @@ docs/
 - Fib or Fact uses the same built-in Jeopardy clues. Its sounds are synthesized in `src/fib/sounds.js` and are original.
 - Price Check's prices come from [Open Prices](https://prices.openfoodfacts.org), an Open Food Facts project, under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/); the pack built from it is released under the same licence. Product photos are from Open Food Facts under CC BY-SA. The showcase prices in `src/price/showcase.json` are our own estimates, for the US and for Canada. See [CREDITS.md](CREDITS.md).
 - The Tip of the Tongue word pack in `src/tongue/words.json` was written for this project.
-- Pin Drop's clues in `src/pindrop/places.json` were written for this project. Its map is NASA GIBS Blue Marble imagery with OpenStreetMap borders (© OpenStreetMap contributors, ODbL), drawn with Leaflet (BSD-2-Clause); see [CREDITS.md](CREDITS.md).
+- Pin Drop's clues in `src/pindrop/places.json` were written for this project. Its map is NASA GIBS Blue Marble imagery with OpenStreetMap borders (© OpenStreetMap contributors, ODbL), drawn with Leaflet (BSD-2-Clause). Its photo clues are freely licensed photos from [Wikimedia Commons](https://commons.wikimedia.org), hotlinked and credited to their photographers under each photo; see [CREDITS.md](CREDITS.md).
 - The Great Minds prompts in `src/minds/prompts.json` were written for this project, and its sounds are synthesized in `src/minds/sounds.js`. It uses the Fredoka font (SIL Open Font License), bundled from the `@fontsource/fredoka` package; see [CREDITS.md](CREDITS.md).
 - Game Night is a fan project and isn't affiliated with *Jeopardy!*, *Family Feud*, *Wheel of Fortune*, *The Price Is Right* or their owners.
 - The repository has no licence file yet, so no licence is granted for the code.

@@ -1,0 +1,1703 @@
+{
+ "about": "Photo clues for Pin Drop, hotlinked from Wikimedia Commons: a thumbnail and its credit (author, licence and the file's page) for each place in places.json that has a suitable freely licensed photo. Built by scripts/build-pindrop-photos.py; rebuild with it rather than editing by hand.",
+ "source": "Wikimedia Commons (https://commons.wikimedia.org), found through Wikidata",
+ "built": "2026-11-25",
+ "thumbWidth": 960,
+ "photos": {
+  "w-eiffel-tower": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Tour_Eiffel_Wikimedia_Commons.jpg/960px-Tour_Eiffel_Wikimedia_Commons.jpg",
+   "width": 960,
+   "height": 1777,
+   "page": "https://commons.wikimedia.org/wiki/File:Tour_Eiffel_Wikimedia_Commons.jpg",
+   "author": "Benh LIEU SONG",
+   "license": "Public domain"
+  },
+  "w-statue-of-liberty": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/Statue_of_Liberty_and_a_sightseeing_boat%2C_Liberty_Island%2C_New_York.jpg/960px-Statue_of_Liberty_and_a_sightseeing_boat%2C_Liberty_Island%2C_New_York.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Statue_of_Liberty_and_a_sightseeing_boat,_Liberty_Island,_New_York.jpg",
+   "author": "Christian David",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-great-pyramid-of-giza": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Great_Pyramid_of_Giza_-_Pyramid_of_Khufu.jpg/960px-Great_Pyramid_of_Giza_-_Pyramid_of_Khufu.jpg",
+   "width": 960,
+   "height": 540,
+   "page": "https://commons.wikimedia.org/wiki/File:Great_Pyramid_of_Giza_-_Pyramid_of_Khufu.jpg",
+   "author": "Douwe C. van der Zee",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-taj-mahal": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bd/Taj_Mahal%2C_Agra%2C_India_edit3.jpg/960px-Taj_Mahal%2C_Agra%2C_India_edit3.jpg",
+   "width": 960,
+   "height": 664,
+   "page": "https://commons.wikimedia.org/wiki/File:Taj_Mahal,_Agra,_India_edit3.jpg",
+   "author": "Taj_Mahal,_Agra,_India_edit2.jpg : Yann ; edited by King of Hearts derivative w…",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-sydney-opera-house": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/Sydney_Opera_House_Sails.jpg/960px-Sydney_Opera_House_Sails.jpg",
+   "width": 960,
+   "height": 635,
+   "page": "https://commons.wikimedia.org/wiki/File:Sydney_Opera_House_Sails.jpg",
+   "author": "No machine-readable author provided. Roybb95~commonswiki assumed (based on copy…",
+   "license": "CC BY-SA 3.0"
+  },
+  "w-machu-picchu": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/Machu_Picchu%2C_2023_%28012%29.jpg/960px-Machu_Picchu%2C_2023_%28012%29.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Machu_Picchu,_2023_(012).jpg",
+   "author": "Draceane",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-mount-everest": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d1/Mount_Everest_as_seen_from_Drukair2_PLW_edit.jpg/960px-Mount_Everest_as_seen_from_Drukair2_PLW_edit.jpg",
+   "width": 960,
+   "height": 522,
+   "page": "https://commons.wikimedia.org/wiki/File:Mount_Everest_as_seen_from_Drukair2_PLW_edit.jpg",
+   "author": "Mount_Everest_as_seen_from_Drukair2.jpg : shrimpo1967 derivative work: Papa Lim…",
+   "license": "CC BY-SA 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "w-the-colosseum": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Colosseo_2020.jpg/960px-Colosseo_2020.jpg",
+   "width": 960,
+   "height": 673,
+   "page": "https://commons.wikimedia.org/wiki/File:Colosseo_2020.jpg",
+   "author": "FeaturedPics",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-christ-the-redeemer": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4f/Christ_the_Redeemer_-_Cristo_Redentor.jpg/960px-Christ_the_Redeemer_-_Cristo_Redentor.jpg",
+   "width": 960,
+   "height": 1439,
+   "page": "https://commons.wikimedia.org/wiki/File:Christ_the_Redeemer_-_Cristo_Redentor.jpg",
+   "author": "Arne Müseler",
+   "license": "CC BY-SA 3.0 de",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/deed.en"
+  },
+  "w-the-great-wall-at-badaling": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/c/c4/GreatWall_Badaling.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:GreatWall_Badaling.jpg",
+   "author": "DF08 at English Wikipedia",
+   "license": "Public domain"
+  },
+  "w-big-ben": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/Elizabeth_Tower_and_the_north_front_of_the_Palace_of_Westminster%2C_London.jpg/960px-Elizabeth_Tower_and_the_north_front_of_the_Palace_of_Westminster%2C_London.jpg",
+   "width": 960,
+   "height": 1707,
+   "page": "https://commons.wikimedia.org/wiki/File:Elizabeth_Tower_and_the_north_front_of_the_Palace_of_Westminster,_London.jpg",
+   "author": "Christian David",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-tokyo": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/Skyscrapers_of_Shinjuku_2009_January_%28revised%29.jpg/960px-Skyscrapers_of_Shinjuku_2009_January_%28revised%29.jpg",
+   "width": 960,
+   "height": 525,
+   "page": "https://commons.wikimedia.org/wiki/File:Skyscrapers_of_Shinjuku_2009_January_(revised).jpg",
+   "author": "Morio",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-stonehenge": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Stonehenge_Total.jpg/960px-Stonehenge_Total.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Stonehenge_Total.jpg",
+   "author": "Stefan Kühn",
+   "license": "CC BY-SA 3.0"
+  },
+  "w-leaning-tower-of-pisa": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Campanile_D%C3%B4me_-_Pise_%28IT52%29_-_2022-08-31_-_20.jpg/960px-Campanile_D%C3%B4me_-_Pise_%28IT52%29_-_2022-08-31_-_20.jpg",
+   "width": 960,
+   "height": 2129,
+   "page": "https://commons.wikimedia.org/wiki/File:Campanile_D%C3%B4me_-_Pise_(IT52)_-_2022-08-31_-_20.jpg",
+   "author": "Chabe01",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-uluru": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/30/Sunset_at_Uluru_on_July_30%2C_2005.jpg/960px-Sunset_at_Uluru_on_July_30%2C_2005.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Sunset_at_Uluru_on_July_30,_2005.jpg",
+   "author": "Thomas Schoch",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-mount-fuji": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Kodaki_fuji_frm_shojinko_refurb.jpg/960px-Kodaki_fuji_frm_shojinko_refurb.jpg",
+   "width": 960,
+   "height": 642,
+   "page": "https://commons.wikimedia.org/wiki/File:Kodaki_fuji_frm_shojinko_refurb.jpg",
+   "author": "名古屋太郎, (edited by Hannes_24 )",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-the-acropolis": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Athen%2C_Altes_Akropolismuseum%2C_Dach_2015-09.jpg/960px-Athen%2C_Altes_Akropolismuseum%2C_Dach_2015-09.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Athen,_Altes_Akropolismuseum,_Dach_2015-09.jpg",
+   "author": "HerrAdams",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-mount-kilimanjaro": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/51/Mt._Kilimanjaro_12.2006.jpg/960px-Mt._Kilimanjaro_12.2006.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Mt._Kilimanjaro_12.2006.jpg",
+   "author": "Unknown author",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-venice": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/Venizi_-_lanscape_from_San_Giorgio_Maggiore.jpg/960px-Venizi_-_lanscape_from_San_Giorgio_Maggiore.jpg",
+   "width": 960,
+   "height": 184,
+   "page": "https://commons.wikimedia.org/wiki/File:Venizi_-_lanscape_from_San_Giorgio_Maggiore.jpg",
+   "author": "Pierbou",
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "w-burj-khalifa": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/43/Dubai_skyline_2015_%28crop%29.jpg/960px-Dubai_skyline_2015_%28crop%29.jpg",
+   "width": 960,
+   "height": 726,
+   "page": "https://commons.wikimedia.org/wiki/File:Dubai_skyline_2015_(crop).jpg",
+   "author": "Tim.Reckmann",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-red-square": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/Kremlin_and_Red_Square.1.jpg/960px-Kremlin_and_Red_Square.1.jpg",
+   "width": 960,
+   "height": 638,
+   "page": "https://commons.wikimedia.org/wiki/File:Kremlin_and_Red_Square.1.jpg",
+   "author": "mos.ru",
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  "w-loch-ness": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/51/LochNessUrquhart.jpg/960px-LochNessUrquhart.jpg",
+   "width": 960,
+   "height": 636,
+   "page": "https://commons.wikimedia.org/wiki/File:LochNessUrquhart.jpg",
+   "author": "Sam Fentress",
+   "license": "CC BY-SA 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "w-victoria-falls": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/Cataratas_Victoria%2C_Zambia-Zimbabue%2C_2018-07-27%2C_DD_05.jpg/960px-Cataratas_Victoria%2C_Zambia-Zimbabue%2C_2018-07-27%2C_DD_05.jpg",
+   "width": 960,
+   "height": 548,
+   "page": "https://commons.wikimedia.org/wiki/File:Cataratas_Victoria,_Zambia-Zimbabue,_2018-07-27,_DD_05.jpg",
+   "author": "Diego Delso",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-hong-kong": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b3/Hong_Kong_from_Victoria_Peak1.jpg/960px-Hong_Kong_from_Victoria_Peak1.jpg",
+   "width": 960,
+   "height": 460,
+   "page": "https://commons.wikimedia.org/wiki/File:Hong_Kong_from_Victoria_Peak1.jpg",
+   "author": "Mustang Joe",
+   "license": "CC0"
+  },
+  "w-petra": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/The_Treasury%2C_Petra%2C_Jordan5.jpg/960px-The_Treasury%2C_Petra%2C_Jordan5.jpg",
+   "width": 960,
+   "height": 1586,
+   "page": "https://commons.wikimedia.org/wiki/File:The_Treasury,_Petra,_Jordan5.jpg",
+   "author": "Diego Delso",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-angel-falls": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/SaltoAngel4.jpg/960px-SaltoAngel4.jpg",
+   "width": 960,
+   "height": 1443,
+   "page": "https://commons.wikimedia.org/wiki/File:SaltoAngel4.jpg",
+   "author": "Paulo Capiotti",
+   "license": "CC BY-SA 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "w-iguazu-falls": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/Aerial_Foz_de_Igua%C3%A7u_26_Nov_2005.jpg/960px-Aerial_Foz_de_Igua%C3%A7u_26_Nov_2005.jpg",
+   "width": 960,
+   "height": 592,
+   "page": "https://commons.wikimedia.org/wiki/File:Aerial_Foz_de_Igua%C3%A7u_26_Nov_2005.jpg",
+   "author": "Mariordo (Mario Roberto Durán Ortiz)",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-easter-island-rapa-nui": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8e/Easter_Island_5.jpg/960px-Easter_Island_5.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Easter_Island_5.jpg",
+   "author": "kallerna",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-the-dead-sea": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/21/Dead_Sea_by_David_Shankbone.jpg/960px-Dead_Sea_by_David_Shankbone.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Dead_Sea_by_David_Shankbone.jpg",
+   "author": "David Shankbone",
+   "license": "CC BY-SA 3.0"
+  },
+  "w-table-mountain": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/Table_Mountain_DanieVDM.jpg/960px-Table_Mountain_DanieVDM.jpg",
+   "width": 960,
+   "height": 628,
+   "page": "https://commons.wikimedia.org/wiki/File:Table_Mountain_DanieVDM.jpg",
+   "author": "Danie van der Merwe from Cape Town, South Africa",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "w-chichen-itza": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/51/Chichen_Itza_3.jpg/960px-Chichen_Itza_3.jpg",
+   "width": 960,
+   "height": 511,
+   "page": "https://commons.wikimedia.org/wiki/File:Chichen_Itza_3.jpg",
+   "author": "Daniel Schwen",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-sagrada-familia": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/SF_maig_2026.jpg/960px-SF_maig_2026.jpg",
+   "width": 960,
+   "height": 663,
+   "page": "https://commons.wikimedia.org/wiki/File:SF_maig_2026.jpg",
+   "author": "Canaan",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-neuschwanstein-castle": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Neuschwanstein_Castle_2024-02.jpg/960px-Neuschwanstein_Castle_2024-02.jpg",
+   "width": 960,
+   "height": 654,
+   "page": "https://commons.wikimedia.org/wiki/File:Neuschwanstein_Castle_2024-02.jpg",
+   "author": "Wilfredor",
+   "license": "CC0"
+  },
+  "w-the-matterhorn": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Cervino_cloud.jpg/960px-Cervino_cloud.jpg",
+   "width": 960,
+   "height": 1280,
+   "page": "https://commons.wikimedia.org/wiki/File:Cervino_cloud.jpg",
+   "author": "Gianluca Miscione",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-mont-saint-michel": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d1/Mont_St_Michel_3%2C_Brittany%2C_France_-_July_2011.jpg/960px-Mont_St_Michel_3%2C_Brittany%2C_France_-_July_2011.jpg",
+   "width": 960,
+   "height": 681,
+   "page": "https://commons.wikimedia.org/wiki/File:Mont_St_Michel_3,_Brittany,_France_-_July_2011.jpg",
+   "author": "Diliff",
+   "license": "Public domain"
+  },
+  "w-santorini-oia": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/Greece_Santorini_Oia_Coast_by_day.JPG/960px-Greece_Santorini_Oia_Coast_by_day.JPG",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Greece_Santorini_Oia_Coast_by_day.JPG",
+   "author": "Meersan",
+   "license": "CC BY-SA 3.0"
+  },
+  "w-ha-long-bay": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e4/Halong_ensemble_%28colour_corrected%29.jpg/960px-Halong_ensemble_%28colour_corrected%29.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Halong_ensemble_(colour_corrected).jpg",
+   "author": "Thierry Borie colour adjusted by Lycaon",
+   "license": "Public domain"
+  },
+  "w-pompeii": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Pompeii_%284873744179%29.jpg/960px-Pompeii_%284873744179%29.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Pompeii_(4873744179).jpg",
+   "author": "Glen Scarborough from The Central Coast, Australia",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "w-hagia-sophia": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Hagia_Sophia_Mars_2013.jpg/960px-Hagia_Sophia_Mars_2013.jpg",
+   "width": 960,
+   "height": 641,
+   "page": "https://commons.wikimedia.org/wiki/File:Hagia_Sophia_Mars_2013.jpg",
+   "author": "Arild Vågen",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-buenos-aires": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Vista_a%C3%A9rea_de_la_Plaza_del_Congreso_10.jpg/960px-Vista_a%C3%A9rea_de_la_Plaza_del_Congreso_10.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Vista_a%C3%A9rea_de_la_Plaza_del_Congreso_10.jpg",
+   "author": "ProtoplasmaKid",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-lake-baikal": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/Olkhon_Island_and_Lake_Baikal.jpg/960px-Olkhon_Island_and_Lake_Baikal.jpg",
+   "width": 960,
+   "height": 1444,
+   "page": "https://commons.wikimedia.org/wiki/File:Olkhon_Island_and_Lake_Baikal.jpg",
+   "author": "Jason Rogers",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "w-bora-bora": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/Bora_Bora_%2816542797633%29.jpg/960px-Bora_Bora_%2816542797633%29.jpg",
+   "width": 960,
+   "height": 512,
+   "page": "https://commons.wikimedia.org/wiki/File:Bora_Bora_(16542797633).jpg",
+   "author": "The TerraMar Project",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "w-singapore": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Raffles_Place.jpg/960px-Raffles_Place.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Raffles_Place.jpg",
+   "author": "Ramir Borja .",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-reykjavik": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Reykjav%C3%ADk_5545_%28cropped%29.JPG/960px-Reykjav%C3%ADk_5545_%28cropped%29.JPG",
+   "width": 960,
+   "height": 478,
+   "page": "https://commons.wikimedia.org/wiki/File:Reykjav%C3%ADk_5545_(cropped).JPG",
+   "author": "Hedwig Storch",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-ushuaia": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Ushuaia_aerial_panorama.jpg/960px-Ushuaia_aerial_panorama.jpg",
+   "width": 960,
+   "height": 520,
+   "page": "https://commons.wikimedia.org/wiki/File:Ushuaia_aerial_panorama.jpg",
+   "author": "Deensel",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "w-vatican-city": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/0_Basilique_Saint-Pierre_-_Rome_%281%29.JPG/960px-0_Basilique_Saint-Pierre_-_Rome_%281%29.JPG",
+   "width": 960,
+   "height": 639,
+   "page": "https://commons.wikimedia.org/wiki/File:0_Basilique_Saint-Pierre_-_Rome_(1).JPG",
+   "author": "Jean-Pol GRANDMONT",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-monaco": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Panorama_von_Monaco-La_Turbie.jpg/960px-Panorama_von_Monaco-La_Turbie.jpg",
+   "width": 960,
+   "height": 491,
+   "page": "https://commons.wikimedia.org/wiki/File:Panorama_von_Monaco-La_Turbie.jpg",
+   "author": "Tobi 87",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-panama-canal-miraflores-locks": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3b/Panama_%284160689064%29.jpg/960px-Panama_%284160689064%29.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Panama_(4160689064).jpg",
+   "author": "Javier Losa",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "w-lake-titicaca": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Isla_Taquile%2C_2023_%28038%29.jpg/960px-Isla_Taquile%2C_2023_%28038%29.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Isla_Taquile,_2023_(038).jpg",
+   "author": "Draceane",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-serengeti": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/Eastern_Serengeti_2012_05_31_2828_%287522638524%29.jpg/960px-Eastern_Serengeti_2012_05_31_2828_%287522638524%29.jpg",
+   "width": 960,
+   "height": 643,
+   "page": "https://commons.wikimedia.org/wiki/File:Eastern_Serengeti_2012_05_31_2828_(7522638524).jpg",
+   "author": "Harvey Barrison from Massapequa, NY, USA",
+   "license": "CC BY-SA 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "w-marrakesh": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/Djemaa_el_Fna%2C_evening.JPG/960px-Djemaa_el_Fna%2C_evening.JPG",
+   "width": 960,
+   "height": 615,
+   "page": "https://commons.wikimedia.org/wiki/File:Djemaa_el_Fna,_evening.JPG",
+   "author": "Donar Reiskoffer",
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "w-jerusalems-old-city": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4d/Dome_of_the_Rock_by_Peter_Mulligan.jpg/960px-Dome_of_the_Rock_by_Peter_Mulligan.jpg",
+   "width": 960,
+   "height": 622,
+   "page": "https://commons.wikimedia.org/wiki/File:Dome_of_the_Rock_by_Peter_Mulligan.jpg",
+   "author": "Peter Mulligan",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "w-golden-temple": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4d/Hamandir_Sahib_%28Golden_Temple%29.jpg/960px-Hamandir_Sahib_%28Golden_Temple%29.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Hamandir_Sahib_(Golden_Temple).jpg",
+   "author": "This picture has been taken by Oleg Yunakov . Contact e-mail: yunakov gmail.com…",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-komodo-island": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e3/Komodo_Island_north_aerial.jpg/960px-Komodo_Island_north_aerial.jpg",
+   "width": 960,
+   "height": 639,
+   "page": "https://commons.wikimedia.org/wiki/File:Komodo_Island_north_aerial.jpg",
+   "author": "jon hanson from London",
+   "license": "CC BY-SA 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "w-forbidden-city": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/23/Hall_of_Supreme_Harmony_%2820241127120000%29.jpg/960px-Hall_of_Supreme_Harmony_%2820241127120000%29.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Hall_of_Supreme_Harmony_(20241127120000).jpg",
+   "author": "N509FZ",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-terracotta-army": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/88/51714-Terracota-Army.jpg/960px-51714-Terracota-Army.jpg",
+   "width": 960,
+   "height": 636,
+   "page": "https://commons.wikimedia.org/wiki/File:51714-Terracota-Army.jpg",
+   "author": "xiquinhosilva",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "w-potala-palace": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4f/Potala.jpg/960px-Potala.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Potala.jpg",
+   "author": "Ondřej Žváček",
+   "license": "CC BY 2.5",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.5"
+  },
+  "w-hiroshima-peace-memorial": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/77/Genbaku_Dome04-r.JPG/960px-Genbaku_Dome04-r.JPG",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Genbaku_Dome04-r.JPG",
+   "author": "Oilstreet",
+   "license": "CC BY 2.5",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.5"
+  },
+  "w-fushimi-inari-shrine": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Fushimiinari-taisha%2C_naihaiden-1.jpg/960px-Fushimiinari-taisha%2C_naihaiden-1.jpg",
+   "width": 960,
+   "height": 636,
+   "page": "https://commons.wikimedia.org/wiki/File:Fushimiinari-taisha,_naihaiden-1.jpg",
+   "author": "Saigen Jiro",
+   "license": "CC0"
+  },
+  "w-cappadocia-goreme": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5d/G%C3%B6reme_town_and_valley_2015.JPG/960px-G%C3%B6reme_town_and_valley_2015.JPG",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:G%C3%B6reme_town_and_valley_2015.JPG",
+   "author": "MusikAnimal",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-dubrovnik": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/The_walls_of_the_fortress_and_View_of_the_old_city._panorama.jpg/960px-The_walls_of_the_fortress_and_View_of_the_old_city._panorama.jpg",
+   "width": 960,
+   "height": 596,
+   "page": "https://commons.wikimedia.org/wiki/File:The_walls_of_the_fortress_and_View_of_the_old_city._panorama.jpg",
+   "author": "Zysko serhii",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-bran-castle": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/Bran_Castle_TB1.jpg/960px-Bran_Castle_TB1.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Bran_Castle_TB1.jpg",
+   "author": "Todor Bozhinov",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-brandenburg-gate": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/Brandenburger_Tor_morgens.jpg/960px-Brandenburger_Tor_morgens.jpg",
+   "width": 960,
+   "height": 641,
+   "page": "https://commons.wikimedia.org/wiki/File:Brandenburger_Tor_morgens.jpg",
+   "author": "Thomas Wolf , www.foto-tw.de",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-cliffs-of-moher": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/Ireland_Cliffs_of_Moher_BW_2025-09-11_14-27-51.jpg/960px-Ireland_Cliffs_of_Moher_BW_2025-09-11_14-27-51.jpg",
+   "width": 960,
+   "height": 540,
+   "page": "https://commons.wikimedia.org/wiki/File:Ireland_Cliffs_of_Moher_BW_2025-09-11_14-27-51.jpg",
+   "author": "Berthold Werner",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-giants-causeway": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0a/Giant%27s_Causeway_%2836834542085%29.jpg/960px-Giant%27s_Causeway_%2836834542085%29.jpg",
+   "width": 960,
+   "height": 648,
+   "page": "https://commons.wikimedia.org/wiki/File:Giant%27s_Causeway_(36834542085).jpg",
+   "author": "Lindy Buckley from Nanjing, China",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "w-the-alhambra": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Alhambra_detail.jpg/960px-Alhambra_detail.jpg",
+   "width": 960,
+   "height": 651,
+   "page": "https://commons.wikimedia.org/wiki/File:Alhambra_detail.jpg",
+   "author": "Jebulon",
+   "license": "CC0"
+  },
+  "w-santa-claus-village": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/ba/Santa_Land_Rovaniemi_Arctic_Circle1.jpg/960px-Santa_Land_Rovaniemi_Arctic_Circle1.jpg",
+   "width": 960,
+   "height": 540,
+   "page": "https://commons.wikimedia.org/wiki/File:Santa_Land_Rovaniemi_Arctic_Circle1.jpg",
+   "author": "Tom Corser",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-hermitage-museum": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/Winter_Palace_Panorama_4.jpg/960px-Winter_Palace_Panorama_4.jpg",
+   "width": 960,
+   "height": 345,
+   "page": "https://commons.wikimedia.org/wiki/File:Winter_Palace_Panorama_4.jpg",
+   "author": "Florstein ( Telegram: WikiPhoto.Space )",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-hobbiton": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/89/Hobbit_holes_reflected_in_water.jpg/960px-Hobbit_holes_reflected_in_water.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Hobbit_holes_reflected_in_water.jpg",
+   "author": "Jackie.lck ( photos · photo sets )",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "w-mexico-city": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Sobrevuelos_CDMX_HJ2A5091_%2840386338731%29.jpg/960px-Sobrevuelos_CDMX_HJ2A5091_%2840386338731%29.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Sobrevuelos_CDMX_HJ2A5091_(40386338731).jpg",
+   "author": "Gobierno CDMX",
+   "license": "CC0"
+  },
+  "w-teotihuacan": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/ZA77_Teotihuac%C3%A1n_edo_de_mex_Herberto_de_la_rosa.jpg/960px-ZA77_Teotihuac%C3%A1n_edo_de_mex_Herberto_de_la_rosa.jpg",
+   "width": 960,
+   "height": 638,
+   "page": "https://commons.wikimedia.org/wiki/File:ZA77_Teotihuac%C3%A1n_edo_de_mex_Herberto_de_la_rosa.jpg",
+   "author": "Hdlrosa",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-havana": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3b/Cuba_libre_%286941395159%29.jpg/960px-Cuba_libre_%286941395159%29.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Cuba_libre_(6941395159).jpg",
+   "author": "Christopher Michel",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "w-nazca-lines": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/20/L%C3%ADneas_de_Nazca%2C_Nazca%2C_Per%C3%BA%2C_2015-07-29%2C_DD_58.JPG/960px-L%C3%ADneas_de_Nazca%2C_Nazca%2C_Per%C3%BA%2C_2015-07-29%2C_DD_58.JPG",
+   "width": 960,
+   "height": 570,
+   "page": "https://commons.wikimedia.org/wiki/File:L%C3%ADneas_de_Nazca,_Nazca,_Per%C3%BA,_2015-07-29,_DD_58.JPG",
+   "author": "Diego Delso",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-abu-simbel": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/Gro%C3%9Fer_Tempel_%28Abu_Simbel%29_31.jpg/960px-Gro%C3%9Fer_Tempel_%28Abu_Simbel%29_31.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Gro%C3%9Fer_Tempel_(Abu_Simbel)_31.jpg",
+   "author": "Olaf Tausch",
+   "license": "Public domain"
+  },
+  "w-valley-of-the-kings": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/0/0c/Luxor%2C_Tal_der_K%C3%B6nige_%281995%2C_860x605%29.jpg",
+   "width": 960,
+   "height": 675,
+   "page": "https://commons.wikimedia.org/wiki/File:Luxor,_Tal_der_K%C3%B6nige_(1995,_860x605).jpg",
+   "author": "Fotograf/Photographer: Peter J. Bubenik (1995)",
+   "license": "CC BY-SA 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "w-mount-etna": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b5/View_of_Mount_Etna_from_Reggio_Calabria_-_Italy_-_10_Feb._2017_-_%281%29.jpg/960px-View_of_Mount_Etna_from_Reggio_Calabria_-_Italy_-_10_Feb._2017_-_%281%29.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:View_of_Mount_Etna_from_Reggio_Calabria_-_Italy_-_10_Feb._2017_-_(1).jpg",
+   "author": "Jacopo Werther",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-mont-blanc": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/31/Panorama_of_Mont_Blanc_du_Tacul%2C_Mont_Maudit_and_Mont_Blanc_from_Aiguille_du_Midi%2C_Chamonix%2C_Haute-Savoie.jpg/960px-Panorama_of_Mont_Blanc_du_Tacul%2C_Mont_Maudit_and_Mont_Blanc_from_Aiguille_du_Midi%2C_Chamonix%2C_Haute-Savoie.jpg",
+   "width": 960,
+   "height": 320,
+   "page": "https://commons.wikimedia.org/wiki/File:Panorama_of_Mont_Blanc_du_Tacul,_Mont_Maudit_and_Mont_Blanc_from_Aiguille_du_Midi,_Chamonix,_Haute-Savoie.jpg",
+   "author": "Christian David",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-mount-ararat": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/NEO_ararat_big.jpg/960px-NEO_ararat_big.jpg",
+   "width": 960,
+   "height": 616,
+   "page": "https://commons.wikimedia.org/wiki/File:NEO_ararat_big.jpg",
+   "author": "NASA/JSC",
+   "license": "Public domain"
+  },
+  "w-stratford-upon-avon": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/Shakespeare%27s_Birthplace%2C_Stratford-upon-Avon_-_Sept_2012.jpg/960px-Shakespeare%27s_Birthplace%2C_Stratford-upon-Avon_-_Sept_2012.jpg",
+   "width": 960,
+   "height": 641,
+   "page": "https://commons.wikimedia.org/wiki/File:Shakespeare%27s_Birthplace,_Stratford-upon-Avon_-_Sept_2012.jpg",
+   "author": "Diliff",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-salzburg": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Salzburg_Altstadt_vom_M%C3%B6nchsberg.jpg/960px-Salzburg_Altstadt_vom_M%C3%B6nchsberg.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Salzburg_Altstadt_vom_M%C3%B6nchsberg.jpg",
+   "author": "Photo: Andreas Praefcke",
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "w-porto": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/55/O_Porto_%28visto_da_Ponte_Dom_Luis_I%29.jpg/960px-O_Porto_%28visto_da_Ponte_Dom_Luis_I%29.jpg",
+   "width": 960,
+   "height": 643,
+   "page": "https://commons.wikimedia.org/wiki/File:O_Porto_(visto_da_Ponte_Dom_Luis_I).jpg",
+   "author": "Rititaneves",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-hamburg": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Hamburg_view_St._Nikolai.jpg/960px-Hamburg_view_St._Nikolai.jpg",
+   "width": 960,
+   "height": 635,
+   "page": "https://commons.wikimedia.org/wiki/File:Hamburg_view_St._Nikolai.jpg",
+   "author": "kallerna",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-challenger-deep": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/Challenger_Deep_Dive_071222_by_V_Vescovo_in_DSV_Limiting_Factor_-_Southern_Wall_of_Western_Pool.jpg/960px-Challenger_Deep_Dive_071222_by_V_Vescovo_in_DSV_Limiting_Factor_-_Southern_Wall_of_Western_Pool.jpg",
+   "width": 960,
+   "height": 1280,
+   "page": "https://commons.wikimedia.org/wiki/File:Challenger_Deep_Dive_071222_by_V_Vescovo_in_DSV_Limiting_Factor_-_Southern_Wall_of_Western_Pool.jpg",
+   "author": "Vlvescovo",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-lalibela": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Bete_Giyorgis_01.jpg/960px-Bete_Giyorgis_01.jpg",
+   "width": 960,
+   "height": 677,
+   "page": "https://commons.wikimedia.org/wiki/File:Bete_Giyorgis_01.jpg",
+   "author": "Bernard Gagnon",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-la-paz": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/La_Paz-center.jpg/960px-La_Paz-center.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:La_Paz-center.jpg",
+   "author": "Unknown author",
+   "license": "CC BY-SA 3.0"
+  },
+  "w-cape-horn": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/00_4479_Cape_Horn.jpg/960px-00_4479_Cape_Horn.jpg",
+   "width": 960,
+   "height": 638,
+   "page": "https://commons.wikimedia.org/wiki/File:00_4479_Cape_Horn.jpg",
+   "author": "W. Bulach",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-salar-de-uyuni": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/95/Salar_de_Uyuni_-_panoramio_%2810%29.jpg/960px-Salar_de_Uyuni_-_panoramio_%2810%29.jpg",
+   "width": 960,
+   "height": 639,
+   "page": "https://commons.wikimedia.org/wiki/File:Salar_de_Uyuni_-_panoramio_(10).jpg",
+   "author": "Pavel Špindler",
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "w-teatro-amazonas": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a6/Teatro_Amazonas_Atualmente_01.jpg/960px-Teatro_Amazonas_Atualmente_01.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Teatro_Amazonas_Atualmente_01.jpg",
+   "author": "Karine Hermes",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-avenue-of-the-baobabs": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e4/Baobab_Avenue_Morondava_Madagascar_-_panoramio.jpg/960px-Baobab_Avenue_Morondava_Madagascar_-_panoramio.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Baobab_Avenue_Morondava_Madagascar_-_panoramio.jpg",
+   "author": "Hiroki Ogawa",
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "w-persepolis": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/3/39/Gate_of_All_Nations%2C_Persepolis.jpg",
+   "width": 960,
+   "height": 627,
+   "page": "https://commons.wikimedia.org/wiki/File:Gate_of_All_Nations,_Persepolis.jpg",
+   "author": "Alborzagros",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-varanasi": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/79/Varanasi%2C_India%2C_Varanasi_skyline_in_the_evening.jpg/960px-Varanasi%2C_India%2C_Varanasi_skyline_in_the_evening.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Varanasi,_India,_Varanasi_skyline_in_the_evening.jpg",
+   "author": "Vyacheslav Argenberg",
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  "w-sigiriya": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/4/4c/Beauty_of_Sigiriya_by_Binuka.jpg",
+   "width": 960,
+   "height": 639,
+   "page": "https://commons.wikimedia.org/wiki/File:Beauty_of_Sigiriya_by_Binuka.jpg",
+   "author": "Binuka poojan",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-borobudur": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Borobudur-Temple-Park_Indonesia_Stupas-of-Borobudur-12.jpg/960px-Borobudur-Temple-Park_Indonesia_Stupas-of-Borobudur-12.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Borobudur-Temple-Park_Indonesia_Stupas-of-Borobudur-12.jpg",
+   "author": "CEphoto, Uwe Aranas",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-pamukkale": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/PAMUKKALE_-_panoramio.jpg/960px-PAMUKKALE_-_panoramio.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:PAMUKKALE_-_panoramio.jpg",
+   "author": "Юрій Хижняк (YuraHiz…",
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "w-geirangerfjord": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/16/Fiordo_de_Geiranger_desde_Flydalsjuvet%2C_Noruega%2C_2019-09-07%2C_DD_61.jpg/960px-Fiordo_de_Geiranger_desde_Flydalsjuvet%2C_Noruega%2C_2019-09-07%2C_DD_61.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Fiordo_de_Geiranger_desde_Flydalsjuvet,_Noruega,_2019-09-07,_DD_61.jpg",
+   "author": "Diego Delso",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-north-cape-nordkapp": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/Cabo_Norte%2C_Noruega%2C_2019-09-03%2C_DD_16.jpg/960px-Cabo_Norte%2C_Noruega%2C_2019-09-03%2C_DD_16.jpg",
+   "width": 960,
+   "height": 1417,
+   "page": "https://commons.wikimedia.org/wiki/File:Cabo_Norte,_Noruega,_2019-09-03,_DD_16.jpg",
+   "author": "Diego Delso",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-svalbard-global-seed-vault": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Svalbard_Global_Seed_Vault_February_2025.jpg/960px-Svalbard_Global_Seed_Vault_February_2025.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Svalbard_Global_Seed_Vault_February_2025.jpg",
+   "author": "Michael Major for Crop Trust",
+   "license": "CC BY-SA 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "w-ilulissat-icefjord": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Greenland_1%2C_Harbour_of_Ilulissat.jpg/960px-Greenland_1%2C_Harbour_of_Ilulissat.jpg",
+   "width": 960,
+   "height": 654,
+   "page": "https://commons.wikimedia.org/wiki/File:Greenland_1,_Harbour_of_Ilulissat.jpg",
+   "author": "Vincent van Zeijst",
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "w-milford-sound": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/00_1371_New_Zealand_-_Milford_Sound.jpg/960px-00_1371_New_Zealand_-_Milford_Sound.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:00_1371_New_Zealand_-_Milford_Sound.jpg",
+   "author": "W. Bulach",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-funafuti": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Funafuti_township.jpg/960px-Funafuti_township.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Funafuti_township.jpg",
+   "author": "Davidarfonjones",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-quito": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/FACHADA_ASAMBLEA_NACIONAL._QUITO%2C_20_DE_FEBRERO_2020._01.jpg/960px-FACHADA_ASAMBLEA_NACIONAL._QUITO%2C_20_DE_FEBRERO_2020._01.jpg",
+   "width": 960,
+   "height": 468,
+   "page": "https://commons.wikimedia.org/wiki/File:FACHADA_ASAMBLEA_NACIONAL._QUITO,_20_DE_FEBRERO_2020._01.jpg",
+   "author": "Asamblea Nacional del Ecuador",
+   "license": "CC BY-SA 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "w-torres-del-paine": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b3/Parque_nacional_Torres_del_Paine%2C_2019_0485.jpg/960px-Parque_nacional_Torres_del_Paine%2C_2019_0485.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Parque_nacional_Torres_del_Paine,_2019_0485.jpg",
+   "author": "Draceane",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-perito-moreno-glacier": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c8/Perito_Moreno_Glacier_2023.jpg/960px-Perito_Moreno_Glacier_2023.jpg",
+   "width": 960,
+   "height": 411,
+   "page": "https://commons.wikimedia.org/wiki/File:Perito_Moreno_Glacier_2023.jpg",
+   "author": "Fernando",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-brasilia": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/Planalto_Central_%28cropped%29.jpg/960px-Planalto_Central_%28cropped%29.jpg",
+   "width": 960,
+   "height": 459,
+   "page": "https://commons.wikimedia.org/wiki/File:Planalto_Central_(cropped).jpg",
+   "author": "Arturdiasr",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-hallstatt": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b0/Hallstatt_-_Zentrum_.JPG/960px-Hallstatt_-_Zentrum_.JPG",
+   "width": 960,
+   "height": 663,
+   "page": "https://commons.wikimedia.org/wiki/File:Hallstatt_-_Zentrum_.JPG",
+   "author": "C.Stadler/Bwag",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-lake-bled": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Aerial_image_of_Lake_Bled_%28view_from_the_southwest%29.jpg/960px-Aerial_image_of_Lake_Bled_%28view_from_the_southwest%29.jpg",
+   "width": 960,
+   "height": 742,
+   "page": "https://commons.wikimedia.org/wiki/File:Aerial_image_of_Lake_Bled_(view_from_the_southwest).jpg",
+   "author": "Carsten Steger",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-meteora": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cc/00_0541_Kloster_Ag%C3%ADa_Tri%C3%A1da_%28Meteora%29_-_Griechenland.jpg/960px-00_0541_Kloster_Ag%C3%ADa_Tri%C3%A1da_%28Meteora%29_-_Griechenland.jpg",
+   "width": 960,
+   "height": 1440,
+   "page": "https://commons.wikimedia.org/wiki/File:00_0541_Kloster_Ag%C3%ADa_Tri%C3%A1da_(Meteora)_-_Griechenland.jpg",
+   "author": "W. Bulach",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-tigers-nest-monastery": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3a/Rinpung_Dzong_Paro_2007-11-11_CJF.JPG/960px-Rinpung_Dzong_Paro_2007-11-11_CJF.JPG",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Rinpung_Dzong_Paro_2007-11-11_CJF.JPG",
+   "author": "Christopher Fynn",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "w-great-blue-hole": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/6/61/Great_Blue_Hole.jpg",
+   "width": 960,
+   "height": 747,
+   "page": "https://commons.wikimedia.org/wiki/File:Great_Blue_Hole.jpg",
+   "author": "U.S. Geological Survey (USGS)",
+   "license": "Public domain"
+  },
+  "w-richat-structure": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/RichatStructure.jpg/960px-RichatStructure.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:RichatStructure.jpg",
+   "author": "Clemens Schmillen",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-k2": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/Chogori.jpg/960px-Chogori.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Chogori.jpg",
+   "author": "Zacharie Grossen",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "w-llanfairpwllgwyngyll": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/6/65/Llanfair_Pwllgwyngyll_roofscape_%282%29_-_geograph.org.uk_-_1058335.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Llanfair_Pwllgwyngyll_roofscape_(2)_-_geograph.org.uk_-_1058335.jpg",
+   "author": "Robin Drayton",
+   "license": "CC BY-SA 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "w-krakatoa": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/Rakata-1.JPG/960px-Rakata-1.JPG",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Rakata-1.JPG",
+   "author": "Lord Mountbatten",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "u-grand-canyon": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/af/Grand_Canyon_view_from_Pima_Point_2010.jpg/960px-Grand_Canyon_view_from_Pima_Point_2010.jpg",
+   "width": 960,
+   "height": 1445,
+   "page": "https://commons.wikimedia.org/wiki/File:Grand_Canyon_view_from_Pima_Point_2010.jpg",
+   "author": "Chensiyuan",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "u-golden-gate-bridge": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/GoldenGateBridge-001.jpg/960px-GoldenGateBridge-001.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:GoldenGateBridge-001.jpg",
+   "author": "Rich Niewiroski Jr.",
+   "license": "CC BY 2.5",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.5"
+  },
+  "u-mount-rushmore": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/Mount_Rushmore_detail_view_%28100MP%29.jpg/960px-Mount_Rushmore_detail_view_%28100MP%29.jpg",
+   "width": 960,
+   "height": 653,
+   "page": "https://commons.wikimedia.org/wiki/File:Mount_Rushmore_detail_view_(100MP).jpg",
+   "author": "Thomas Wolf , www.foto-tw.de",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "u-the-las-vegas-strip": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Las_Vegas_63.jpg/960px-Las_Vegas_63.jpg",
+   "width": 960,
+   "height": 638,
+   "page": "https://commons.wikimedia.org/wiki/File:Las_Vegas_63.jpg",
+   "author": "Lasvegaslover",
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "u-space-needle": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/Seattle%2C_October_6%2C_2023_-_60.jpg/960px-Seattle%2C_October_6%2C_2023_-_60.jpg",
+   "width": 960,
+   "height": 1280,
+   "page": "https://commons.wikimedia.org/wiki/File:Seattle,_October_6,_2023_-_60.jpg",
+   "author": "Another Believer",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "u-old-faithful": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/51/Yellowstone_National_Park_%28WY%2C_USA%29%2C_Old_Faithful_Geyser_--_2022_--_2599.jpg/960px-Yellowstone_National_Park_%28WY%2C_USA%29%2C_Old_Faithful_Geyser_--_2022_--_2599.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Yellowstone_National_Park_(WY,_USA),_Old_Faithful_Geyser_--_2022_--_2599.jpg",
+   "author": "Dietmar Rabich",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "u-the-white-house": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/af/WhiteHouseSouthFacade.JPG/960px-WhiteHouseSouthFacade.JPG",
+   "width": 960,
+   "height": 711,
+   "page": "https://commons.wikimedia.org/wiki/File:WhiteHouseSouthFacade.JPG",
+   "author": "This image or media was taken or created by Matt H. Wade . To see his entire po…",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "u-times-square": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/New_york_times_square-terabass.jpg/960px-New_york_times_square-terabass.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:New_york_times_square-terabass.jpg",
+   "author": "Terabass",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "u-niagara-falls": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/Niagara_Falls_USA_Canada_from_Skylon_Tower_on_2002-05-28%2C_full_size.jpg/960px-Niagara_Falls_USA_Canada_from_Skylon_Tower_on_2002-05-28%2C_full_size.jpg",
+   "width": 960,
+   "height": 240,
+   "page": "https://commons.wikimedia.org/wiki/File:Niagara_Falls_USA_Canada_from_Skylon_Tower_on_2002-05-28,_full_size.jpg",
+   "author": "Robert F. Tobler",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "u-kennedy-space-center": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9b/Aerial_View_of_Launch_Complex_39.jpg/960px-Aerial_View_of_Launch_Complex_39.jpg",
+   "width": 960,
+   "height": 612,
+   "page": "https://commons.wikimedia.org/wiki/File:Aerial_View_of_Launch_Complex_39.jpg",
+   "author": "NASA",
+   "license": "Public domain"
+  },
+  "u-pearl-harbor": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c8/Aerial_view_of_Pearl_Harbor_on_1_June_1986_%286422248%29.jpg/960px-Aerial_view_of_Pearl_Harbor_on_1_June_1986_%286422248%29.jpg",
+   "width": 960,
+   "height": 642,
+   "page": "https://commons.wikimedia.org/wiki/File:Aerial_view_of_Pearl_Harbor_on_1_June_1986_(6422248).jpg",
+   "author": "PH1 Javner, U.S. Navy",
+   "license": "Public domain"
+  },
+  "u-detroit": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/Detroit_montage_2020.jpg/960px-Detroit_montage_2020.jpg",
+   "width": 960,
+   "height": 1182,
+   "page": "https://commons.wikimedia.org/wiki/File:Detroit_montage_2020.jpg",
+   "author": "User21343321",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "u-nashville": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/97/Nashville_from_Cumberland_River_September_2026_005.jpg/960px-Nashville_from_Cumberland_River_September_2026_005.jpg",
+   "width": 960,
+   "height": 540,
+   "page": "https://commons.wikimedia.org/wiki/File:Nashville_from_Cumberland_River_September_2026_005.jpg",
+   "author": "King of Hearts",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "u-gateway-arch": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b9/St_Louis_Gateway_Arch.jpg/960px-St_Louis_Gateway_Arch.jpg",
+   "width": 960,
+   "height": 744,
+   "page": "https://commons.wikimedia.org/wiki/File:St_Louis_Gateway_Arch.jpg",
+   "author": "Bev Sykes from Davis, CA, USA",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "u-french-quarter": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8f/French_Quarter%2C_looking_north_with_Mississippi_River_to_the_right_2011.jpg/960px-French_Quarter%2C_looking_north_with_Mississippi_River_to_the_right_2011.jpg",
+   "width": 960,
+   "height": 599,
+   "page": "https://commons.wikimedia.org/wiki/File:French_Quarter,_looking_north_with_Mississippi_River_to_the_right_2011.jpg",
+   "author": "Chris Litherland",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "u-half-dome": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/Yosemite_20_bg_090404.jpg/960px-Yosemite_20_bg_090404.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Yosemite_20_bg_090404.jpg",
+   "author": "Jon Sullivan",
+   "license": "Public domain"
+  },
+  "u-badwater-basin": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Boardwalk_at_Badwater_Basin%2C_Death_Valley_National_Park%2C_California.jpg/960px-Boardwalk_at_Badwater_Basin%2C_Death_Valley_National_Park%2C_California.jpg",
+   "width": 960,
+   "height": 320,
+   "page": "https://commons.wikimedia.org/wiki/File:Boardwalk_at_Badwater_Basin,_Death_Valley_National_Park,_California.jpg",
+   "author": "Christian David",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "u-denali": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/02/Wonder_Lake%2C_Denali2.jpg/960px-Wonder_Lake%2C_Denali2.jpg",
+   "width": 960,
+   "height": 700,
+   "page": "https://commons.wikimedia.org/wiki/File:Wonder_Lake,_Denali2.jpg",
+   "author": "You may select the license of your choice.",
+   "license": "CC BY-SA 3.0"
+  },
+  "u-liberty-bell": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/Liberty_Bell_2008.jpg/960px-Liberty_Bell_2008.jpg",
+   "width": 960,
+   "height": 1138,
+   "page": "https://commons.wikimedia.org/wiki/File:Liberty_Bell_2008.jpg",
+   "author": "Tony the Misfit on Flickr",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "u-boston-tea-party-site": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/Boston_Tea_Party_Currier_colored.jpg/960px-Boston_Tea_Party_Currier_colored.jpg",
+   "width": 960,
+   "height": 585,
+   "page": "https://commons.wikimedia.org/wiki/File:Boston_Tea_Party_Currier_colored.jpg",
+   "author": "Nathaniel Currier",
+   "license": "Public domain"
+  },
+  "u-kill-devil-hills": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/72/Wright_Brothers_National_Memorial_landscape.jpg/960px-Wright_Brothers_National_Memorial_landscape.jpg",
+   "width": 960,
+   "height": 507,
+   "page": "https://commons.wikimedia.org/wiki/File:Wright_Brothers_National_Memorial_landscape.jpg",
+   "author": "Yuming Huang",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "u-the-alamo": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/FalloftheAlamo.jpg/960px-FalloftheAlamo.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:FalloftheAlamo.jpg",
+   "author": "Robert Jenkins Onderdonk",
+   "license": "Public domain"
+  },
+  "u-roswell": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/20/Roswell_NM_Main_Street.jpg/960px-Roswell_NM_Main_Street.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Roswell_NM_Main_Street.jpg",
+   "author": "Phil Campbell",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "u-four-corners-monument": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/Flagpoles_and_access_walkway_at_the_Four_Corners_Monument%2C_Navajo_Nation.jpg/960px-Flagpoles_and_access_walkway_at_the_Four_Corners_Monument%2C_Navajo_Nation.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Flagpoles_and_access_walkway_at_the_Four_Corners_Monument,_Navajo_Nation.jpg",
+   "author": "Christian David",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "u-monument-valley": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/Monumentvalleyviewfromnorth.jpg/960px-Monumentvalleyviewfromnorth.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Monumentvalleyviewfromnorth.jpg",
+   "author": "Original uploader was Averette at en.wikipedia",
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "u-great-salt-lake": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/37/Great_Salt_Lake_by_Sentinel-2.jpg/960px-Great_Salt_Lake_by_Sentinel-2.jpg",
+   "width": 960,
+   "height": 915,
+   "page": "https://commons.wikimedia.org/wiki/File:Great_Salt_Lake_by_Sentinel-2.jpg",
+   "author": "Copernicus Sentinel-2, ESA",
+   "license": "CC BY-SA 3.0 igo",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/igo/deed.en"
+  },
+  "u-crater-lake": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/Day_181_-_Crater_Lake%2C_Oregon_%2818695528363%29.jpg/960px-Day_181_-_Crater_Lake%2C_Oregon_%2818695528363%29.jpg",
+   "width": 960,
+   "height": 362,
+   "page": "https://commons.wikimedia.org/wiki/File:Day_181_-_Crater_Lake,_Oregon_(18695528363).jpg",
+   "author": "Judy Gallagher",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "u-mount-st-helens": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/MSH82_st_helens_plume_from_harrys_ridge_05-19-82.jpg/960px-MSH82_st_helens_plume_from_harrys_ridge_05-19-82.jpg",
+   "width": 960,
+   "height": 649,
+   "page": "https://commons.wikimedia.org/wiki/File:MSH82_st_helens_plume_from_harrys_ridge_05-19-82.jpg",
+   "author": "Lyn Topinka",
+   "license": "Public domain"
+  },
+  "u-key-west": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/Key_west_2001.JPG/960px-Key_west_2001.JPG",
+   "width": 960,
+   "height": 547,
+   "page": "https://commons.wikimedia.org/wiki/File:Key_west_2001.JPG",
+   "author": "Tore Sætre",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "u-everglades": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Sunset_over_the_River_of_Grass%2C_NPSphoto%2C_G.Gardner_%289255157507%29.jpg/960px-Sunset_over_the_River_of_Grass%2C_NPSphoto%2C_G.Gardner_%289255157507%29.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Sunset_over_the_River_of_Grass,_NPSphoto,_G.Gardner_(9255157507).jpg",
+   "author": "Everglades NPS from Homestead, Florida, United States",
+   "license": "Public domain"
+  },
+  "u-gettysburg": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/99/Gettysburg_Today.jpg/960px-Gettysburg_Today.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Gettysburg_Today.jpg",
+   "author": "Unknown author",
+   "license": "CC BY-SA 3.0"
+  },
+  "u-lake-tahoe": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Tahoe_North_Shore_from_the_East_Shore.jpg/960px-Tahoe_North_Shore_from_the_East_Shore.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Tahoe_North_Shore_from_the_East_Shore.jpg",
+   "author": "Lara Farhadi",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "u-punxsutawney": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Punxsutawney%2C_Pennsylvania_%286940934566%29.jpg/960px-Punxsutawney%2C_Pennsylvania_%286940934566%29.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Punxsutawney,_Pennsylvania_(6940934566).jpg",
+   "author": "Doug Kerr from Albany, NY, United States",
+   "license": "CC BY-SA 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "u-johnson-space-center": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Aerial_View_of_the_Johnson_Space_Center_-_GPN-2000-001112.jpg/960px-Aerial_View_of_the_Johnson_Space_Center_-_GPN-2000-001112.jpg",
+   "width": 960,
+   "height": 960,
+   "page": "https://commons.wikimedia.org/wiki/File:Aerial_View_of_the_Johnson_Space_Center_-_GPN-2000-001112.jpg",
+   "author": "NASA",
+   "license": "Public domain"
+  },
+  "u-mount-whitney": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f9/Mount_Whitney_2003-03-25.jpg/960px-Mount_Whitney_2003-03-25.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Mount_Whitney_2003-03-25.jpg",
+   "author": "Geographer ( talk · contribs )",
+   "license": "CC BY 1.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/1.0"
+  },
+  "u-delicate-arch": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/Delicate_Arch_in_Arches_National_Park_3.jpg/960px-Delicate_Arch_in_Arches_National_Park_3.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Delicate_Arch_in_Arches_National_Park_3.jpg",
+   "author": "“Jon Zander ( Digon3 )”",
+   "license": "CC BY-SA 3.0"
+  },
+  "u-devils-tower": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Flaganddevilstower.jpg/960px-Flaganddevilstower.jpg",
+   "width": 960,
+   "height": 1344,
+   "page": "https://commons.wikimedia.org/wiki/File:Flaganddevilstower.jpg",
+   "author": "Ealdgyth",
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "u-mammoth-cave": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/61/Mammoth_Cave_tour.jpg/960px-Mammoth_Cave_tour.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Mammoth_Cave_tour.jpg",
+   "author": "Daniel Schwen",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "u-cadillac-mountain": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Cadillac_Mountain.jpg/960px-Cadillac_Mountain.jpg",
+   "width": 960,
+   "height": 702,
+   "page": "https://commons.wikimedia.org/wiki/File:Cadillac_Mountain.jpg",
+   "author": "The original uploader was NightThree at English Wikipedia .",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "u-utqiagvik": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/Barrow_Alaska.jpg/960px-Barrow_Alaska.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Barrow_Alaska.jpg",
+   "author": "Andrei from New York City/Juneau, U.S.A.",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "u-cliff-palace": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/00895_Mesa_Verde_National_Park_%28Colorado%2C_USA%29_-_Historische_Felsbehausungen.jpg/960px-00895_Mesa_Verde_National_Park_%28Colorado%2C_USA%29_-_Historische_Felsbehausungen.jpg",
+   "width": 960,
+   "height": 587,
+   "page": "https://commons.wikimedia.org/wiki/File:00895_Mesa_Verde_National_Park_(Colorado,_USA)_-_Historische_Felsbehausungen.jpg",
+   "author": "W. Bulach",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "u-meteor-crater": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/fd/Meteor_Crater_-_Arizona.jpg/960px-Meteor_Crater_-_Arizona.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Meteor_Crater_-_Arizona.jpg",
+   "author": "National Map Seamless Server",
+   "license": "Public domain"
+  },
+  "u-mackinac-island": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Mackinac_Island%27s_main_town%2C_looking_west._Transportation_on_the_island_is_by_horse%2C_bike%2C_or_foot..jpg/960px-Mackinac_Island%27s_main_town%2C_looking_west._Transportation_on_the_island_is_by_horse%2C_bike%2C_or_foot..jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Mackinac_Island%27s_main_town,_looking_west._Transportation_on_the_island_is_by_horse,_bike,_or_foot..jpg",
+   "author": "n8huckins",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "u-juneau": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e2/Queen_Elizabeth_%28ship%2C_2010%29_in_Juneau%2C_Alaska_2024-08-15.jpg/960px-Queen_Elizabeth_%28ship%2C_2010%29_in_Juneau%2C_Alaska_2024-08-15.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Queen_Elizabeth_(ship,_2010)_in_Juneau,_Alaska_2024-08-15.jpg",
+   "author": "Ifly6",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "c-cn-tower": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/CN_Tower_from_Puente_de_Luz%2C_Toronto%2C_Ontario%2C_2025-08-25_01.jpg/960px-CN_Tower_from_Puente_de_Luz%2C_Toronto%2C_Ontario%2C_2025-08-25_01.jpg",
+   "width": 960,
+   "height": 2446,
+   "page": "https://commons.wikimedia.org/wiki/File:CN_Tower_from_Puente_de_Luz,_Toronto,_Ontario,_2025-08-25_01.jpg",
+   "author": "Chris Woodrich",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "c-parliament-hill": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/32/Parliament_Hill%2C_Ottawa.jpg/960px-Parliament_Hill%2C_Ottawa.jpg",
+   "width": 960,
+   "height": 606,
+   "page": "https://commons.wikimedia.org/wiki/File:Parliament_Hill,_Ottawa.jpg",
+   "author": "David Samuel, User:Hellodavey1902",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "c-banff": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/Banff_Avenue_-_Cascade_Mountain01.jpg/960px-Banff_Avenue_-_Cascade_Mountain01.jpg",
+   "width": 960,
+   "height": 699,
+   "page": "https://commons.wikimedia.org/wiki/File:Banff_Avenue_-_Cascade_Mountain01.jpg",
+   "author": "Unknown author",
+   "license": "CC BY 2.5",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.5"
+  },
+  "c-old-quebec": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/18/Panorama_of_Quebec_City.jpg/960px-Panorama_of_Quebec_City.jpg",
+   "width": 960,
+   "height": 327,
+   "page": "https://commons.wikimedia.org/wiki/File:Panorama_of_Quebec_City.jpg",
+   "author": "Bernard Gagnon",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "c-calgary": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/04/PengrowthSaddledomeDay.jpg/960px-PengrowthSaddledomeDay.jpg",
+   "width": 960,
+   "height": 468,
+   "page": "https://commons.wikimedia.org/wiki/File:PengrowthSaddledomeDay.jpg",
+   "author": "Gorgo",
+   "license": "Public domain"
+  },
+  "c-stanley-park": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/06/Stanley_Park_SqueakyMarmot_December_17%2C_2006.jpg/960px-Stanley_Park_SqueakyMarmot_December_17%2C_2006.jpg",
+   "width": 960,
+   "height": 1280,
+   "page": "https://commons.wikimedia.org/wiki/File:Stanley_Park_SqueakyMarmot_December_17,_2006.jpg",
+   "author": "squeakymarmot",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "c-montreal": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/4/4f/Montreal-canada-parc-urban.jpg",
+   "width": 960,
+   "height": 506,
+   "page": "https://commons.wikimedia.org/wiki/File:Montreal-canada-parc-urban.jpg",
+   "author": "https://www.pxfuel.com/",
+   "license": "CC0"
+  },
+  "c-churchill": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/7/77/Otter_rapids.jpg",
+   "width": 960,
+   "height": 719,
+   "page": "https://commons.wikimedia.org/wiki/File:Otter_rapids.jpg",
+   "author": "Fremte at English Wikipedia",
+   "license": "CC BY 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "c-halifax": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Halifax_City_Hall%2C_summer_2014.jpg/960px-Halifax_City_Hall%2C_summer_2014.jpg",
+   "width": 960,
+   "height": 665,
+   "page": "https://commons.wikimedia.org/wiki/File:Halifax_City_Hall,_summer_2014.jpg",
+   "author": "WayeMason",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "c-whistler": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/fc/Autumn_colours_and_plenty_of_dogs_to_pet_%2837560004544%29.jpg/960px-Autumn_colours_and_plenty_of_dogs_to_pet_%2837560004544%29.jpg",
+   "width": 960,
+   "height": 721,
+   "page": "https://commons.wikimedia.org/wiki/File:Autumn_colours_and_plenty_of_dogs_to_pet_(37560004544).jpg",
+   "author": "Ruth Hartnup from Vancouver, Canada",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "c-victoria": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/51/Victoria_Montage_2020.jpg/960px-Victoria_Montage_2020.jpg",
+   "width": 960,
+   "height": 1506,
+   "page": "https://commons.wikimedia.org/wiki/File:Victoria_Montage_2020.jpg",
+   "author": "Allice Hunter",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "c-west-edmonton-mall": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/Shops_in_WEM.jpg/960px-Shops_in_WEM.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Shops_in_WEM.jpg",
+   "author": "Dylan Kereluk from White Rock, Canada",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "c-drumheller": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/Downtown_Drumheller%2C_Alberta.jpg/960px-Downtown_Drumheller%2C_Alberta.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Downtown_Drumheller,_Alberta.jpg",
+   "author": "Ken Eckert",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "c-winnipeg": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Winnipeg_skyline_%282025%29.jpg/960px-Winnipeg_skyline_%282025%29.jpg",
+   "width": 960,
+   "height": 584,
+   "page": "https://commons.wikimedia.org/wiki/File:Winnipeg_skyline_(2025).jpg",
+   "author": "Quintin Soloviev",
+   "license": "CC0"
+  },
+  "c-yellowknife": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e5/Downtown_Yellowknife_2.jpg/960px-Downtown_Yellowknife_2.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Downtown_Yellowknife_2.jpg",
+   "author": "User:Trevor MacInnis",
+   "license": "Public domain"
+  },
+  "c-hopewell-rocks": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/NB_-_Hopewell_Rocks1.jpg/960px-NB_-_Hopewell_Rocks1.jpg",
+   "width": 960,
+   "height": 623,
+   "page": "https://commons.wikimedia.org/wiki/File:NB_-_Hopewell_Rocks1.jpg",
+   "author": "Wladyslaw",
+   "license": "CC BY-SA 3.0"
+  },
+  "c-peggys-cove": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d6/Peggys_Cove_Harbour_01.jpg/960px-Peggys_Cove_Harbour_01.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Peggys_Cove_Harbour_01.jpg",
+   "author": "Aconcagua",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "c-cape-spear": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Originalcapespear.jpg/960px-Originalcapespear.jpg",
+   "width": 960,
+   "height": 946,
+   "page": "https://commons.wikimedia.org/wiki/File:Originalcapespear.jpg",
+   "author": "Unknown author",
+   "license": "Public domain"
+  },
+  "c-green-gables": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/4/4d/Green_Gables.jpg",
+   "width": 960,
+   "height": 584,
+   "page": "https://commons.wikimedia.org/wiki/File:Green_Gables.jpg",
+   "author": "No machine-readable author provided. JAKclapclap47 assumed (based on copyright…",
+   "license": "CC BY-SA 2.5",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5"
+  },
+  "c-kelowna": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Kelowna_Skyline.jpg/960px-Kelowna_Skyline.jpg",
+   "width": 960,
+   "height": 578,
+   "page": "https://commons.wikimedia.org/wiki/File:Kelowna_Skyline.jpg",
+   "author": "Darren Kirby ( bulliver )",
+   "license": "CC BY-SA 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "c-perce-rock": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/e/e3/Rocher_perce_gaspesie.jpg",
+   "width": 960,
+   "height": 663,
+   "page": "https://commons.wikimedia.org/wiki/File:Rocher_perce_gaspesie.jpg",
+   "author": "Unknown author",
+   "license": "CC BY-SA 2.5",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5"
+  },
+  "c-regina": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/4/48/Reginadowntown_%28cropped%29.png",
+   "width": 960,
+   "height": 426,
+   "page": "https://commons.wikimedia.org/wiki/File:Reginadowntown_(cropped).png",
+   "author": "28thegreat",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "c-sudbury": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/25/Sudbury_downtown.JPG/960px-Sudbury_downtown.JPG",
+   "width": 960,
+   "height": 592,
+   "page": "https://commons.wikimedia.org/wiki/File:Sudbury_downtown.JPG",
+   "author": "P199",
+   "license": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "c-whitehorse": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e3/Whitehorse%2C_Yukon_in_2019.jpg/960px-Whitehorse%2C_Yukon_in_2019.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Whitehorse,_Yukon_in_2019.jpg",
+   "author": "Louis White",
+   "license": "CC BY-SA 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "c-dawson-city": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/Dawson_Yukon_June_07.jpg/960px-Dawson_Yukon_June_07.jpg",
+   "width": 960,
+   "height": 652,
+   "page": "https://commons.wikimedia.org/wiki/File:Dawson_Yukon_June_07.jpg",
+   "author": "Dawsonesque at English Wikipedia",
+   "license": "CC BY-SA 3.0"
+  },
+  "c-lanse-aux-meadows": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/Authentic_Viking_recreation.jpg/960px-Authentic_Viking_recreation.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Authentic_Viking_recreation.jpg",
+   "author": "Dylan Kereluk from White Rock, Canada",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "c-point-pelee": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/Boardwalk_in_Pelee.JPG/960px-Boardwalk_in_Pelee.JPG",
+   "width": 960,
+   "height": 643,
+   "page": "https://commons.wikimedia.org/wiki/File:Boardwalk_in_Pelee.JPG",
+   "author": "Quozl ( talk )",
+   "license": "Public domain"
+  },
+  "c-tofino": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7d/Tofino.Vue_vers_l%27est.JPG/960px-Tofino.Vue_vers_l%27est.JPG",
+   "width": 960,
+   "height": 638,
+   "page": "https://commons.wikimedia.org/wiki/File:Tofino.Vue_vers_l%27est.JPG",
+   "author": "Olivier Lévy",
+   "license": "CC BY-SA 3.0"
+  },
+  "c-athabasca-glacier": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/Athabasca_Glacier_from_the_valley_floor%2C_Jasper_National_Park%2C_Alberta%2C_Canada.jpg/960px-Athabasca_Glacier_from_the_valley_floor%2C_Jasper_National_Park%2C_Alberta%2C_Canada.jpg",
+   "width": 960,
+   "height": 437,
+   "page": "https://commons.wikimedia.org/wiki/File:Athabasca_Glacier_from_the_valley_floor,_Jasper_National_Park,_Alberta,_Canada.jpg",
+   "author": "Ethan Sahagun",
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  "c-tadoussac": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/37/Tadoussac_-_Panorama_01.jpg/960px-Tadoussac_-_Panorama_01.jpg",
+   "width": 960,
+   "height": 408,
+   "page": "https://commons.wikimedia.org/wiki/File:Tadoussac_-_Panorama_01.jpg",
+   "author": "Selbymay",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "c-alert": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/NOAA_-_Alert_observatory.jpg/960px-NOAA_-_Alert_observatory.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:NOAA_-_Alert_observatory.jpg",
+   "author": "National Oceanic & Atmospheric Administration",
+   "license": "Public domain"
+  },
+  "c-lunenburg": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/16/Lunenburg_Aerial.jpg/960px-Lunenburg_Aerial.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:Lunenburg_Aerial.jpg",
+   "author": "Jvienneau",
+   "license": "CC BY-SA 3.0"
+  },
+  "c-head-smashed-in-buffalo-jump": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ad/Head-Smashed-In_Buffalo_Jump-27527-2.jpg/960px-Head-Smashed-In_Buffalo_Jump-27527-2.jpg",
+   "width": 960,
+   "height": 720,
+   "page": "https://commons.wikimedia.org/wiki/File:Head-Smashed-In_Buffalo_Jump-27527-2.jpg",
+   "author": "Ken Thomas",
+   "license": "Public domain"
+  },
+  "c-tuktoyaktuk": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/62/DEW_line_radar_station_at_Tuktoyaktuk.jpg/960px-DEW_line_radar_station_at_Tuktoyaktuk.jpg",
+   "width": 960,
+   "height": 640,
+   "page": "https://commons.wikimedia.org/wiki/File:DEW_line_radar_station_at_Tuktoyaktuk.jpg",
+   "author": "Ian Mackenzie from Ottawa, Canada",
+   "license": "CC BY 2.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "c-wawa": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/83/Wawa_ON_1.jpg/960px-Wawa_ON_1.jpg",
+   "width": 960,
+   "height": 484,
+   "page": "https://commons.wikimedia.org/wiki/File:Wawa_ON_1.jpg",
+   "author": "P199",
+   "license": "CC BY-SA 3.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "c-vegreville": {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/95/Vegreville_pysanka_August_2008.jpg/960px-Vegreville_pysanka_August_2008.jpg",
+   "width": 960,
+   "height": 643,
+   "page": "https://commons.wikimedia.org/wiki/File:Vegreville_pysanka_August_2008.jpg",
+   "author": "Myke2020 ( talk )",
+   "license": "Public domain"
+  }
+ }
+}

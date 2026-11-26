@@ -114,6 +114,26 @@ in this repository. GIBS needs no key and asks only that it be acknowledged:
 
 The map shows both credits in its corner. It carries no place names, so the clues can't be read off it.
 
+## Pin Drop photos
+
+Pin Drop's photo clues are freely licensed photos from [Wikimedia Commons](https://commons.wikimedia.org), each
+by the photographer named in its credit. `src/pindrop/photos.json` lists, for each place that has one, a
+thumbnail URL on `upload.wikimedia.org`, the author, the licence (CC0, public domain, CC BY or CC BY-SA, in the
+version the file gives) and a link to the file's page on Commons, where the full licence and description are. The
+photos are hotlinked: none is stored in this repository or changed in any way, and the browser loads each one
+from Wikimedia while the game is played (the 960 px thumbnail on the TV, the 500 px one on phones).
+
+Every photo shows its credit small under it on the TV and the phones ("Photo: author · licence · Wikimedia
+Commons"); at the reveal the licence and "Wikimedia Commons" link to the licence and the file's page. The setup
+screen credits Wikimedia Commons too, and its "Photo clues" option turns the photos off.
+
+`scripts/build-pindrop-photos.py` rebuilds the file: it finds each place's Wikidata item (searching Wikidata and
+English Wikipedia for the answer, and checking the item's coordinates against the place's), takes the item's main
+image, and keeps it when Commons says it is a JPEG, PNG or WebP photo at least 640 px wide under one of the licences
+above. Its `FILES` table swaps in another Commons file, or none, where the main image would give the answer away
+(a sign or caption naming the place) or isn't a photo. The data about which file goes with which place comes from
+Wikidata, which is CC0.
+
 ## Pin Drop places and look
 
 The clues in `src/pindrop/places.json` were written for this project. The coordinates are the well-known locations
