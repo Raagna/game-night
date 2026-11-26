@@ -453,11 +453,18 @@ process.on('SIGTERM', () => stop('SIGTERM')); process.on('SIGINT', () => stop('S
 
 // The host's key to a room. Only the screen that created it gets it (it's never in the public game), and only a
 // screen holding it can become the TV or the host controller, so knowing the room code isn't enough to run the game.
-const newHostToken = () => randomBytes(18).toString('base64url')
-function isHostToken(game, token) {
-  const given = Buffer.from(String(token || '')), expected = Buffer.from(game.hostToken)
+const newSecret = () => randomBytes(18).toString('base64url')
+function sameSecret(token, secret) {
+  if (typeof secret !== 'string') return false
+  const given = Buffer.from(String(token || '')), expected = Buffer.from(secret)
   return given.length === expected.length && timingSafeEqual(given, expected)
 }
+const isHostToken = (game, token) => sameSecret(token, game.hostToken)
+// Each player's key back into their own seat. Player IDs are in the public game (every phone sees them), so an ID
+// alone would let anyone in the room take over someone else's seat. The key goes only to that player's phone, and
+// lives in game.rejoinKeys rather than on the player, because the games send their players out as they are.
+function giveRejoinKey(game, playerId) { game.rejoinKeys ||= new Map(); game.rejoinKeys.set(playerId, newSecret()); return game.rejoinKeys.get(playerId) }
+const canRejoin = (game, playerId, key) => sameSecret(key, game.rejoinKeys?.get(playerId))
 // "Host controls on your phone": the TV shows a QR code the host's phone scans to become the controller. The TV is
 // in full view of the players, so the code doesn't carry the host key itself but a pairing token that works once,
 // for PAIR_TTL_MS. The phone trades it for the host key on host:join. One live pairing per room; a new one
@@ -468,8 +475,7 @@ const forgetPairing = (code) => pairings.delete(code)
 function takePairing(code, token) {
   const pairing = pairings.get(code); if (!pairing) return false
   if (pairing.expires <= Date.now()) { pairings.delete(code); return false }
-  const given = Buffer.from(String(token || '')), expected = Buffer.from(pairing.token)
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return false
+  if (!sameSecret(token, pairing.token)) return false
   pairings.delete(code); return true
 }
 
@@ -480,7 +486,7 @@ io.on('connection', (socket) => {
     let code; do { code = roomCode() } while (games.has(code) || closedGames.has(code))
     const mode = modeFor(config?.game)
     let game; try { game = mode ? mode.makeGame(code, config) : makeGame(code, config) } catch (error) { return ack?.({ ok: false, error: error.message }) }
-    game.hostSocketId = socket.id; game.hostToken = newHostToken(); game.lastActiveAt = Date.now(); games.set(code, game)
+    game.hostSocketId = socket.id; game.hostToken = newSecret(); game.lastActiveAt = Date.now(); games.set(code, game)
     socket.join(code); ack?.({ ok: true, code, hostToken: game.hostToken, game: publicGame(game) })
   })
   socket.on('host:close', ({ code } = {}, ack) => {
@@ -490,7 +496,7 @@ io.on('connection', (socket) => {
   socket.on('host:pair', async ({ code, hostToken } = {}, ack) => {
     const game = await findGame(code)
     if (!game || !isHostToken(game, hostToken)) return ack?.({ ok: false, error: 'Only the host’s screens can do that.' })
-    const token = newHostToken(); pairings.set(game.code, { token, expires: Date.now() + PAIR_TTL_MS })
+    const token = newSecret(); pairings.set(game.code, { token, expires: Date.now() + PAIR_TTL_MS })
     ack?.({ ok: true, pairToken: token, expiresIn: PAIR_TTL_MS })
   })
   socket.on('host:join', async ({ code, display, hostToken, pairToken } = {}, ack) => {
@@ -503,15 +509,16 @@ io.on('connection', (socket) => {
     if (paired) io.to(game.hostSocketId).emit('host:paired', { code: game.code })
     modeOf(game)?.hostJoined?.(game, socket)
   })
-  socket.on('player:join', async ({ code, name, returningPlayerId } = {}, ack) => {
+  socket.on('player:join', async ({ code, name, returningPlayerId, rejoinKey } = {}, ack) => {
     const game = await findGame(code)
     if (!game) return ack?.(wasClosed(code) ? { ok: false, closed: true, reason: closedReason(code), error: closedReason(code) === 'idle' ? 'This game was closed after hours without play. Ask for a new code.' : 'The host closed this game. Ask for the new code.' } : { ok: false, error: 'Game not found' })
-    const returning = game.players.get(returningPlayerId)
+    // Back into a seat only with that seat's key; a phone with just an ID joins as a new player (with a name) instead.
+    const returning = typeof returningPlayerId === 'string' && canRejoin(game, returningPlayerId, rejoinKey) ? game.players.get(returningPlayerId) : null
     if (returning) {
       cancelLeave(game.code, returning.id)
       returning.socketId = socket.id
       socket.join(game.code); socket.data.game = game.code; socket.data.player = returning.id
-      ack?.({ ok: true, playerId: returning.id, game: publicGame(game), rejoined: true }); emitGame(game)
+      ack?.({ ok: true, playerId: returning.id, rejoinKey, game: publicGame(game), rejoined: true }); emitGame(game)
       return
     }
     const mode = modeOf(game), maxPlayers = mode ? (mode.maxPlayers?.(game) ?? mode.MAX_PLAYERS) : MAX_PLAYERS
@@ -520,7 +527,7 @@ io.on('connection', (socket) => {
     const clean = String(name || '').trim().slice(0, 20); if (!clean) return ack?.({ ok: false, error: 'Enter a name' })
     const player = { id: randomUUID(), name: clean, score: 0, socketId: socket.id }
     game.players.set(player.id, player); mode?.playerJoined(game, player); socket.join(game.code); socket.data.game = game.code; socket.data.player = player.id
-    ack?.({ ok: true, playerId: player.id, game: publicGame(game) }); emitGame(game)
+    ack?.({ ok: true, playerId: player.id, rejoinKey: giveRejoinKey(game, player.id), game: publicGame(game) }); emitGame(game)
   })
   socket.on('host:action', ({ code, action, payload }) => {
     const game = games.get(code); if (!game || (game.hostSocketId !== socket.id && socket.data.controllerGame !== code)) return
@@ -578,7 +585,7 @@ io.on('connection', (socket) => {
     if (action === 'timeout') { const players=[...game.players.values()]; if(players.length){const low=Math.min(...players.map(p=>p.score)); const choices=players.filter(p=>p.score===low); const next=choices[Math.floor(Math.random()*choices.length)]; game.turnPlayerId=next.id; game.answeringPlayerId=game.activeQuestion?next.id:null; game.buzzerOpen=false; game.buzzedPlayer=null} }
     if (action === 'replay') {
       const reset = makeGame(game.code, { ...game.config, tutorial: false, roundNames: game.roundNames, fastMoney: game.fastMoneyClues ? { clues: game.fastMoneyClues } : null })
-      reset.hostSocketId = game.hostSocketId; reset.hostToken = game.hostToken
+      reset.hostSocketId = game.hostSocketId; reset.hostToken = game.hostToken; reset.rejoinKeys = game.rejoinKeys
       reset.players = game.players
       for (const player of reset.players.values()) player.score = 0
       games.set(game.code, reset)

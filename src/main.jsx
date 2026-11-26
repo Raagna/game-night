@@ -37,7 +37,8 @@ import { BudgetSetup, BudgetDisplay, BudgetPlayer, BudgetController, BudgetEnd }
 import { HerringSetup, HerringDisplay, HerringPlayer, HerringController, HerringEnd } from "./herring/RedHerring";
 import { PinDropSetup, PinDropDisplay, PinDropPlayer, PinDropController, PinDropEnd } from "./pindrop/PinDrop";
 
-const PLAYER_KEYS = ["playerId", "gameCode", "playerName"];
+// rejoinKey: this phone's private key back into its seat (the player ID alone is public; see player:join on the server).
+const PLAYER_KEYS = ["playerId", "rejoinKey", "gameCode", "playerName"];
 const clearPlayerSession = () => PLAYER_KEYS.forEach((key) => sessionStorage.removeItem(key));
 let dailyDoubleAudio, dailyDoubleStop;
 function playDailyDouble() { try { dailyDoubleAudio ||= new Audio(`${import.meta.env.BASE_URL}audio/daily-double.mp3`); clearTimeout(dailyDoubleStop); dailyDoubleAudio.pause(); dailyDoubleAudio.currentTime=0; dailyDoubleAudio.play().catch(()=>{}); dailyDoubleStop=setTimeout(()=>{ dailyDoubleAudio.pause(); dailyDoubleAudio.currentTime=0 },4000) } catch {} }
@@ -968,10 +969,10 @@ function Join({ onJoined, initialError, presetCode = "" }) {
   const join = (event) => {
     event.preventDefault();
     tone(1,.01,"sine",.001); setBusy(true); setError("");
-    socket.timeout(firstContactMs(8000)).emit("player:join", { code: code.trim(), name, returningPlayerId: sessionStorage.playerId }, (err, r) => {
+    socket.timeout(firstContactMs(8000)).emit("player:join", { code: code.trim(), name, returningPlayerId: sessionStorage.playerId, rejoinKey: sessionStorage.rejoinKey }, (err, r) => {
       setBusy(false);
       if (err) return setError("Couldn’t reach the game server. Check your connection and try again.");
-      if (r.ok) return onJoined(r.game, r.playerId);
+      if (r.ok) { sessionStorage.rejoinKey = r.rejoinKey; return onJoined(r.game, r.playerId); }
       setError(r.error === "Game not found" ? `There’s no game with the code ${code.trim() || "—"}. Check the code on the main screen.` : r.error);
       if (r.error === "Game not found") setEditCode(true);
     });
@@ -1188,7 +1189,7 @@ function App() {
       }
       const id = sessionStorage.playerId, code = sessionStorage.gameCode;
       if (!id || !code) return setRestoring(false);
-      socket.timeout(5000).emit("player:join", { code, returningPlayerId: id }, (err, r) => {
+      socket.timeout(5000).emit("player:join", { code, returningPlayerId: id, rejoinKey: sessionStorage.rejoinKey }, (err, r) => {
         if (err) return socket.disconnect().connect();
         if (r.ok && r.rejoined) { setPlayerId(r.playerId); setGame(r.game); }
         else {

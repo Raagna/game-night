@@ -38,7 +38,7 @@ async function room() {
   const tv = await connect(), created = await ask(tv, 'host:create', BOARD)
   const phone = await connect(), joined = await ask(phone, 'player:join', { code: created.code, name: 'Ana' })
   assert.ok(created.ok && joined.ok)
-  return { tv, phone, playerId: joined.playerId, ...created }
+  return { tv, phone, playerId: joined.playerId, rejoinKey: joined.rejoinKey, ...created }
 }
 
 describe('idle rooms', { concurrency: true }, () => {
@@ -85,11 +85,27 @@ describe('codes, player IDs and /lan', { concurrency: true }, () => {
       await ask(tv, 'host:close', { code })
     }
   })
-  test('player IDs are random UUIDs, and a phone rejoins with its own', async () => {
-    const { code, playerId } = await room()
+  test('player IDs are random UUIDs, and a phone rejoins with its own ID and rejoin key', async () => {
+    const { code, playerId, rejoinKey } = await room()
     assert.match(playerId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
-    const again = await ask(await connect(), 'player:join', { code, returningPlayerId: playerId })
-    assert.equal(again.ok, true); assert.equal(again.playerId, playerId)
+    assert.match(rejoinKey, /^[\w-]{24}$/)
+    const again = await ask(await connect(), 'player:join', { code, returningPlayerId: playerId, rejoinKey })
+    assert.equal(again.ok, true); assert.equal(again.rejoined, true); assert.equal(again.playerId, playerId)
+  })
+  test('someone else’s player ID isn’t enough to take their seat', async () => {
+    const { code, phone, playerId, rejoinKey } = await room()
+    const intruder = await connect()
+    for (const attempt of [{}, { rejoinKey: 'guess' }, { rejoinKey: rejoinKey.slice(0, -1) }, { rejoinKey: { length: 24 } }]) {
+      const reply = await ask(intruder, 'player:join', { code, returningPlayerId: playerId, ...attempt })
+      assert.equal(reply.ok, false); assert.equal(reply.error, 'Enter a name')
+    }
+    // With a name, the same phone joins as a new player of its own, and Ana keeps her seat on her own phone.
+    const joined = await ask(intruder, 'player:join', { code, name: 'Eve', returningPlayerId: playerId })
+    assert.ok(joined.ok && !joined.rejoined); assert.notEqual(joined.playerId, playerId); assert.notEqual(joined.rejoinKey, rejoinKey)
+    const ana = joined.game.players.find((player) => player.id === playerId)
+    assert.ok(ana.connected)
+    assert.ok(!JSON.stringify(joined.game).includes(rejoinKey), 'keys are never in the game state')
+    phone.close()
   })
   test('/lan answers on a home server', async () => {
     const reply = await (await fetch(`${SERVER_URL}/lan`)).json()

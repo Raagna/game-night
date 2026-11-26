@@ -53,7 +53,7 @@ const names = (game, ids) => { const list = ids.map((id) => nameOf(game, id)); r
 const progress = (game, team) => (game.scoring === "points" ? team.points : team.cards);
 const leaderOf = (game) => game.teams.find((team) => progress(game, team) >= game.target);
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const clearPlayerSession = () => ["playerId", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
+const clearPlayerSession = () => ["playerId", "rejoinKey", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
 const STATUS = { got: "Got it", stolen: "Stolen", missed: "Missed", waiting: "" };
 const Check = () => <svg className="wb-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const XIcon = () => <svg className="wb-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" /></svg>;

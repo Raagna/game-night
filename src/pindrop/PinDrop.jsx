@@ -159,7 +159,7 @@ const playerOf = (game, id) => game.players.find((player) => player.id === id);
 const points = (value) => (value || 0).toLocaleString("en-US");
 const ranked = (game) => [...game.players].sort((a, b) => b.score - a.score);
 const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || "th"}`;
-const clearPlayerSession = () => ["playerId", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
+const clearPlayerSession = () => ["playerId", "rejoinKey", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
 const roundLabel = (game) => (game.tutorial ? "Practice" : `Round ${game.index + 1} of ${game.roundCount}`);
 const distance = (game, km) => formatDistance(km, game.unit);
 // A word for how close a pin was, so the stamp never relies on its colour.

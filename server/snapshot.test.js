@@ -137,7 +137,7 @@ describe('a server restart', () => {
     server = await startServer(dir)
     after(() => server.kill())
     const phoneAgain = await connect(server.url)
-    const rejoined = await ask(phoneAgain, 'player:join', { code: created.code, returningPlayerId: joined.playerId })
+    const rejoined = await ask(phoneAgain, 'player:join', { code: created.code, returningPlayerId: joined.playerId, rejoinKey: joined.rejoinKey })
     assert.ok(rejoined.ok && rejoined.rejoined, 'the phone gets its seat back')
     assert.equal(rejoined.game.status, 'playing')
     assert.equal(rejoined.game.activeQuestion.question.question, before.activeQuestion.question.question)
