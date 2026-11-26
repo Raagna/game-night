@@ -1,5 +1,6 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
+import { encodeRoom } from './snapshot.js'
 import { readFileSync } from 'node:fs'
 import {
   createPinDropGames, haversineKm, roundScore, formatDistance, defaultUnit, dealClues, wrapLng,
@@ -15,8 +16,8 @@ function harness() {
   const io = { sockets: { sockets, adapter: { rooms } } }
   const api = createPinDropGames({
     io, games, emitGame: () => {}, cancelLeave: () => {},
-    // Every clock must have a TIMERS entry, or a game restored from a snapshot (server/snapshot.js) would lose it.
-    schedule: (game, name, ms, fn, kind = name) => { assert.ok(api.TIMERS?.[kind], `the ${name} clock has no TIMERS.${kind}`); timers[name] = { ms, fn, kind } },
+    // Every clock must have a TIMERS entry, and the game must be storable, or a restart (server/snapshot.js) would lose it.
+    schedule: (game, name, ms, fn, kind = name) => { assert.ok(api.TIMERS?.[kind], `the ${name} clock has no TIMERS.${kind}`); encodeRoom(game); timers[name] = { ms, fn, kind } },
     clearGameTimers: () => { for (const name in timers) delete timers[name] },
   })
   return {

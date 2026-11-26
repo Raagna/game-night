@@ -6,17 +6,18 @@ import { io } from 'socket.io-client'
 
 // Abandoned rooms close on their own: a room with no socket event naming it for ROOM_IDLE_MS is closed with reason
 // 'idle', the same way Back to settings closes it with reason 'host'. The server runs with short times here.
-const PORT = 40000 + Math.floor(Math.random() * 20000)
-const SERVER_URL = `http://localhost:${PORT}`
+// Port 0: the server takes a free port and prints it (a random pick can land in a range Windows reserves).
+let PORT = 0
+let SERVER_URL
 const IDLE_MS = 800, SWEEP_MS = 100
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 let server
 before(async () => {
   server = spawn(process.execPath, [fileURLToPath(new URL('./index.js', import.meta.url))], {
-    env: { ...process.env, PORT: String(PORT), ROOM_IDLE_MS: String(IDLE_MS), ROOM_SWEEP_MS: String(SWEEP_MS) }, stdio: ['ignore', 'pipe', 'inherit'],
+    env: { ...process.env, PORT: '0', ROOM_IDLE_MS: String(IDLE_MS), ROOM_SWEEP_MS: String(SWEEP_MS) }, stdio: ['ignore', 'pipe', 'inherit'],
   })
   await new Promise((resolve, reject) => {
-    server.stdout.on('data', (data) => { if (String(data).includes('listening')) resolve() })
+    server.stdout.on('data', (data) => { const port = Number(String(data).match(/listening on .*:(\d+)/)?.[1]); if (port) { PORT = port; SERVER_URL = `http://localhost:${port}`; resolve() } })
     server.on('exit', (code) => reject(new Error(`server exited with ${code}`)))
   })
 })
@@ -97,11 +98,11 @@ describe('codes, player IDs and /lan', { concurrency: true }, () => {
 })
 
 test('/lan is off on the hosted server (RENDER set)', async () => {
-  const port = PORT + 1
-  const hosted = spawn(process.execPath, [fileURLToPath(new URL('./index.js', import.meta.url))], { env: { ...process.env, PORT: String(port), RENDER: 'true' }, stdio: ['ignore', 'pipe', 'inherit'] })
+  let port
+  const hosted = spawn(process.execPath, [fileURLToPath(new URL('./index.js', import.meta.url))], { env: { ...process.env, PORT: '0', RENDER: 'true' }, stdio: ['ignore', 'pipe', 'inherit'] })
   try {
     await new Promise((resolve, reject) => {
-      hosted.stdout.on('data', (data) => { if (String(data).includes('listening')) resolve() })
+      hosted.stdout.on('data', (data) => { port = Number(String(data).match(/listening on .*:(\d+)/)?.[1]); if (port) resolve() })
       hosted.on('exit', (code) => reject(new Error(`server exited with ${code}`)))
     })
     const response = await fetch(`http://localhost:${port}/lan`)

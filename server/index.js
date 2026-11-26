@@ -15,6 +15,7 @@ import { createHerringGames } from './herring.js'
 import { createPinDropGames } from './pindrop.js'
 import { createMindsGames } from './greatminds.js'
 import { repeatHostTap } from './taps.js'
+import { decodeRoom, encodeClosed, encodeRoom, shiftClocks, storeFromEnv } from './snapshot.js'
 import { beginTutorial, endTutorial, publicTutorial, registerTutorial, setTutorialStep, skipCarried } from './tutorial.js'
 
 const app = express()
@@ -22,6 +23,7 @@ const httpServer = createServer(app)
 const io = new Server(httpServer, { cors: { origin: '*' } })
 const games = new Map()
 const gameTimers = new Map()
+const dirtyRooms = new Set()
 const MAX_PLAYERS = 6
 // Jeopardy games have no `kind`. Every other game sets one and runs through its module in `modes` (below).
 // Jeopardy-only events ignore those games, which share the same code space.
@@ -40,6 +42,11 @@ const DEFAULT_ROUND_NAMES = ['Jeoparty!', 'Double Jeoparty!', 'Triple Jeoparty!'
 const HOLD_LIMIT_MS = 15000
 const MAX_HOLDS = 3
 function cancelLeave(code, playerId) { const key=leaveKey(code,playerId); clearTimeout(leaveTimers.get(key)); leaveTimers.delete(key) }
+// A player's phone went away: if it isn't back within `ms`, the game hands off whatever it was waiting on them for.
+function startLeave(game, pid, ms=RECONNECT_GRACE_MS) {
+  const key=leaveKey(game.code,pid); clearTimeout(leaveTimers.get(key))
+  leaveTimers.set(key, setTimeout(() => { leaveTimers.delete(key); const current=games.get(game.code); if (current) (modeOf(current)?.playerLeft ?? playerLeft)(current, pid) }, ms))
+}
 
 // Room codes are read off a TV across the room and typed on a phone, so they leave out the look-alikes 0/O and 1/I.
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -79,7 +86,8 @@ function publicGame(game) {
     clueDeadline: game.clueDeadline, preBuzzDeadline: game.preBuzzDeadline, answerDeadline: game.answerDeadline, finalDeadline: game.finalDeadline, finalTimeUp: !!game.finalTimeUp, clockPaused: !!game.pausedClock, pausedRemaining: game.pausedRemaining ?? null, holdsUsed: Object.fromEntries(game.holdCounts || []), skipVotes: game.skipVotes || [], tutorial: publicTutorial(game), serverNow: Date.now(), lastEvent: game.lastEvent
   }
 }
-function emitGame(game) { io.to(game.code).emit('game:update', publicGame(game)) }
+// Every change to a game is sent out through here, which also marks the room for the next snapshot.
+function emitGame(game) { io.to(game.code).emit('game:update', publicGame(game)); dirtyRooms.add(game.code) }
 // Every game clock runs through schedule(). Besides the live timer it keeps a plan, { at, kind }, which is what a
 // snapshot stores: after a restart the game's module re-arms each planned timer through its TIMERS[kind] (see
 // server/snapshot.js). `kind` defaults to the timer's name; a name used for different jobs passes its own.
@@ -351,6 +359,7 @@ function closeGame(game, reason = 'host') {
   for (const timer of game.holds?.values() || []) clearTimeout(timer)
   for (const playerId of game.players.keys()) cancelLeave(game.code, playerId)
   games.delete(game.code); closedGames.set(game.code, { at: Date.now(), reason }); forgetPairing(game.code)
+  dirtyRooms.delete(game.code); if (snapshots) queueWrite(game.code, () => snapshots.save(game.code, encodeClosed(reason)))
   io.to(game.code).emit('game:closed', { code: game.code, reason })
   io.in(game.code).socketsLeave(game.code)
 }
@@ -370,6 +379,77 @@ function closeIdleRooms(now = Date.now()) {
   forgetOldClosedGames()
 }
 setInterval(closeIdleRooms, ROOM_SWEEP_MS).unref()
+
+// ---------- Snapshots: games survive a restart (server/snapshot.js) ----------
+// Off unless a store is configured. A room that changed is saved every SNAPSHOT_EVERY_MS, and every room is saved when
+// the server is told to stop. After a restart a room comes back the first time a screen asks for its code.
+const snapshots = storeFromEnv()
+const SNAPSHOT_EVERY_MS = Number(process.env.SNAPSHOT_EVERY_MS) || 5000
+// Phones take a while to find a restarted server (Render's cold start), so a restored room waits longer for its players.
+const RESTORE_GRACE_MS = 60000
+// One room's writes go out in order, so a save that was already on its way can't land after the room was closed.
+const roomWrites = new Map()
+function queueWrite(code, write) {
+  const next = (roomWrites.get(code) || Promise.resolve()).then(write).catch((error) => console.warn(`Snapshot of room ${code} failed: ${error.message}`))
+  roomWrites.set(code, next); next.then(() => { if (roomWrites.get(code) === next) roomWrites.delete(code) })
+  return next
+}
+function saveRoom(code) {
+  const game = games.get(code); if (!game) return
+  let buffer; try { buffer = encodeRoom(game, timerPlans.get(code)) } catch (error) { return console.warn(`Room ${code} can't be saved: ${error.message}`) }
+  return queueWrite(code, () => snapshots.save(code, buffer))
+}
+async function saveChangedRooms() {
+  const codes = [...dirtyRooms]; dirtyRooms.clear()
+  await Promise.all(codes.map(saveRoom))
+}
+if (snapshots) { setInterval(saveChangedRooms, SNAPSHOT_EVERY_MS).unref(); console.log(`Room snapshots: ${snapshots.name}`) }
+
+// The room for a code: the live one, or (once, however many screens ask at the same moment) the saved one.
+const restoring = new Map()
+function findGame(rawCode) {
+  const code = String(rawCode || '').toUpperCase(), game = games.get(code)
+  if (game || !snapshots || closedGames.has(code) || !code) return game
+  if (!restoring.has(code)) restoring.set(code, restoreRoom(code).finally(() => restoring.delete(code)))
+  return restoring.get(code)
+}
+async function restoreRoom(code) {
+  let data; try { const buffer = await snapshots.load(code); data = buffer && decodeRoom(buffer) } catch (error) { console.warn(`Room ${code} couldn't be read back: ${error.message}`); return undefined }
+  if (games.has(code)) return games.get(code)
+  if (!data) return undefined
+  if (data.closed) { closedGames.set(code, { at: data.savedAt, reason: data.closed }); return undefined }
+  const game = data.game, now = Date.now(), downtime = Math.max(0, now - data.savedAt)
+  if (now - (game.lastActiveAt ?? data.savedAt) >= ROOM_IDLE_MS) return undefined
+  // Every clock gets back the time it had left when the room was saved.
+  shiftClocks(game, downtime)
+  game.hostSocketId = null; game.lastActiveAt = now
+  for (const player of game.players.values()) player.socketId = null
+  games.set(code, game)
+  const timers = modeOf(game)?.TIMERS ?? JEOPARDY_TIMERS
+  for (const [name, plan] of Object.entries(data.timers || {})) {
+    if (Object.hasOwn(timers, plan.kind)) timers[plan.kind](game, Math.max(0, plan.at + downtime - now))
+    else console.warn(`Room ${code}: no way to bring back its ${name} clock (${plan.kind})`)
+  }
+  // Jeopardy's "Are you sure?" holds start over, so a held clock still runs again in at most HOLD_LIMIT_MS.
+  for (const playerId of game.holds?.keys() || []) game.holds.set(playerId, setTimeout(() => releaseClock(game, playerId), HOLD_LIMIT_MS))
+  for (const playerId of game.players.keys()) startLeave(game, playerId, RESTORE_GRACE_MS)
+  console.log(`Restored room ${code} (saved ${Math.round(downtime / 1000)} s ago)`)
+  return game
+}
+
+// Render sends SIGTERM before it stops the server (a deploy, or going to sleep): save every room, then drop the
+// sockets so the screens reconnect to the new server, which restores the rooms as they ask for them.
+let stopping = false
+async function stop(signal) {
+  if (stopping) return; stopping = true
+  if (snapshots) {
+    console.log(`${signal}: saving ${games.size} room(s)`)
+    for (const code of games.keys()) dirtyRooms.add(code)
+    await saveChangedRooms(); await Promise.all(roomWrites.values())
+  }
+  io.close(); process.exit(0)
+}
+process.on('SIGTERM', () => stop('SIGTERM')); process.on('SIGINT', () => stop('SIGINT'))
 
 // The host's key to a room. Only the screen that created it gets it (it's never in the public game), and only a
 // screen holding it can become the TV or the host controller, so knowing the room code isn't enough to run the game.
@@ -407,14 +487,14 @@ io.on('connection', (socket) => {
     const game = games.get(code); if (!game || (game.hostSocketId !== socket.id && socket.data.controllerGame !== code)) return ack?.({ ok: false })
     closeGame(game); ack?.({ ok: true })
   })
-  socket.on('host:pair', ({ code, hostToken } = {}, ack) => {
-    const game = games.get(String(code || '').toUpperCase())
+  socket.on('host:pair', async ({ code, hostToken } = {}, ack) => {
+    const game = await findGame(code)
     if (!game || !isHostToken(game, hostToken)) return ack?.({ ok: false, error: 'Only the host’s screens can do that.' })
     const token = newHostToken(); pairings.set(game.code, { token, expires: Date.now() + PAIR_TTL_MS })
     ack?.({ ok: true, pairToken: token, expiresIn: PAIR_TTL_MS })
   })
-  socket.on('host:join', ({ code, display, hostToken, pairToken } = {}, ack) => {
-    const game = games.get(String(code || '').toUpperCase()); if (!game) return ack?.({ ok: false, closed: wasClosed(code), reason: closedReason(code), error: 'Game not found' })
+  socket.on('host:join', async ({ code, display, hostToken, pairToken } = {}, ack) => {
+    const game = await findGame(code); if (!game) return ack?.({ ok: false, closed: wasClosed(code), reason: closedReason(code), error: 'Game not found' })
     // A phone pairing from the TV's QR code becomes a controller (never the TV) and is handed the host key to keep.
     const paired = !display && !isHostToken(game, hostToken) && pairToken != null && takePairing(game.code, pairToken)
     if (!paired && !isHostToken(game, hostToken)) return ack?.({ ok: false, denied: true, paired: pairToken != null, error: 'Only the host’s screens can open this game.' })
@@ -423,8 +503,8 @@ io.on('connection', (socket) => {
     if (paired) io.to(game.hostSocketId).emit('host:paired', { code: game.code })
     modeOf(game)?.hostJoined?.(game, socket)
   })
-  socket.on('player:join', ({ code, name, returningPlayerId }, ack) => {
-    const game = games.get(code?.toUpperCase())
+  socket.on('player:join', async ({ code, name, returningPlayerId } = {}, ack) => {
+    const game = await findGame(code)
     if (!game) return ack?.(wasClosed(code) ? { ok: false, closed: true, reason: closedReason(code), error: closedReason(code) === 'idle' ? 'This game was closed after hours without play. Ask for a new code.' : 'The host closed this game. Ask for the new code.' } : { ok: false, error: 'Game not found' })
     const returning = game.players.get(returningPlayerId)
     if (returning) {
@@ -571,8 +651,7 @@ io.on('connection', (socket) => {
         player.socketId = null
         // One fewer connected player can carry a vote to skip the tutorial.
         if (skipCarried(game)) leaveTutorial(game); else emitGame(game)
-        const key=leaveKey(game.code,pid); clearTimeout(leaveTimers.get(key))
-        leaveTimers.set(key, setTimeout(() => { leaveTimers.delete(key); const current=games.get(game.code); if (current) (modeOf(current)?.playerLeft ?? playerLeft)(current, pid) }, RECONNECT_GRACE_MS))
+        startLeave(game, pid)
       }
     }
   })
@@ -599,5 +678,6 @@ app.get('/import/jeopardylabs', async (req, res) => {
   try { res.json({ ok: true, board: await importJeopardyLabs(req.query.url) }) }
   catch (error) { res.status(400).json({ ok: false, error: error.name === 'TimeoutError' ? 'JeopardyLabs took too long to answer. Try again.' : error.message }) }
 })
-const PORT = Number(process.env.PORT) || 3001
-httpServer.listen(PORT, () => console.log(`Game Night server listening on http://localhost:${PORT}`))
+// PORT=0 takes any free port (the tests do this); the line below says which.
+const PORT = process.env.PORT ? Number(process.env.PORT) : 3001
+httpServer.listen(PORT, () => console.log(`Game Night server listening on http://localhost:${httpServer.address().port}`))

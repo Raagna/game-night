@@ -205,6 +205,15 @@ Every push to `main` runs `npm test`, builds the client and deploys it to GitHub
 
 The same workflow then redeploys the game server on Render, if the repository has a `RENDER_DEPLOY_HOOK` secret: in Render, open the server's **Settings → Deploy Hook**, copy the URL, and add it under GitHub's **Settings → Secrets and variables → Actions** as `RENDER_DEPLOY_HOOK`. Without the secret, that step is skipped and the server is redeployed by hand from the Render dashboard. The deployed client connects to the game server at `VITE_SERVER_URL` from `.env.production`; without that variable, the client looks for the server on port 3001 of the host it was loaded from.
 
+### Keeping games through a server restart
+
+Games live in the server's memory, so a restart (a deploy, or Render putting a free server to sleep) loses them unless snapshots are on. With snapshots, each room is saved a few seconds after it changes and again when the server is told to stop. It comes back, clocks and all, the first time a screen asks for its code; phones, the TV and the controller rejoin on their own. Set one of:
+
+- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`: a free Upstash Redis database (create one at upstash.com, then copy the two values from its **REST API** section into the Render server's **Environment**). This is the one for Render's free plan, whose disk is wiped on every deploy and sleep.
+- `SNAPSHOT_DIR`: a folder to keep rooms in, for playing on your own computer or on a Render persistent disk (a paid plan).
+
+With neither, snapshots are off, and after a restart every screen says the game was lost and what to do next. Saved rooms expire after 12 hours.
+
 ## Project layout
 
 ```
@@ -245,6 +254,7 @@ server/               game server (Express + Socket.IO)
   greatminds.js       Great Minds game logic and answer grouping (greatminds.test.js tests it)
   taps.js             ignores a host's (or phone's) double tap on a ruling (taps.test.js tests it)
   tutorial.js         a game's practice round: its steps and the skip rules (tutorial.test.js tests it)
+  snapshot.js         saves rooms so games survive a restart (snapshot.test.js tests it)
   jeopardylabs.js     JeopardyLabs board import
   text.js             text helpers for matching answers, including Jeopardy responses
 public/
