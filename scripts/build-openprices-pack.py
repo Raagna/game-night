@@ -1,7 +1,7 @@
 """Build Price Check's real-price packs from Open Prices (https://prices.openfoodfacts.org), the Open Food Facts
 project that collects prices from shop receipts and price tags.
 
-Usage:  python3 scripts/build-openprices-pack.py CACHE_DIR [--country US|CA] [--refresh] [--report report.txt]
+Usage:  python3 scripts/build-openprices-pack.py CACHE_DIR [--country US|CA] [--refresh] [--report report.txt] [--keep-from OLD_PACK]
 Writes: public/data/prices-openprices.json (--country US, the default) or
         public/data/prices-openprices-ca.json (--country CA)
 
@@ -184,6 +184,25 @@ def build(prices, report, country):
     return items
 
 
+def keep_from(earlier_pack, items):
+    """Products from an earlier build of the pack that this build lost, added back.
+
+    Open Prices only gives a product's photo when its Open Food Facts record has one, and in November 2026 most US
+    records stopped coming with one (the photos themselves are still there). So a fresh build drops products for want
+    of a photo it can't see. An earlier pack's product keeps its price, receipt count and month, unless this build
+    has the same product (by code, or by brand + name + size; the fresh price wins) or its newest receipt is now
+    older than MAX_AGE_DAYS before the newest price here.
+    """
+    earlier = json.loads(earlier_pack.read_text(encoding="utf-8"))["items"]
+    key = lambda item: re.sub(r"[^a-z0-9]+", " ", f"{item[2]} {item[1]} {item[3]}".lower()).strip()
+    codes, keys = {item[0] for item in items}, {key(item) for item in items}
+    newest = max(item[6] for item in items)
+    oldest = (date.fromisoformat(f"{newest}-01") - timedelta(days=MAX_AGE_DAYS)).isoformat()[:7]
+    added = [item for item in earlier if item[0] not in codes and key(item) not in keys and item[6] >= oldest]
+    print(f"kept from {earlier_pack.name}: {len(added)} of {len(earlier)} products")
+    return sorted(items + added, key=lambda item: item[0])
+
+
 def main(argv):
     if not argv or argv[0].startswith("-"):
         sys.exit(__doc__)
@@ -195,6 +214,8 @@ def main(argv):
     country = COUNTRIES[code]
     out = ROOT / "public" / "data" / country["out"]
     items = build(fetch_pages(cache, refresh, country["currency"]), report, country)
+    if "--keep-from" in argv:
+        items = keep_from(Path(argv[argv.index("--keep-from") + 1]), items)
     pack = {
         "source": "Open Prices (https://prices.openfoodfacts.org), an Open Food Facts project",
         "license": "Prices: Open Database License (ODbL) 1.0. Product photos: Open Food Facts, CC BY-SA 3.0/4.0.",
