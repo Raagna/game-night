@@ -176,7 +176,15 @@ export function createMindsGames({ io, games, emitGame, schedule, clearGameTimer
     round.phase = phase
     round.deadline = ms ? Date.now() + ms : null
     clearGameTimers(game)
-    if (ms) schedule(game, 'minds', ms, () => timedOut(game, round, phase))
+    if (ms) TIMERS.phase(game, ms)
+  }
+  // The clocks, by kind: a restored game re-arms each saved clock through these (see server/snapshot.js).
+  const TIMERS = {
+    phase: (game, ms) => { const round = game.round, phase = round.phase; schedule(game, 'minds', ms, () => timedOut(game, round, phase), 'phase') },
+    // The hostless review's end, pushed back for a merge vote that's still open.
+    review: (game, ms) => { const round = game.round; schedule(game, 'minds', ms, () => timedOut(game, round, 'review'), 'review') },
+    practiceEnd: (game, ms) => schedule(game, 'minds', ms, () => endTutorial(game), 'practiceEnd'),
+    vote: (game, ms) => { const round = game.round, proposal = round?.proposal; schedule(game, 'mindsVote', ms, () => { if (game.round === round && round.proposal === proposal) { rejectProposal(game); emitGame(game) } }, 'vote') },
   }
   function timedOut(game, round, phase) {
     if (game.round !== round || round.phase !== phase || game.status !== 'playing') return
@@ -228,7 +236,7 @@ export function createMindsGames({ io, games, emitGame, schedule, clearGameTimer
   function waitForVote(game) {
     const round = game.round
     round.deadline = round.proposal.deadline
-    schedule(game, 'minds', Math.max(50, round.proposal.deadline - Date.now() + 50), () => timedOut(game, round, 'review'))
+    TIMERS.review(game, Math.max(50, round.proposal.deadline - Date.now() + 50))
   }
   // Stretches the hostless review to at least `until`, never past its limit (an open vote still runs to its end).
   function extendReview(game, until) {
@@ -237,7 +245,7 @@ export function createMindsGames({ io, games, emitGame, schedule, clearGameTimer
     const target = Math.min(until, Math.max(round.reviewEndsBy, round.proposal?.deadline || 0))
     if (target <= (round.deadline || 0)) return
     round.deadline = target
-    schedule(game, 'minds', target - Date.now(), () => timedOut(game, round, 'review'))
+    TIMERS.review(game, target - Date.now())
   }
 
   // ---------- Scores lock ----------
@@ -293,7 +301,7 @@ export function createMindsGames({ io, games, emitGame, schedule, clearGameTimer
     game.practice.done = true
     clearGameTimers(game)
     game.round.deadline = Date.now() + MINDS_TIMES.practiceEndMs
-    schedule(game, 'minds', MINDS_TIMES.practiceEndMs, () => endTutorial(game))
+    TIMERS.practiceEnd(game, MINDS_TIMES.practiceEndMs)
     event(game, 'practiceDone')
   }
   // Out of the practice (played through, skipped by the host or voted off) into round one, with scores at 0.
@@ -365,7 +373,7 @@ export function createMindsGames({ io, games, emitGame, schedule, clearGameTimer
     round.proposalsUsed[playerId] = (round.proposalsUsed[playerId] || 0) + 1
     const proposal = { id: ++round.proposalSeq, by: playerId, groups: [a, b], votes: { [playerId]: true }, deadline: Date.now() + MINDS_TIMES.voteMs }
     round.proposal = proposal
-    schedule(game, 'mindsVote', MINDS_TIMES.voteMs, () => { if (game.round === round && round.proposal === proposal) { rejectProposal(game); emitGame(game) } })
+    TIMERS.vote(game, MINDS_TIMES.voteMs)
     extendReview(game, proposal.deadline + 1000)
     event(game, 'proposal', { playerId })
     checkProposal(game)
@@ -500,5 +508,5 @@ export function createMindsGames({ io, games, emitGame, schedule, clearGameTimer
     })
   }
 
-  return { MAX_PLAYERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, register, endTutorial, nextStep }
+  return { MAX_PLAYERS, TIMERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, register, endTutorial, nextStep }
 }

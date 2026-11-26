@@ -14,7 +14,8 @@ function harness({ seed = 7 } = {}) {
   const io = { sockets: { sockets: new Map(), adapter: { rooms: new Map() } } }
   const api = createHerringGames({
     io, games, emitGame: () => {}, cancelLeave: () => {},
-    schedule: (game, name, ms, fn) => { timers[name] = { ms, fn } },
+    // Every clock must have a TIMERS entry, or a game restored from a snapshot (server/snapshot.js) would lose it.
+    schedule: (game, name, ms, fn, kind = name) => { assert.ok(api.TIMERS?.[kind], `the ${name} clock has no TIMERS.${kind}`); timers[name] = { ms, fn, kind } },
     clearGameTimers: () => { for (const name in timers) delete timers[name] },
     random: seeded(seed), now: () => clock.t,
   })

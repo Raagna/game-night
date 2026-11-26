@@ -127,7 +127,11 @@ export function createBudgetGames({ io, games, emitGame, schedule, clearGameTime
     turn.phase = phase
     turn.deadline = ms ? now() + ms : null
     clearGameTimers(game)
-    if (ms) schedule(game, 'budget', ms, () => { if (game.turn === turn && turn.phase === phase && game.status === 'playing') { timeUp(game); emitGame(game) } })
+    if (ms) TIMERS.phase(game, ms)
+  }
+  // The clocks, by kind: a restored game re-arms each saved clock through these (see server/snapshot.js).
+  const TIMERS = {
+    phase: (game, ms) => { const turn = game.turn, phase = turn.phase; schedule(game, 'budget', ms, () => { if (game.turn === turn && turn.phase === phase && game.status === 'playing') { timeUp(game); emitGame(game) } }, 'phase') },
   }
   // The next five words from the pool (starting over from the top if a long game uses them all up).
   function deal(game) {
@@ -450,5 +454,5 @@ export function createBudgetGames({ io, games, emitGame, schedule, clearGameTime
     })
   }
 
-  return { MAX_PLAYERS, RULINGS, rulingTurn, makeGame, publicGame, playerJoined, playerLeft, hostAction, register, endTutorial }
+  return { MAX_PLAYERS, RULINGS, rulingTurn, TIMERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, register, endTutorial }
 }

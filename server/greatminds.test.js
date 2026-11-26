@@ -14,7 +14,8 @@ function harness() {
   const games = new Map(), timers = {}
   const api = createMindsGames({
     io: { sockets: { sockets: new Map() } }, games, emitGame: () => {}, cancelLeave: () => {},
-    schedule: (game, name, ms, fn) => { timers[name] = { ms, fn } },
+    // Every clock must have a TIMERS entry, or a game restored from a snapshot (server/snapshot.js) would lose it.
+    schedule: (game, name, ms, fn, kind = name) => { assert.ok(api.TIMERS?.[kind], `the ${name} clock has no TIMERS.${kind}`); timers[name] = { ms, fn, kind } },
     clearGameTimers: () => { for (const name in timers) delete timers[name] },
   })
   // A socket for player `id` (or the TV): the handlers the module registers, called as that socket.

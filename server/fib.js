@@ -139,7 +139,13 @@ export function createFibGames({ io, games, emitGame, schedule, clearGameTimers,
     const ms = PHASE_TIME[phase] && (game.hostless || phase !== 'scores') ? FIB_TIMES[PHASE_TIME[phase]] : null
     round.deadline = ms ? Date.now() + ms : null
     clearGameTimers(game)
-    if (ms) schedule(game, 'fib', ms, () => { if (game.round === round && round.phase === phase && game.status === 'playing') { advance(game); emitGame(game) } })
+    if (ms) TIMERS.phase(game, ms)
+  }
+  // The clocks, by kind: a restored game re-arms each saved clock through these (see server/snapshot.js).
+  const TIMERS = {
+    phase: (game, ms) => { const round = game.round, phase = round.phase; schedule(game, 'fib', ms, () => { if (game.round === round && round.phase === phase && game.status === 'playing') { advance(game); emitGame(game) } }, 'phase') },
+    // Hostless reveals step through the answers on their own.
+    reveal: (game, ms) => { const round = game.round; schedule(game, 'fib', ms, () => { if (game.round === round && round.phase === 'reveal') { revealNext(game); emitGame(game) } }, 'reveal') },
   }
   // Moves the clue along: when its clock runs out, when the host taps Next, or (for the reveal) after each step.
   function advance(game) {
@@ -233,7 +239,7 @@ export function createFibGames({ io, games, emitGame, schedule, clearGameTimers,
     round.step++
     const option = optionById(round, round.reveal[round.step])
     event(game, option.fact ? 'fact' : 'fooled', { optionId: option.id, house: option.house, voters: votersOf(round, option.id).length })
-    if (game.hostless) schedule(game, 'fib', option.fact ? FIB_TIMES.factMs : FIB_TIMES.revealMs, () => { if (game.round === round && round.phase === 'reveal') { revealNext(game); emitGame(game) } })
+    if (game.hostless) TIMERS.reveal(game, option.fact ? FIB_TIMES.factMs : FIB_TIMES.revealMs)
   }
   function toScores(game) {
     const round = game.round
@@ -359,5 +365,5 @@ export function createFibGames({ io, games, emitGame, schedule, clearGameTimers,
     })
   }
 
-  return { MAX_PLAYERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, hostJoined, register, endTutorial }
+  return { MAX_PLAYERS, TIMERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, hostJoined, register, endTutorial }
 }

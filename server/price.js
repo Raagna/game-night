@@ -165,7 +165,12 @@ export function createPriceGames({ io, games, emitGame, schedule, clearGameTimer
       : phase === 'reveal' && game.hostless ? (round.type === 'showcase' ? times.showcaseRevealMs : times.revealMs) : null
     round.deadline = ms ? Date.now() + ms : null
     clearGameTimers(game)
-    if (ms) schedule(game, 'price', ms, () => { if (game.round === round && round.phase === phase && game.status === 'playing') { advance(game); emitGame(game) } })
+    if (ms) TIMERS.phase(game, ms)
+  }
+  // The clocks, by kind: a restored game re-arms each saved clock through these (see server/snapshot.js).
+  const TIMERS = {
+    phase: (game, ms) => { const round = game.round, phase = round.phase; schedule(game, 'price', ms, () => { if (game.round === round && round.phase === phase && game.status === 'playing') { advance(game); emitGame(game) } }, 'phase') },
+    practiceEnd: (game, ms) => schedule(game, 'price', ms, () => endTutorial(game), 'practiceEnd'),
   }
   // The clock ran out, the host tapped Next, or everyone answered.
   function advance(game) {
@@ -239,7 +244,7 @@ export function createPriceGames({ io, games, emitGame, schedule, clearGameTimer
     practice.done = true
     clearGameTimers(game)
     game.round.deadline = game.hostless ? Date.now() + PRICE_PRACTICE_TIMES.endMs : null
-    if (game.hostless) schedule(game, 'price', PRICE_PRACTICE_TIMES.endMs, () => endTutorial(game))
+    if (game.hostless) TIMERS.practiceEnd(game, PRICE_PRACTICE_TIMES.endMs)
     event(game, 'practiceDone')
   }
   // Out of the practice (played through, skipped by the host, or voted down) into round one, with scores at 0.
@@ -433,5 +438,5 @@ export function createPriceGames({ io, games, emitGame, schedule, clearGameTimer
     })
   }
 
-  return { MAX_PLAYERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, hostJoined, register, endTutorial }
+  return { MAX_PLAYERS, TIMERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, hostJoined, register, endTutorial }
 }

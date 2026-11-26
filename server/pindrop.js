@@ -195,7 +195,12 @@ export function createPinDropGames({ io, games, emitGame, schedule, clearGameTim
       : game.hostless ? (practice ? PINDROP_PRACTICE_TIMES.revealMs : PINDROP_TIMES.revealMs) : null
     round.deadline = ms ? Date.now() + ms : null
     clearGameTimers(game)
-    if (ms) schedule(game, 'pindrop', ms, () => { if (game.round === round && round.phase === phase && game.status === 'playing') { advance(game); emitGame(game) } })
+    if (ms) TIMERS.phase(game, ms)
+  }
+  // The clocks, by kind: a restored game re-arms each saved clock through these (see server/snapshot.js).
+  const TIMERS = {
+    phase: (game, ms) => { const round = game.round, phase = round.phase; schedule(game, 'pindrop', ms, () => { if (game.round === round && round.phase === phase && game.status === 'playing') { advance(game); emitGame(game) } }, 'phase') },
+    practiceEnd: (game, ms) => schedule(game, 'pindrop', ms, () => endTutorial(game), 'practiceEnd'),
   }
   function startRound(game, clue = game.clues[game.index]) {
     game.round = { clue, phase: 'answer', deadline: null, pins: {}, results: null }
@@ -239,7 +244,7 @@ export function createPinDropGames({ io, games, emitGame, schedule, clearGameTim
     practice.done = true
     clearGameTimers(game)
     game.round.deadline = game.hostless ? Date.now() + PINDROP_PRACTICE_TIMES.endMs : null
-    if (game.hostless) schedule(game, 'pindrop', PINDROP_PRACTICE_TIMES.endMs, () => endTutorial(game))
+    if (game.hostless) TIMERS.practiceEnd(game, PINDROP_PRACTICE_TIMES.endMs)
     event(game, 'practiceDone')
   }
   // Out of the practice (played through, skipped by the host, or voted down) into round one, with scores at 0.
@@ -364,5 +369,5 @@ export function createPinDropGames({ io, games, emitGame, schedule, clearGameTim
     })
   }
 
-  return { MAX_PLAYERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, hostJoined, register, endTutorial }
+  return { MAX_PLAYERS, TIMERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, hostJoined, register, endTutorial }
 }
