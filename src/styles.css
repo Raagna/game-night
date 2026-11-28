@@ -585,6 +585,11 @@ body:has(.sv-sound) .back-to-settings.is-tv { left: calc(var(--frame) + 200px); 
 .confirm-dialog { margin: auto; color: var(--paint); }
 .confirm-dialog:not([open]) { display: none; } /* .confirm's display: grid would otherwise show it closed */
 .confirm-dialog::backdrop { background: rgb(8 8 10 / 0.8); }
+/* The TV's "Host controls" dialog: the one-time QR code for the host's phone, centred and big enough to scan across a room. */
+.host-pair { max-width: min(460px, calc(100vw - 32px)); }
+.host-pair .qr-card { margin: 4px auto 0; }
+.host-pair .qr-card .qr { width: clamp(180px, 30vh, 260px); aspect-ratio: 1; }
+.host-pair .qr-waiting { background: rgb(255 255 255 / 0.5); }
 .confirm-dialog p { line-height: 1.45; font-size: 1.06rem; color: var(--steel-hi); }
 
 /* ---------- Host controller (host's phone) ---------- */

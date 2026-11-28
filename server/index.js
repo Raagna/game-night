@@ -325,7 +325,7 @@ function closeGame(game, reason = 'host') {
   clearGameTimers(game); gameTimers.delete(game.code)
   for (const timer of game.holds?.values() || []) clearTimeout(timer)
   for (const playerId of game.players.keys()) cancelLeave(game.code, playerId)
-  games.delete(game.code); closedGames.set(game.code, { at: Date.now(), reason })
+  games.delete(game.code); closedGames.set(game.code, { at: Date.now(), reason }); forgetPairing(game.code)
   io.to(game.code).emit('game:closed', { code: game.code, reason })
   io.in(game.code).socketsLeave(game.code)
 }
@@ -353,6 +353,20 @@ function isHostToken(game, token) {
   const given = Buffer.from(String(token || '')), expected = Buffer.from(game.hostToken)
   return given.length === expected.length && timingSafeEqual(given, expected)
 }
+// "Host controls on your phone": the TV shows a QR code the host's phone scans to become the controller. The TV is
+// in full view of the players, so the code doesn't carry the host key itself but a pairing token that works once,
+// for PAIR_TTL_MS. The phone trades it for the host key on host:join. One live pairing per room; a new one
+// replaces it. Kept out of the game object so no game's public state can ever include it.
+const PAIR_TTL_MS = Number(process.env.PAIR_TTL_MS) || 2 * 60 * 1000
+const pairings = new Map() // room code -> { token, expires }
+const forgetPairing = (code) => pairings.delete(code)
+function takePairing(code, token) {
+  const pairing = pairings.get(code); if (!pairing) return false
+  if (pairing.expires <= Date.now()) { pairings.delete(code); return false }
+  const given = Buffer.from(String(token || '')), expected = Buffer.from(pairing.token)
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return false
+  pairings.delete(code); return true
+}
 
 io.on('connection', (socket) => {
   socket.use(([, payload], next) => { touchRoom(payload?.code); next() })
@@ -368,11 +382,20 @@ io.on('connection', (socket) => {
     const game = games.get(code); if (!game || (game.hostSocketId !== socket.id && socket.data.controllerGame !== code)) return ack?.({ ok: false })
     closeGame(game); ack?.({ ok: true })
   })
-  socket.on('host:join', ({ code, display, hostToken } = {}, ack) => {
+  socket.on('host:pair', ({ code, hostToken } = {}, ack) => {
+    const game = games.get(String(code || '').toUpperCase())
+    if (!game || !isHostToken(game, hostToken)) return ack?.({ ok: false, error: 'Only the host’s screens can do that.' })
+    const token = newHostToken(); pairings.set(game.code, { token, expires: Date.now() + PAIR_TTL_MS })
+    ack?.({ ok: true, pairToken: token, expiresIn: PAIR_TTL_MS })
+  })
+  socket.on('host:join', ({ code, display, hostToken, pairToken } = {}, ack) => {
     const game = games.get(String(code || '').toUpperCase()); if (!game) return ack?.({ ok: false, closed: wasClosed(code), reason: closedReason(code), error: 'Game not found' })
-    if (!isHostToken(game, hostToken)) return ack?.({ ok: false, denied: true, error: 'Only the host’s screens can open this game.' })
+    // A phone pairing from the TV's QR code becomes a controller (never the TV) and is handed the host key to keep.
+    const paired = !display && !isHostToken(game, hostToken) && pairToken != null && takePairing(game.code, pairToken)
+    if (!paired && !isHostToken(game, hostToken)) return ack?.({ ok: false, denied: true, paired: pairToken != null, error: 'Only the host’s screens can open this game.' })
     socket.data.controllerGame = game.code; if (display) game.hostSocketId = socket.id
-    socket.join(game.code); ack?.({ ok: true, game: publicGame(game) }); emitGame(game)
+    socket.join(game.code); ack?.({ ok: true, game: publicGame(game), ...(paired && { hostToken: game.hostToken }) }); emitGame(game)
+    if (paired) io.to(game.hostSocketId).emit('host:paired', { code: game.code })
     modeOf(game)?.hostJoined?.(game, socket)
   })
   socket.on('player:join', ({ code, name, returningPlayerId }, ack) => {

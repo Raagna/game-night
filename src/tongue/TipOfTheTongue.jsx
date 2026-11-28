@@ -11,6 +11,7 @@ import WORDS from "./words.json";
 import "./tongue.css";
 import { Money } from "../Flap";
 import { Coach } from "../Tutorial";
+import HostControls from "../HostControls";
 
 // ---------- Dealing the words ----------
 const WORDS_PER_TURN = 7;
@@ -449,7 +450,7 @@ export function TongueDisplay({ game, onAction }) {
         </details>
       )}
       {!game.hostless && (
-        <a className="controller-link" href="?controller" onClick={(event) => { event.preventDefault(); sessionStorage.hostCode = game.code; window.open("?controller", "_blank"); }}>Open host controller</a>
+        <HostControls code={game.code} />
       )}
     </main>
   );

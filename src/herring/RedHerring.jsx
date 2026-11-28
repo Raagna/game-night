@@ -14,6 +14,7 @@ import { Pictogram } from "./icons";
 import { LabTask } from "./Lab";
 import { useHerringSounds } from "./sounds";
 import "./herring.css";
+import HostControls from "../HostControls";
 
 const MANOR = "Herringbone Hall";
 const LENGTHS = [[120000, "2 min"], [180000, "3 min"], [240000, "4 min"]];
@@ -529,7 +530,7 @@ export function HerringDisplay({ game, onAction }) {
         </details>
       )}
       {!game.hostless && (
-        <a className="controller-link" href="?controller" onClick={(event) => { event.preventDefault(); sessionStorage.hostCode = game.code; window.open("?controller", "_blank"); }}>Open storyteller controller</a>
+        <HostControls code={game.code} label="Storyteller controls" who="storyteller" />
       )}
     </main>
   );

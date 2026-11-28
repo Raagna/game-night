@@ -17,6 +17,7 @@ import { standings, BUDGET_TIMES, BUDGET_PRACTICE_TIMES } from "../../server/bud
 import { Coach } from "../Tutorial";
 import WORDS from "../tongue/words.json";
 import "./budget.css";
+import HostControls from "../HostControls";
 
 // ---------- Dealing the words ----------
 const CARD_SIZE = 5, START_BID = 25;
@@ -544,7 +545,7 @@ export function BudgetDisplay({ game, onAction }) {
         </details>
       )}
       {!game.hostless && (
-        <a className="controller-link wb-rail-btn" href="?controller" onClick={(event) => { event.preventDefault(); sessionStorage.hostCode = game.code; window.open("?controller", "_blank"); }}>Open host controller</a>
+        <HostControls code={game.code} className="controller-link wb-rail-btn" />
       )}
     </main>
   );

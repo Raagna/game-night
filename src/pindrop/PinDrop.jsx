@@ -22,6 +22,7 @@ import {
 } from "../../server/pindrop.js";
 import PLACE_DATA from "./places.json";
 import "./pindrop.css";
+import HostControls from "../HostControls";
 
 const PLACES = PLACE_DATA.places;
 
@@ -463,9 +464,7 @@ export function PinDropDisplay({ game, onAction }) {
         </details>
       )}
       {!game.hostless && (
-        <a className="controller-link" href="?controller" onClick={(event) => { event.preventDefault(); sessionStorage.hostCode = game.code; window.open("?controller", "_blank"); }}>
-          Open host controller
-        </a>
+        <HostControls code={game.code} />
       )}
     </main>
   );

@@ -11,6 +11,7 @@ import "./fib.css";
 import Flap, { Money } from "../Flap";
 import { CheckIcon } from "../survey/SurveySays";
 import { Coach } from "../Tutorial";
+import HostControls from "../HostControls";
 
 // ---------- Picking clues ----------
 // Clues come from the built-in Jeopardy archive: a few seasons are loaded at random when setup opens, and
@@ -534,17 +535,7 @@ export function FibDisplay({ game, onAction }) {
         </details>
       )}
       {!game.hostless && (
-        <a
-          className="controller-link"
-          href="?controller"
-          onClick={(event) => {
-            event.preventDefault();
-            sessionStorage.hostCode = game.code;
-            window.open("?controller", "_blank");
-          }}
-        >
-          Open host controller
-        </a>
+        <HostControls code={game.code} />
       )}
     </main>
   );

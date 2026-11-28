@@ -26,6 +26,7 @@ import Flap, { Brand, Money } from "./Flap";
 import { repeatHostTap } from "../server/taps.js";
 import { LobbyJoin, JoinCorner, Departures, QRCode, useJoinBase } from "./JoinQR";
 import { Coach } from "./Tutorial";
+import HostControls from "./HostControls";
 import { MindsSetup, MindsDisplay, MindsPlayer, MindsController, MindsEnd } from "./minds/GreatMinds";
 import { SurveySetup, SurveyDisplay, SurveyPlayer, SurveyController, SurveyEnd, SoundToggle } from "./survey/SurveySays";
 import { WheelSetup, WheelDisplay, WheelPlayer, WheelController, WheelEnd } from "./wheel/SpinSolve";
@@ -1043,7 +1044,9 @@ const RESTART_NOTE_CONTROLLER = "The game server restarted, so that game was los
 const controllerClosedNote = (reason) => reason === "idle"
   ? "That game was closed after hours without play. Start a new lobby on the TV, then open the host controller from it."
   : "That game was closed to change the settings. Open the host controller again from the new lobby on the TV.";
-const NO_HOST_KEY = "Only the host’s screens can run a game. Open the controller with “Open host controller” on the TV, or scan “Use your phone as the controller” on a controller that’s already open.";
+let pairingNow = false; // a phone is trading the TV's one-time QR code for the host key (host:join)
+const PAIR_USED = "That QR code has already been used or has run out. On the TV, press “Host controls” for a fresh one and scan it again.";
+const NO_HOST_KEY = "Only the host’s screens can run a game. On the TV, press “Host controls” and scan its QR code with your phone, or scan “Use your phone as the controller” on a controller that’s already open.";
 // Back to the game's settings, from the lobby or after starting by mistake. It ends this room: every phone is sent
 // back to the join screen, and creating the lobby again makes a new room with a new code.
 function BackToSettings({ game, place, onClosed }) {
@@ -1110,6 +1113,16 @@ function App() {
   // reaches a server. Keep them for this tab and take them out of the address bar.
   const handedKey = controller && location.hash.match(/^#key=([A-Z0-9]+)\.([\w-]+)$/);
   if (handedKey) { sessionStorage.hostCode = handedKey[1]; sessionStorage.hostToken = handedKey[2]; history.replaceState({}, "", "?controller"); }
+  // The TV's "Host controls" QR code carries a one-time pairing token instead, traded for the key on host:join.
+  const pairing = controller && location.hash.match(/^#pair=([A-Z0-9]+)\.([\w-]+)$/);
+  if (pairing) { sessionStorage.hostCode = pairing[1]; sessionStorage.pairToken = pairing[2]; sessionStorage.removeItem("hostToken"); history.replaceState({}, "", "?controller"); }
+  // Scanning again while the controller is already open in this tab only changes the #, which doesn't reload the page.
+  useEffect(() => {
+    if (!controller) return;
+    const rescan = () => { if (/^#(key|pair)=/.test(location.hash)) location.reload(); };
+    window.addEventListener("hashchange", rescan);
+    return () => window.removeEventListener("hashchange", rescan);
+  }, [controller]);
   const [game, setGame] = useState(null),
     [playerId, setPlayerId] = useState(sessionStorage.playerId),
     [connected, setConnected] = useState(socket.connected),
@@ -1151,13 +1164,20 @@ function App() {
         // The room code alone isn't enough: the server only lets a screen run the game with the host's key, which
         // the TV got from host:create and the controller got from the TV (a copy of its sessionStorage, or ControllerOnPhone).
         const code = gameCode.current || (host ? sessionStorage.displayCode : sessionStorage.hostCode), hostToken = sessionStorage.hostToken;
-        if (!code || !hostToken) {
+        const pairToken = !host && !hostToken ? sessionStorage.pairToken : undefined;
+        // Loading the page fires both pageshow and connect: a one-time pairing token must only go out once.
+        if (pairToken && pairingNow) return;
+        if (!code || !(hostToken || pairToken)) {
           if (controller) setControllerNote(NO_HOST_KEY);
           return setRestoring(false);
         }
-        socket.timeout(5000).emit("host:join", { code, display: host, hostToken }, (err, r) => {
+        if (pairToken) pairingNow = true;
+        socket.timeout(5000).emit("host:join", { code, display: host, hostToken, pairToken }, (err, r) => {
+          if (pairToken) pairingNow = false;
           if (err) return socket.disconnect().connect();
-          if (r.ok) setGame(r.game);
+          if (pairToken) sessionStorage.removeItem("pairToken"); // it works once either way
+          if (r.ok) { if (r.hostToken) sessionStorage.hostToken = r.hostToken; setGame(r.game); }
+          else if (controller && r.denied && pairToken) setControllerNote(PAIR_USED);
           else if (host) { sessionStorage.removeItem("displayCode"); lastFail.current?.(""); setGame(null); if (!r.closed) setTvNote(RESTART_NOTE_TV); else if (r.reason === "idle") setTvNote(IDLE_MESSAGE); }
           else if (r.closed) { sessionStorage.removeItem("hostCode"); setControllerNote(controllerClosedNote(r.reason)); }
           else if (r.denied) setControllerNote(NO_HOST_KEY);
@@ -1317,17 +1337,7 @@ function App() {
       <>
         {banner}
         <Display game={game} host onAction={action} />
-        {!game.hostless && <a
-          className="controller-link"
-          href="?controller"
-          onClick={(event) => {
-            event.preventDefault();
-            sessionStorage.hostCode = game.code;
-            window.open("?controller", "_blank");
-          }}
-        >
-          Open host controller
-        </a>}
+        {!game.hostless && <HostControls code={game.code} />}
       </>
     );
   return <>{banner}<Player game={game} playerId={playerId} /></>;
