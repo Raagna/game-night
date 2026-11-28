@@ -11,7 +11,7 @@ const SERVER_URL = `http://localhost:${PORT}`
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 let server
 before(async () => {
-  server = spawn(process.execPath, [fileURLToPath(new URL('./index.js', import.meta.url))], { env: { ...process.env, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'inherit'] })
+  server = spawn(process.execPath, [fileURLToPath(new URL('./index.js', import.meta.url))], { env: { ...process.env, PORT: String(PORT), PAIR_TTL_MS: '1500' }, stdio: ['ignore', 'pipe', 'inherit'] })
   await new Promise((resolve, reject) => {
     server.stdout.on('data', (data) => { if (String(data).includes('listening')) resolve() })
     server.on('exit', (code) => reject(new Error(`server exited with ${code}`)))
@@ -109,5 +109,51 @@ describe('the host key', { concurrency: true }, () => {
   test('an unknown code still says the game wasn’t found', async () => {
     const reply = await ask(await connect(), 'host:join', { code: 'NOPE00', hostToken: 'x' })
     assert.deepEqual(reply, { ok: false, closed: false, error: 'Game not found' })
+  })
+})
+
+describe('pairing a phone from the TV', { concurrency: true }, () => {
+  test('the TV’s QR code makes one phone the controller, hands it the key, and tells the TV', async () => {
+    const { code, tv, playerId, hostToken } = await hostedGame()
+    const pair = await ask(tv, 'host:pair', { code, hostToken })
+    assert.equal(pair.ok, true); assert.match(pair.pairToken, /^[\w-]{24}$/); assert.notEqual(pair.pairToken, hostToken)
+    const phone = await connect()
+    const reply = await ask(phone, 'host:join', { code, pairToken: pair.pairToken })
+    assert.equal(reply.ok, true); assert.equal(reply.hostToken, hostToken, 'the phone keeps the real key for reconnecting')
+    await settle()
+    assert.ok(tv.events.some(([event, data]) => event === 'host:paired' && data.code === code), 'the TV hears it paired')
+    phone.emit('host:action', { code, action: 'adjustScore', payload: { playerId, amount: 200 } })
+    await until(tv, (s) => s.players[0].score === 200)
+    // After a reload the phone gets back in with the key it was handed.
+    const again = await connect()
+    assert.equal((await ask(again, 'host:join', { code, hostToken: reply.hostToken })).ok, true)
+  })
+
+  test('the QR code works once: a second scan is refused', async () => {
+    const { code, tv, hostToken } = await hostedGame()
+    const { pairToken } = await ask(tv, 'host:pair', { code, hostToken })
+    assert.equal((await ask(await connect(), 'host:join', { code, pairToken })).ok, true)
+    const late = await ask(await connect(), 'host:join', { code, pairToken })
+    assert.equal(late.ok, false); assert.equal(late.denied, true); assert.equal(late.paired, true); assert.equal(late.hostToken, undefined)
+  })
+
+  test('it expires, a new one replaces the old, and it can’t open the TV', async () => {
+    const { code, tv, hostToken } = await hostedGame()
+    const first = await ask(tv, 'host:pair', { code, hostToken }), second = await ask(tv, 'host:pair', { code, hostToken })
+    assert.equal((await ask(await connect(), 'host:join', { code, pairToken: first.pairToken })).denied, true, 'replaced')
+    assert.equal((await ask(await connect(), 'host:join', { code, display: true, pairToken: second.pairToken })).denied, true, 'not as the TV')
+    const third = await ask(tv, 'host:pair', { code, hostToken })
+    await sleep(1700)
+    assert.equal((await ask(await connect(), 'host:join', { code, pairToken: third.pairToken })).denied, true, 'expired')
+  })
+
+  test('only the host’s screens can make one, and closing the room drops it', async () => {
+    const { code, tv, hostToken } = await hostedGame()
+    const intruder = await connect()
+    for (const attempt of [{ code }, { code, hostToken: 'guess' }]) assert.equal((await ask(intruder, 'host:pair', attempt)).ok, false)
+    assert.equal((await ask(intruder, 'host:join', { code, pairToken: 'guess' })).denied, true)
+    const { pairToken } = await ask(tv, 'host:pair', { code, hostToken })
+    assert.equal((await ask(tv, 'host:close', { code })).ok, true)
+    assert.equal((await ask(await connect(), 'host:join', { code, pairToken })).ok, false)
   })
 })

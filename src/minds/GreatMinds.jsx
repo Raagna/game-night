@@ -16,6 +16,7 @@ import { MINDS_TIMES, ANSWER_SECONDS, DEFAULT_ANSWER_SECONDS, ROUND_COUNTS, MAX_
 import PACK from "./prompts.json";
 import { playPrompt, playLockIn, playAllIn, playGroup, playSnap, playNope, playHowl, playScores } from "./sounds";
 import "./minds.css";
+import HostControls from "../HostControls";
 
 // ---------- Dealing prompts ----------
 // Prompts this browser hasn't played come first, no category twice in a row, and no category more than a quarter of
@@ -414,9 +415,7 @@ export function MindsDisplay({ game, onAction }) {
         </details>
       )}
       {!game.hostless && (
-        <a className="controller-link" href="?controller" onClick={(event) => { event.preventDefault(); sessionStorage.hostCode = game.code; window.open("?controller", "_blank"); }}>
-          Open host controller
-        </a>
+        <HostControls code={game.code} />
       )}
     </main>
   );

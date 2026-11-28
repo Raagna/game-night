@@ -8,6 +8,7 @@ import { useSound, useEventSounds, playWinnersTune, playTick } from "./sounds";
 import "./survey.css";
 import Flap from "../Flap";
 import { Coach } from "../Tutorial";
+import HostControls from "../HostControls";
 
 // ---------- Picking questions ----------
 const PLAYED_KEY = "gameNight.survey.played.v1";
@@ -577,17 +578,7 @@ export function SurveyDisplay({ game, onAction }) {
         </details>
       )}
       {!game.hostless && (
-        <a
-          className="controller-link"
-          href="?controller"
-          onClick={(event) => {
-            event.preventDefault();
-            sessionStorage.hostCode = game.code;
-            window.open("?controller", "_blank");
-          }}
-        >
-          Open host controller
-        </a>
+        <HostControls code={game.code} />
       )}
     </main>
   );

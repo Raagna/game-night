@@ -10,6 +10,7 @@ import { SwapIcon, useCountUp } from "../survey/SurveySays";
 import "./wheel.css";
 import Flap from "../Flap";
 import { Coach } from "../Tutorial";
+import HostControls from "../HostControls";
 
 // The show's name on a gold-rimmed plate, with a little wheel, in place of the split-flap brand.
 function ShowTitle({ className = "" }) {
@@ -971,9 +972,7 @@ export function WheelDisplay({ game, onAction }) {
         </details>
       )}
       {!game.hostless && (
-        <a className="controller-link" href="?controller" onClick={(event) => { event.preventDefault(); sessionStorage.hostCode = game.code; window.open("?controller", "_blank"); }}>
-          Open host controller
-        </a>
+        <HostControls code={game.code} />
       )}
     </main>
   );

@@ -15,6 +15,7 @@ import { PRICE_TIMES, PRICE_PRACTICE_TIMES, POINTS, PRICE_COUNTRIES, formatPrice
 import { Coach } from "../Tutorial";
 import SHOWCASE from "./showcase.json";
 import "./price.css";
+import HostControls from "../HostControls";
 
 // ---------- The packs ----------
 // Real prices, one pack per country, built from Open Prices by scripts/build-openprices-pack.py and fetched when
@@ -672,9 +673,7 @@ export function PriceDisplay({ game, onAction }) {
         </details>
       )}
       {!game.hostless && (
-        <a className="controller-link" href="?controller" onClick={(event) => { event.preventDefault(); sessionStorage.hostCode = game.code; window.open("?controller", "_blank"); }}>
-          Open host controller
-        </a>
+        <HostControls code={game.code} />
       )}
     </main>
   );
