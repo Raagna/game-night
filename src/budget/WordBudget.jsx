@@ -18,6 +18,7 @@ import { Coach } from "../Tutorial";
 import WORDS from "../tongue/words.json";
 import "./budget.css";
 import HostControls from "../HostControls";
+import { TeamSpinner, SpinLobbyTools, RemoveName, teamReady } from "../TeamSpinner";
 
 // ---------- Dealing the words ----------
 const CARD_SIZE = 5, START_BID = 25;
@@ -402,14 +403,17 @@ function JoinCorner({ code }) {
     </div>
   );
 }
+const SPIN_AIM = "Two teams";
+const teamTag = (game) => (team) => <TeamDot game={game} team={team} />;
 function Lobby({ game, onAction }) {
   const base = useJoinBase();
-  const connected = (id) => game.players.find((p) => p.id === id)?.connected;
-  const ready = game.teams.every((team) => team.members.filter(connected).length >= 2);
+  const connected = (id) => { const p = game.players.find((p) => p.id === id); return p?.connected || p?.noPhone; };
+  const noPhone = (id) => game.players.find((p) => p.id === id)?.noPhone;
+  const ready = game.teams.every((team) => teamReady(game, team));
   const smaller = [...game.teams].sort((a, b) => a.members.length - b.members.length)[0];
   return (
     <div className="wb-lobby">
-      <div className="wb-join">
+      {!game.spin && <div className="wb-join">
         <div className="wb-join-code">
           <h1 className="wb-kicker">Join the game</h1>
           <span className="wb-code" aria-label={`Room code ${game.code.split("").join(" ")}`}>{game.code.split("").map((c, i) => <i key={i} aria-hidden="true" style={{ "--i": i }}>{c}</i>)}</span>
@@ -419,8 +423,8 @@ function Lobby({ game, onAction }) {
           <QRCode value={joinLink(base, game.code)} label={`QR code to join game ${game.code}`} />
           <figcaption>Scan to join</figcaption>
         </figure>
-      </div>
-      <div className="wb-lobby-teams">
+      </div>}
+      {game.spin ? <TeamSpinner game={game} onAction={onAction} aim={SPIN_AIM} teamTag={teamTag(game)} max={16} /> : <div className="wb-lobby-teams">
         {game.teams.map((team) => (
           <section key={team.id} className={`wb-lobby-team ${teamClass(game, team.id)}`} aria-label={team.name}>
             <h2><TeamDot game={game} team={team} />{team.name}<small>{plural(team.members.length, "player")}</small></h2>
@@ -428,18 +432,19 @@ function Lobby({ game, onAction }) {
               {team.members.map((id) => (
                 <li key={id} className={connected(id) ? "" : "is-away"}>
                   <button type="button" onClick={() => onAction("movePlayer", { playerId: id, teamId: otherTeam(game, team.id).id })} aria-label={`${nameOf(game, id)}${connected(id) ? "" : " (reconnecting)"}: move to ${otherTeam(game, team.id).name}`}>
-                    <span>{nameOf(game, id)}</span>{!connected(id) && <small>Away</small>}<SwapIcon />
+                    <span>{nameOf(game, id)}</span>{noPhone(id) ? <small>No phone</small> : !connected(id) && <small>Away</small>}<SwapIcon />
                   </button>
+                  {noPhone(id) && <RemoveName player={game.players.find((p) => p.id === id)} onAction={onAction} />}
                 </li>
               ))}
               {team === smaller && game.players.length < 16 && <li className="is-open"><span>Next to join</span></li>}
             </ul>
           </section>
         ))}
-      </div>
-      <p className="wb-note">New players join the smaller team. Tap a name to move them to the other team.</p>
+      </div>}
+      <SpinLobbyTools game={game} onAction={onAction} max={16} hint="New players join the smaller team. Tap a name to move them to the other team." />
       <button className="wb-btn is-go wb-start" disabled={!ready} onClick={() => onAction("start")}>Start game</button>
-      {!ready && <p className="wb-note">Each team needs at least two players.</p>}
+      {!ready && !game.spin && <p className="wb-note">Each team needs at least two players, one of them with a phone.</p>}
     </div>
   );
 }
@@ -528,7 +533,8 @@ export function BudgetDisplay({ game, onAction }) {
       <SoundToggle />
       <header className="wb-bar">
         <Logo />
-        {game.status !== "lobby" ? <JoinCorner code={game.code} /> : <span />}
+        {/* While the spinner is up it takes the big room code's place, and the code moves up here. */}
+        {game.status !== "lobby" || game.spin ? <JoinCorner code={game.code} /> : <span />}
         {phase === "done" && game.hostless ? <PhaseClock game={game} label={game.tutorial ? "Card one" : "Next card"} className="is-small" /> : <span />}
       </header>
       <Coach game={game} coach={BUDGET_COACH} place="tv" />
@@ -745,7 +751,14 @@ export function BudgetController({ game, onAction }) {
   const words = useCard(game, undefined, !game.hostless && !!turn && phase !== "done");
   const header = <header className="wb-phone-bar"><Logo className="is-small" /><span className="wb-code is-small" aria-label={`Game code ${game.code.split("").join(" ")}`}>{game.code.split("").map((c, i) => <i key={i} aria-hidden="true">{c}</i>)}</span></header>;
   if (game.status === "lobby" || !turn)
-    return <main className="controller wb wb-phone">{header}<h1 className="wb-ctrl-title">Lobby</h1><p className="wb-note">Start the game from the main screen. Move players between teams by tapping their names there.</p><section className="wb-ctrl-teams"><h2 className="wb-kicker">Teams</h2><TeamTools game={game} onAction={onAction} /></section></main>;
+    return (
+      <main className="controller wb wb-phone">{header}<h1 className="wb-ctrl-title">Lobby</h1>
+        <p className="wb-note">Start the game from the main screen. Move players between teams by tapping their names there, or spin for teams.</p>
+        <TeamSpinner game={game} onAction={onAction} aim={SPIN_AIM} teamTag={teamTag(game)} place="controller" max={16} />
+        <SpinLobbyTools game={game} onAction={onAction} max={16} chips />
+        <section className="wb-ctrl-teams"><h2 className="wb-kicker">Teams</h2><TeamTools game={game} onAction={onAction} /></section>
+      </main>
+    );
   const current = turn.bid?.amount ?? START_BID + 1, control = teamById(game, turn.control);
   const toggle = (i) => onAction(turn.marks[i] === "waiting" ? "mark" : "unmark", { index: i });
   const nextLabel = { peek: "Open the bidding", bid: "Close the bidding", play: "Stop the clock (a fail)", steal: "End the steal", done: leaderOf(game) ? "See the winners" : "Next card" }[phase];

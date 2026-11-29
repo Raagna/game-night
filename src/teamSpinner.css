@@ -1,0 +1,107 @@
+/* The team spinner (src/TeamSpinner.jsx): a flap-black board inset in the team games' lobbies, with the wheel on the
+   left and the teams filling in on split-flap cells on the right. The lamp is the game's own colour (--spin-lamp,
+   set by each game's stylesheet; the house amber otherwise). */
+
+.spinner {
+  --spin-lamp: var(--table);
+  --spin-on-lamp: var(--on-table);
+  display: grid;
+  gap: clamp(8px, 1.6vmin, 16px);
+  width: 100%;
+  padding: clamp(10px, 2vmin, 20px);
+  border-radius: var(--radius);
+  background: var(--board);
+  box-shadow: inset 0 0 0 1px var(--rule-strong), var(--shadow);
+  color: var(--paint);
+  font-family: var(--set);
+  text-align: left;
+}
+.spin-aim { font-family: var(--flap-font); font-size: clamp(0.85rem, 1.9vmin, 1.15rem); letter-spacing: 0.12em; text-transform: uppercase; color: var(--paint-dim); }
+.spin-body { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(12px, 3vmin, 36px); align-items: start; }
+.spinner.is-controller .spin-body { grid-template-columns: 1fr; }
+
+/* ---------- The wheel ---------- */
+.spin-stage { display: grid; justify-items: center; gap: clamp(6px, 1.4vmin, 14px); }
+.spin-wheel { width: min(100%, 46vmin); aspect-ratio: 224 / 236; }
+.spin-wheel svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.spin-wheel.is-empty { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; background: var(--well); box-shadow: inset 0 0 0 2px var(--rule-strong); }
+.spin-wheel.is-empty p { font-family: var(--flap-font); font-size: clamp(1rem, 3vmin, 1.8rem); letter-spacing: 0.1em; text-transform: uppercase; text-align: center; color: var(--paint-dim); }
+.spin-rim { fill: var(--steel-mid); stroke: var(--steel-lo); stroke-width: 1.2; }
+.spin-wedge { stroke: var(--flap-gap); stroke-width: 0.9; }
+/* Fixed flap blacks, not the theme's --flap-face (Word Budget lightens that), so white names always read. */
+.spin-wedge.is-0 { fill: #222327; }
+.spin-wedge.is-1 { fill: #33353b; }
+.spin-wedge.is-2 { fill: #18191c; }
+.spin-wedge.is-lit { fill: var(--spin-lamp); }
+.spin-wedge-text { font-family: var(--flap-font); font-weight: 600; letter-spacing: 0.04em; fill: #f2f2ee; }
+.spin-wedge-text.is-lit { fill: var(--spin-on-lamp); }
+.spin-peg { fill: var(--steel-hi); }
+.spin-hub-lamp { fill: var(--spin-lamp); }
+.spin-pointer { fill: var(--spin-lamp); stroke: var(--flap-gap); stroke-width: 1.4; stroke-linejoin: round; }
+
+/* The line under the wheel: NAME → TEAM on flaps once it lands. */
+.spin-landing { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35em; min-height: 1.6em; font-family: var(--flap-font); font-size: clamp(1.1rem, 3.6vmin, 2.3rem); text-transform: uppercase; }
+.spin-landing.is-small { justify-content: flex-start; min-height: 0; font-size: 1rem; text-transform: none; font-family: var(--set); }
+.spin-arrow { color: var(--spin-lamp); }
+.spin-hint { font-size: 0.7em; letter-spacing: 0.1em; color: var(--paint-dim); }
+
+/* ---------- The teams ---------- */
+.spin-teams { display: grid; grid-template-columns: repeat(min(var(--teams), 3), minmax(0, 1fr)); gap: clamp(8px, 1.6vmin, 16px); }
+.spin-teams.is-compact { grid-template-columns: repeat(min(var(--teams), 2), minmax(0, 1fr)); }
+.spin-team { min-width: 0; padding: 0.5em; border-radius: var(--radius-sm); background: var(--well); box-shadow: inset 0 0 0 1px var(--rule); }
+.spin-team h3 { display: flex; align-items: center; gap: 0.4em; margin: 0 0 0.45em; font-family: var(--flap-font); font-size: clamp(0.85rem, 2vmin, 1.2rem); letter-spacing: 0.1em; text-transform: uppercase; color: var(--spin-lamp); }
+.spin-team h3 > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spin-team ul { display: grid; gap: 0.35em; margin: 0; padding: 0; list-style: none; }
+.spin-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15em 0.5em; width: 100%; min-height: 44px; padding: 0.25em 0.4em; border-radius: var(--radius-sm); font-family: var(--flap-font); font-size: clamp(0.95rem, 2.4vmin, 1.5rem); text-align: left; }
+.spin-name:hover, .spin-name:focus-visible { background: var(--flap-face-lo); }
+.spin-name:focus-visible { outline: 2px solid var(--spin-lamp); outline-offset: 1px; }
+.spin-name.is-picked { box-shadow: inset 0 0 0 2px var(--spin-lamp); background: var(--flap-face-lo); }
+.spin-name .flap { max-width: 100%; overflow: hidden; }
+.spin-name small { font-family: var(--set); font-size: 0.6em; letter-spacing: 0.04em; color: var(--paint-dim); }
+.spin-empty { padding: 0.4em; font-family: var(--flap-font); color: var(--rule-strong); }
+
+.spin-buttons { display: flex; flex-wrap: wrap; gap: 0.6em; }
+.spin-buttons button { min-height: 44px; }
+.spin-note { font-size: 0.9rem; color: var(--paint-dim); }
+
+/* ---------- The lobby's tools: Spin for teams, and names added by hand ---------- */
+.spin-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6em 1em; width: 100%; }
+.spin-open { display: inline-flex; align-items: center; gap: 0.45em; min-height: 44px; }
+.spin-icon { width: 1.25em; height: 1.25em; flex: none; }
+.spin-add { display: flex; gap: 0.4em; }
+.spin-add input { min-width: 0; width: 16em; min-height: 44px; padding: 0 0.7em; border: 1px solid var(--rule-strong); border-radius: var(--radius-sm); background: var(--well); color: var(--paint); }
+.spin-add button { min-height: 44px; }
+.spin-added { display: flex; flex-wrap: wrap; gap: 0.4em; margin: 0; padding: 0; list-style: none; }
+.spin-added li { display: inline-flex; align-items: center; gap: 0.2em; padding-left: 0.7em; border-radius: 999px; background: var(--flap-face); box-shadow: inset 0 0 0 1px var(--rule-strong); }
+.spin-remove { display: grid; place-items: center; width: 44px; height: 36px; font-size: 1.3rem; line-height: 1; color: var(--paint-dim); }
+.spin-remove:hover, .spin-remove:focus-visible { color: var(--red-text); }
+.spin-tools .spin-note { flex-basis: 100%; text-align: center; }
+
+@media (max-width: 760px) {
+  .spin-body { grid-template-columns: 1fr; }
+  .spin-wheel { width: min(100%, 70vmin); }
+  .spin-teams { grid-template-columns: repeat(min(var(--teams), 2), minmax(0, 1fr)); }
+  .spin-add { flex: 1 1 100%; }
+  .spin-add input { flex: 1; width: auto; }
+}
+
+/* ---------- In the TV lobbies ---------- */
+/* Start game sits on the bottom rail (position: fixed), so the lobby leaves room for it. */
+@media (min-width: 721px) {
+  .lobby:has(.spin-tools), .wb-lobby:has(.spin-tools) { padding-bottom: 84px; }
+}
+.lobby .spinner .primary, .lobby .spin-tools .primary { justify-self: auto; min-width: 0; min-height: 52px; margin: 0; padding: 0 1.4em; font-size: 1.2rem; }
+.lobby .spinner .secondary, .lobby .spin-tools .secondary { min-height: 52px; padding: 0 1.2em; }
+/* Word Budget's lobby is paper-on-cobalt: the board sits on it like a card. */
+.wb-lobby .spinner { --spin-lamp: var(--wb-sun); --spin-on-lamp: var(--wb-ink); }
+.tt .spinner { --spin-lamp: var(--tt-amber); --spin-on-lamp: #1a1000; }
+.spin-buttons .spin-add { margin-left: auto; }
+.spin-hint-line { flex: 1 1 18em; max-width: 26em; font-size: 0.95rem; line-height: 1.3; color: var(--paint-dim); text-align: left; }
+.wb-lobby .spin-hint-line { color: var(--wb-soft); }
+/* The × on a hand-added name's own row in the TV lobbies. */
+.spin-remove.is-inline { width: 32px; height: 32px; margin-left: 4px; border-radius: var(--radius-sm); font-size: 1.2rem; vertical-align: middle; color: inherit; opacity: 0.7; }
+.spin-remove.is-inline:hover, .spin-remove.is-inline:focus-visible { opacity: 1; background: rgb(0 0 0 / 0.25); }
+.wb-lobby-team li:has(.spin-remove) { display: inline-flex; align-items: center; }
+.wb-lobby-team li > .spin-remove.is-inline { display: grid; place-items: center; width: 36px; min-height: 36px; height: 36px; padding: 0; margin-left: 4px; border-radius: 50%; border: 3px solid var(--wb-ink); background: #fff; color: var(--wb-ink); box-shadow: 0 3px 0 var(--wb-ink); font: 700 1.2rem/1 var(--wb-font); opacity: 1; animation: none; }
+.departures .dep-status:has(.spin-remove) { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.departures .spin-remove.is-inline { flex: none; width: 28px; height: 28px; margin-left: auto; }

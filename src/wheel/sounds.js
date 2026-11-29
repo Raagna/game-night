@@ -24,6 +24,20 @@ function bell(ctx, out, freq, at = 0, gain = 0.12) {
   [[1, gain, 1.1], [2.76, gain * 0.35, 0.6], [5.4, gain * 0.18, 0.3]].forEach(([ratio, g, dur]) => note(ctx, out, { freq: freq * ratio, at, dur, gain: g, attack: 0.002 }));
 }
 
+// The wheel's ease-out: fast at first, then a long slow coast to a stop.
+export const SPIN_EASE = [0.12, 0.6, 0.1, 1];
+// When each peg passes the pointer, in seconds from the start of a spin turning `degrees` in `ms`, following
+// the same curve the wheel moves on, so the clicks can all be scheduled up front and slow down with it.
+export function pegTimes(degrees, pegEvery, ms) {
+  const [x1, y1, x2, y2] = SPIN_EASE, curve = (s, a, b) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+  const times = [];
+  let next = pegEvery;
+  for (let i = 1; i <= 4000 && next <= degrees; i++) {
+    const s = i / 4000, travelled = curve(s, y1, y2) * degrees;
+    while (next <= travelled) { times.push((curve(s, x1, x2) * ms) / 1000); next += pegEvery; }
+  }
+  return times;
+}
 // The pegs flicking the pointer as the wheel goes round: a short, dry click at each of `times` (seconds from
 // now), all scheduled at once on the audio clock so they stay in step with the wheel and slow down with it.
 export function playPegs(times) {

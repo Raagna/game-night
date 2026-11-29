@@ -7,6 +7,9 @@
 // unlimited); a foul (saying the word) throws it out. Clearing all seven banks a bonus point for every second left
 // on the clock. Partners swap roles every round; in the last round each team chooses who gives the clues.
 //
+// Players without a phone can be added by hand in the lobby (see server/teamSpin.js). They only guess: their
+// partner always gives the clues, and in a typed game the clue-giver taps Got it for them.
+//
 // Guessing is set per game: "aloud" (the partner says it; the clue-giver, or a host, taps Got it) or "typed" (the
 // partner types it and the server checks it). The word is only ever shown on the clue-giver's phone and the host
 // controller, which ask for it with tongue:peek; it never goes out in the game state.
@@ -17,6 +20,7 @@
 // for each step is TONGUE_COACH in src/tongue/TipOfTheTongue.jsx.
 import { answersMatch } from './text.js'
 import { beginTutorial, setTutorialStep, endTutorial as leaveTutorial, inTutorial, skipCarried } from './tutorial.js'
+import { createTeamSpin, publicSpin, playable as canPlay } from './teamSpin.js'
 
 export const TONGUE_TIMES = { chooseMs: 15000, readyMs: 15000, playMs: 45000, doneMs: 8000 }
 export const WORDS_PER_TURN = 7
@@ -42,11 +46,14 @@ function cleanConfig(config) {
   return { words, rounds, guessing: config?.guessing === 'aloud' ? 'aloud' : 'typed', hostless: !!config?.hostless, tutorial: !!config?.tutorial }
 }
 
-export function createTongueGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave, random = Math.random }) {
+export function createTongueGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave, random = Math.random, now = Date.now }) {
   const tongueGame = (code) => { const game = games.get(code); return game?.kind === 'tongue' ? game : undefined }
   const isLive = (game, playerId, socket) => { const player = game?.players.get(playerId); return !!player?.socketId && (!socket || player.socketId === socket.id) }
   const live = (game, ids) => ids.filter((id) => isLive(game, id))
   const teamOf = (game, playerId) => game.teams.find((team) => team.members.includes(playerId))
+  // A team can play with two players there (a hand-added one counts) and at least one phone for the clue-giver.
+  const playable = (game, team) => !!team && canPlay(game, team, live)
+  const phoneless = (game, team) => !!team?.members.some((id) => game.players.get(id)?.noPhone)
   const event = (game, type, extra = {}) => {
     game.eventSeq = (game.eventSeq || 0) + 1
     game.lastEvent = { id: game.eventSeq, type, at: Date.now(), ...extra }
@@ -59,11 +66,19 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
   }
   const newTeam = (game) => { game.teamSeq++; const team = { id: `t${game.teamSeq}`, name: `Team ${game.teamSeq}`, members: [], score: 0 }; game.teams.push(team); return team }
   // Players pair up in the order they join.
-  function playerJoined(game, player) {
+  function pairUp(game, player) {
     const last = game.teams.at(-1)
     const team = last && last.members.length < 2 ? last : newTeam(game)
     team.members.push(player.id)
   }
+  // The spinner deals into teams of two: half as many teams as players (an odd one makes a three), but no more teams
+  // than there are phones, since each needs a clue-giver.
+  const spinner = createTeamSpin({
+    teamCount: (game, players, phones) => Math.max(1, Math.min(Math.floor(players / 2), phones)),
+    resetTeams: (game, count) => { game.teams = []; game.teamSeq = 0; return Array.from({ length: count }, () => newTeam(game)) },
+    join: pairUp, maxPlayers: MAX_PLAYERS, random, now,
+  })
+  const playerJoined = (game, player) => spinner.playerJoined(game, player)
 
   function publicTurn(game) {
     const turn = game.turn
@@ -84,7 +99,7 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
     return {
       kind: 'tongue', code: game.code, status: game.status, hostless: game.hostless, hostConnected: !!game.hostSocketId,
       guessing: game.config.guessing, rounds: game.config.rounds, roundIndex: game.roundIndex,
-      teams: game.teams, order: game.order, turn: publicTurn(game),
+      teams: game.teams, order: game.order, turn: publicTurn(game), spin: publicSpin(game),
       players: [...game.players.values()].map(({ socketId, ...player }) => ({ ...player, connected: !!socketId })),
       serverNow: Date.now(), lastEvent: game.lastEvent, events: game.recentEvents || [],
     }
@@ -121,16 +136,17 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
   }
 
   function startRound(game) {
-    game.order = game.teams.filter((team) => live(game, team.members).length >= 2).map((team) => team.id)
+    game.order = game.teams.filter((team) => playable(game, team)).map((team) => team.id)
     if (!game.order.length) return finish(game)
     startTurn(game, game.order[0])
   }
   // The practice turn: the first team that can play, with its second member giving the clues (so in round one the
   // partners swap and each has tried a role). Only this one team plays it; everyone else watches.
   function startPractice(game) {
-    const team = game.teams.find((t) => live(game, t.members).length >= 2) // the start checks there is one
+    const team = game.teams.find((t) => playable(game, t)) // the start checks there is one
+    const phones = live(game, team.members)
     game.order = [team.id]
-    game.turn = { teamId: team.id, phase: 'ready', deadline: null, clueGiverId: live(game, team.members)[1], words: [], queue: [], seq: 0, points: 0, bonus: 0, lastGuess: null, lastAction: null }
+    game.turn = { teamId: team.id, phase: 'ready', deadline: null, clueGiverId: phones[1] ?? phones[0], words: [], queue: [], seq: 0, points: 0, bonus: 0, lastGuess: null, lastAction: null }
     event(game, 'turn', { teamId: team.id })
     setPhase(game, 'ready')
   }
@@ -161,7 +177,7 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
   function nextTurn(game) {
     if (inTutorial(game)) return endTutorial(game)
     const at = game.order.indexOf(game.turn?.teamId)
-    const next = game.order.slice(at + 1).find((id) => live(game, game.teams.find((t) => t.id === id)?.members || []).length >= 2)
+    const next = game.order.slice(at + 1).find((id) => playable(game, game.teams.find((t) => t.id === id)))
     if (next) return startTurn(game, next)
     if (isLastRound(game)) return finish(game)
     game.roundIndex++
@@ -225,7 +241,7 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
     const team = game.teams.find((t) => t.id === turn.teamId)
     if (!team?.members.includes(playerId)) return
     const others = live(game, team.members)
-    if (others.length < 2) { if (turn.phase === 'play') endTurn(game); else nextTurn(game); return }
+    if (!playable(game, team)) { if (turn.phase === 'play') endTurn(game); else nextTurn(game); return }
     if (turn.clueGiverId === playerId) { turn.clueGiverId = others[0]; turn.seq++ }
   }
   function playerLeft(game, playerId) {
@@ -236,15 +252,22 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
   }
   function removeFromTeams(game, playerId) {
     for (const team of game.teams) team.members = team.members.filter((id) => id !== playerId)
-    if (game.status === 'lobby') game.teams = game.teams.filter((team) => team.members.length)
+    tidyTeams(game)
+  }
+  // Empty teams go, except while the spinner is dealing into them.
+  function tidyTeams(game) {
+    if (game.status === 'lobby' && !game.spin) game.teams = game.teams.filter((team) => team.members.length)
   }
 
   function hostAction(game, action, payload) {
     const turn = game.turn, playing = game.status === 'playing' && turn
+    if (spinner.hostAction(game, action, payload)) { if (game.status === 'lobby') tidyTeams(game); return emitGame(game) }
     if (action === 'start' && game.status === 'lobby') {
+      // The teams lock here: the spinner closes (placing anyone still on the wheel) and every team move is lobby-only.
+      spinner.close(game)
       // A team left with one player joins the team before it, making a team of three.
       for (let i = game.teams.length - 1; i > 0; i--) if (game.teams[i].members.length === 1) { game.teams[i - 1].members.push(...game.teams[i].members); game.teams.splice(i, 1) }
-      if (game.teams.some((team) => live(game, team.members).length >= 2)) {
+      if (game.teams.some((team) => playable(game, team))) {
         game.status = 'playing'; game.roundIndex = 0
         if (game.config.tutorial) { beginTutorial(game, PRACTICE_STEPS); startPractice(game) } else startRound(game)
       }
@@ -272,6 +295,7 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
         game.players.delete(player.id)
         handOff(game, player.id)
         removeFromTeams(game, player.id)
+        spinner.forget(game, player.id)
         // One fewer player can carry a vote to skip the practice.
         if (skipCarried(game)) return endTutorial(game)
       }
@@ -310,7 +334,8 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
     socket.on('tongue:word', ({ code, playerId, action } = {}) => {
       const game = tongueGame(code)
       if (!isLive(game, playerId, socket) || !isClueGiver(game, playerId)) return
-      if (action === 'got' && game.config.guessing !== 'aloud') return
+      // In a typed game a guesser without a phone says it out loud, and the clue-giver taps Got it.
+      if (action === 'got' && game.config.guessing !== 'aloud' && !phoneless(game, teamOf(game, playerId))) return
       if (wordAction(game, action)) emitGame(game)
     })
     socket.on('tongue:guess', ({ code, playerId, guess: answer } = {}, ack) => {

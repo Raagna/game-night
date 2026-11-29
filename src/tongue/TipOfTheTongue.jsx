@@ -12,6 +12,7 @@ import "./tongue.css";
 import { Money } from "../Flap";
 import { Coach } from "../Tutorial";
 import HostControls from "../HostControls";
+import { TeamSpinner, SpinLobbyTools, RemoveName, teamReady } from "../TeamSpinner";
 
 // ---------- Dealing the words ----------
 const WORDS_PER_TURN = 7;
@@ -59,6 +60,8 @@ const turnSeconds = (turn) => turn?.seconds || 45;
 const giverOf = (game) => game.turn?.clueGiverId;
 const isGuesserOf = (game, me) => guessersOf(game).includes(me);
 const typed = (game) => game.guessing === "typed";
+// A guesser added by hand (no phone) says their guesses out loud, even in a typed game, and the clue-giver taps Got it.
+const saysAloud = (game) => guessersOf(game).some((id) => game.players.find((p) => p.id === id)?.noPhone);
 const watching = (game) => `${teamById(game, game.turn?.teamId)?.name || "One team"} plays the practice turn. Watch how it works: your team gets its own turns once the game starts.`;
 const TONGUE_COACH = {
   ready: {
@@ -70,7 +73,7 @@ const TONGUE_COACH = {
   clue: {
     tv: ({ game }) => `The clock’s running: ${turnSeconds(game.turn)} seconds for ${turnSize(game.turn)} easy words. ${typed(game) ? "The guesser types guesses, and a right one" : "The guesser shouts guesses, and the clue-giver taps Got it for a right one. It"} scores a point and brings the next word.`,
     controller: "You see the word too. Tap Got it when they say it (handy when guesses are shouted), Pass to skip it, or Foul if the clue-giver says it.",
-    phone: ({ game, me, name }) => giverOf(game) === me ? (typed(game) ? "Clue the word! Your partner types guesses and the game checks them. Stuck? Tap Pass." : "Clue the word! When your partner says it, tap Got it. Stuck? Tap Pass.")
+    phone: ({ game, me, name }) => giverOf(game) === me ? (typed(game) && !saysAloud(game) ? "Clue the word! Your partner types guesses and the game checks them. Stuck? Tap Pass." : "Clue the word! When your partner says it, tap Got it. Stuck? Tap Pass.")
       : isGuesserOf(game, me) ? (typed(game) ? "Type your guess. Wrong guesses cost nothing, so keep trying!" : "Shout your guesses! A small slip is fine; keep going.") : "No shouting answers: only the partner guesses.",
   },
   got: {
@@ -336,35 +339,36 @@ function Tally({ turn, showLeft = false }) {
 const turnLabel = (game) => (game.tutorial ? "Practice turn" : `Round ${game.roundIndex + 1} of ${game.rounds}`);
 
 // ---------- Shared TV display ----------
+const SPIN_AIM = "Teams of two, a three when odd";
+const teamTag = (game) => (team) => <span className="tt-team-num" aria-hidden="true">{teamNumber(game, team)}</span>;
 function Lobby({ game, onAction }) {
-  const ready = game.teams.some((team) => team.members.filter((id) => game.players.find((p) => p.id === id)?.connected).length >= 2);
+  const ready = game.teams.some((team) => teamReady(game, team));
   const nextTeam = (team) => { const i = game.teams.indexOf(team); return game.teams[i + 1]?.id || "new"; };
   const solo = game.teams.find((team) => team.members.length < 2);
   return (
     <div className="lobby tt-lobby">
-      <h1>Join the game</h1>
-      <LobbyJoin code={game.code} />
-      <Departures
+      {!game.spin && <><h1>Join the game</h1><LobbyJoin code={game.code} /></>}
+      {game.spin ? <TeamSpinner game={game} onAction={onAction} aim={SPIN_AIM} teamTag={teamTag(game)} max={12} /> : <Departures
         head={["Player", "Team", "Status"]}
         cols="1fr 0.8fr 0.5fr"
         rows={game.teams.flatMap((team) => team.members.map((id) => {
-          const connected = game.players.find((p) => p.id === id)?.connected;
+          const player = game.players.find((p) => p.id === id), connected = player?.connected || player?.noPhone;
           return {
             key: id,
             state: connected ? "ready" : "away",
-            label: `${nameOf(game, id)}, ${team.name}, ${connected ? "ready" : "reconnecting"}`,
+            label: `${nameOf(game, id)}, ${team.name}, ${player?.noPhone ? "no phone" : connected ? "ready" : "reconnecting"}`,
             cells: [
               <button type="button" onClick={() => onAction("movePlayer", { playerId: id, teamId: nextTeam(team) })} aria-label={`Move ${nameOf(game, id)} to the next team`}>{nameOf(game, id)}<SwapIcon /></button>,
               <><span className="tt-team-num" aria-hidden="true">{teamNumber(game, team)}</span>{team.name}</>,
-              connected ? "Ready" : "Away",
+              player?.noPhone ? <>No phone<RemoveName player={player} onAction={onAction} /></> : connected ? "Ready" : "Away",
             ],
           };
         }))}
         openCells={game.players.length < 12 ? ["— — —", solo ? solo.name : "New team", "Waiting"] : null}
-      />
-      <p className="muted">Players pair up as they join. Tap a name to move them to the next team.</p>
+      />}
+      <SpinLobbyTools game={game} onAction={onAction} max={12} hint="Players pair up as they join. Tap a name to move them to the next team." />
       <button className="primary" disabled={!ready} onClick={() => onAction("start")}>Start game</button>
-      {!ready && <p className="muted">You need at least one team of two to start.</p>}
+      {!ready && !game.spin && <p className="muted">You need at least one team of two, with a phone between them, to start.</p>}
     </div>
   );
 }
@@ -433,7 +437,8 @@ export function TongueDisplay({ game, onAction }) {
       <SoundToggle />
       <header className="display-bar">
         <TongueLogo />
-        {game.status !== "lobby" ? <JoinCorner code={game.code} /> : <span />}
+        {/* While the spinner is up it takes the big room code's place, and the code moves up here. */}
+        {game.status !== "lobby" || game.spin ? <JoinCorner code={game.code} /> : <span />}
         {turn?.phase !== "play" && <ClueTimer deadline={turn?.deadline} serverNow={game.serverNow} />}
       </header>
       <Coach game={game} coach={TONGUE_COACH} place="tv" />
@@ -476,7 +481,7 @@ function ClueCard({ game, playerId }) {
       <WordCard word={word} />
       <Tally turn={game.turn} showLeft />
       <div className="tt-actions">
-        {game.guessing === "aloud" && <button className="tt-got-btn" onClick={() => act("got")}><Check />Got it!</button>}
+        {(game.guessing === "aloud" || saysAloud(game)) && <button className="tt-got-btn" onClick={() => act("got")}><Check />Got it!</button>}
         <button className="tt-pass-btn" onClick={() => act("pass")}>Pass</button>
       </div>
       <button className="tt-foul-btn" onClick={() => act("foul")}><XIcon />Oops, I said it</button>
@@ -578,7 +583,14 @@ export function TongueController({ game, onAction }) {
   const turn = game.turn, word = useWord(game, undefined, !game.hostless && turn?.phase === "play");
   const header = <header className="controller-bar"><TongueLogo /><span className="code-chip tt-code-chip" aria-label={`Game code ${game.code.split("").join(" ")}`}>{game.code}</span></header>;
   if (game.status === "lobby" || !turn)
-    return <main className="controller tt">{header}<h1>Lobby</h1><p className="muted">Start the game from the main screen. Move players between teams by tapping their names there.</p><section className="controller-players"><h2>Teams</h2><TeamTools game={game} onAction={onAction} /></section></main>;
+    return (
+      <main className="controller tt">{header}<h1>Lobby</h1>
+        <p className="muted">Start the game from the main screen. Move players between teams by tapping their names there, or spin for teams.</p>
+        <TeamSpinner game={game} onAction={onAction} aim={SPIN_AIM} teamTag={teamTag(game)} place="controller" max={12} />
+        <SpinLobbyTools game={game} onAction={onAction} max={12} chips />
+        <section className="controller-players"><h2>Teams</h2><TeamTools game={game} onAction={onAction} /></section>
+      </main>
+    );
   const team = teamById(game, turn.teamId);
   return (
     <main className="controller tt">
