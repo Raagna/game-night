@@ -40,6 +40,7 @@ import { HerringSetup, HerringDisplay, HerringPlayer, HerringController, Herring
 import { PinDropSetup, PinDropDisplay, PinDropPlayer, PinDropController, PinDropEnd } from "./pindrop/PinDrop";
 import { AnimeSetup, AnimeDisplay, AnimePlayer, AnimeController, AnimeEnd } from "./anime/AnimeClueDrop";
 import { PopulousSetup, PopulousDisplay, PopulousPlayer, PopulousController, PopulousEnd } from "./populous/Populous";
+import { DeepCutSetup, DeepCutDisplay, DeepCutPlayer, DeepCutController, DeepCutEnd } from "./deepcut/DeepCut";
 
 // rejoinKey: this phone's private key back into its seat (the player ID alone is public; see player:join on the server).
 const PLAYER_KEYS = ["playerId", "rejoinKey", "gameCode", "playerName"];
@@ -1042,7 +1043,7 @@ function Join({ onJoined, initialError, presetCode = "" }) {
         </button>
       </form>
       {error && <p className="notice" role="alert">{error}</p>}
-      <p className="muted">Jeoparty! takes up to 6 players, Spin &amp; Solve 6 (or 12 in teams), Fib or Fact and Price Check 8, Pin Drop and Anime Clue Drop 10, Survey Says!, Tip of the Tongue, Red Herring, Great Minds and Populous 12, and Word Budget 16. You can join after a game starts, except in Red Herring, where every guest is dealt in at the start.</p>
+      <p className="muted">Jeoparty! takes up to 6 players, Spin &amp; Solve 6 (or 12 in teams), Fib or Fact and Price Check 8, Pin Drop and Anime Clue Drop 10, Survey Says!, Tip of the Tongue, Red Herring, Great Minds, Populous and Deep Cut 12, and Word Budget 16. You can join after a game starts, except in Red Herring, where every guest is dealt in at the start.</p>
       <a className="back-link" href="./"><Arrow back /> Game Night</a>
     </main>
   );
@@ -1132,7 +1133,7 @@ function ControllerOnPhone({ code }) {
     </details>
   );
 }
-const SETUPS = { jeopardy: Setup, survey: SurveySetup, wheel: WheelSetup, fib: FibSetup, price: PriceSetup, tongue: TongueSetup, budget: BudgetSetup, herring: HerringSetup, minds: MindsSetup, pindrop: PinDropSetup, anime: AnimeSetup, populous: PopulousSetup };
+const SETUPS = { jeopardy: Setup, survey: SurveySetup, wheel: WheelSetup, fib: FibSetup, price: PriceSetup, tongue: TongueSetup, budget: BudgetSetup, herring: HerringSetup, minds: MindsSetup, pindrop: PinDropSetup, anime: AnimeSetup, populous: PopulousSetup, deepcut: DeepCutSetup };
 
 function App() {
   const params = new URLSearchParams(location.search),
@@ -1321,6 +1322,12 @@ function App() {
     if (controller) return <>{banner}<PopulousController game={game} onAction={action} /></>;
     if (host) return <>{banner}<PopulousDisplay game={game} onAction={action} /></>;
     return <>{banner}<PopulousPlayer game={game} playerId={playerId} /></>;
+  }
+  if (game.kind === "deepcut") {
+    if (game.status === "complete") return <>{banner}<DeepCutEnd game={game} host={host || controller} display={host} onAction={action} playerId={playerId} /></>;
+    if (controller) return <>{banner}<DeepCutController game={game} onAction={action} /></>;
+    if (host) return <>{banner}<DeepCutDisplay game={game} onAction={action} /></>;
+    return <>{banner}<DeepCutPlayer game={game} playerId={playerId} /></>;
   }
   if (game.kind === "minds") {
     if (game.status === "complete") return <>{banner}<MindsEnd game={game} host={host || controller} display={host} onAction={action} playerId={playerId} /></>;

@@ -16,6 +16,7 @@ import { createPinDropGames } from './pindrop.js'
 import { createMindsGames } from './greatminds.js'
 import { createAnimeGames } from './anime.js'
 import { createPopulousGames } from './populous.js'
+import { createDeepCutGames } from './deepcut.js'
 import { repeatHostTap } from './taps.js'
 import { decodeRoom, encodeClosed, encodeRoom, shiftClocks, storeFromEnv } from './snapshot.js'
 import { beginTutorial, endTutorial, publicTutorial, registerTutorial, setTutorialStep, skipCarried } from './tutorial.js'
@@ -128,10 +129,11 @@ const pindrop = createPinDropGames({ io, games, emitGame, schedule, clearGameTim
 const minds = createMindsGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
 const anime = createAnimeGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
 const populous = createPopulousGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
+const deepcut = createDeepCutGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
 // Each module provides { MAX_PLAYERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, register },
 // and optionally hostJoined(game, socket) for a host screen or controller connecting and maxPlayers(game)
 // when the limit depends on the game (Spin & Solve teams take more phones than solo play).
-const modes = { survey, wheel, fib, price, tongue, budget, herring, minds, pindrop, anime, populous }
+const modes = { survey, wheel, fib, price, tongue, budget, herring, minds, pindrop, anime, populous, deepcut }
 // Looked up with hasOwn because the name comes from the browser ("toString" must not count as a game).
 const modeFor = (kind) => Object.hasOwn(modes, kind) ? modes[kind] : undefined
 const modeOf = (game) => modeFor(game?.kind)

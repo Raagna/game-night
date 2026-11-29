@@ -77,11 +77,17 @@ const GAMES = [
     tag: "1–12 players",
     blurb: "Higher or lower, on how many people live there. A place and its population on the TV, then a new one with its number hidden: more people, or fewer? Cities and countries mix. A wrong call drops you out; the last one standing wins the round.",
   },
+  {
+    id: "deepcut",
+    name: "Deep Cut",
+    tag: "1–12 players",
+    blurb: "Name a Pixar film, a dog breed, a Beatles song. Then the chart: every answer ranked by how many people read about it on Wikipedia. The hits score a little and the deep cuts a lot. Luxo Jr. beats Toy Story.",
+  },
 ];
 
 // Each game's row carries a small motif of its own show in the lamp cell, drawn in the colours of that game's look:
 // the quiz board's gold dollar on a blue screen, the survey's numbered answer bars and strike, the wheel's wedges,
-// a '70s sunrise, a price tag, word tiles, a fanned hand of cards, a moon over a case file, and a census card's three bars. The board itself stays
+// a '70s sunrise, a price tag, word tiles, a fanned hand of cards, a moon over a case file, a census card's three bars, and a record. The board itself stays
 // a split-flap board; only the motif, the row's edge and its lit Set up cell change.
 const MOTIFS = {
   jeopardy: <><rect x="2" y="3" width="20" height="18" rx="1" fill="#1d3ad6" /><rect x="2" y="3" width="20" height="18" rx="1" fill="none" stroke="#000" strokeOpacity=".5" /><text x="12" y="17.5" textAnchor="middle" fontFamily="Barlow Condensed, Arial Narrow, sans-serif" fontWeight="700" fontSize="15" fill="#f5c542">$</text></>,
@@ -95,6 +101,7 @@ const MOTIFS = {
   herring: <><path d="M3 10h7l1.5 1.8H21V21H3z" fill="#e9e6dc" /><path d="M3 13h18" stroke="#b9b3a2" strokeWidth=".8" /><path d="M17.5 2.5a4.2 4.2 0 1 0 3.8 6 3.4 3.4 0 1 1-3.8-6z" fill="#b8c4f4" /></>,
   pindrop: <><path d="M2 7l6-2.5 8 2.5 6-2.5v14.5l-6 2.5-8-2.5-6 2.5z" fill="#ecdcb0" stroke="#2f6f86" strokeWidth="1.1" strokeLinejoin="round" /><path d="M8 4.5v14.5M16 7v14.5" stroke="#2f6f86" strokeWidth=".8" opacity=".55" /><path d="M4.5 16.5c3-1 4 1 7-1s3-2.5 4.5-2.7" fill="none" stroke="#2f6f86" strokeWidth="1" strokeDasharray="1.6 1.4" /><path d="M16 13V8.4" stroke="#16171a" strokeWidth="1.3" strokeLinecap="round" /><circle cx="16" cy="6.2" r="3.4" fill="#d8432b" stroke="#16171a" strokeWidth=".7" /><circle cx="14.9" cy="5.1" r="1" fill="#fff" opacity=".7" /></>,
   anime: <><path d="M12 1.5l2.6 4.4 5-1.8-.7 5.1 4.6 2.1-3.9 3.5 2.7 4.4-5.1.4-.2 5.1-4.4-2.6-3.3 3.8-1.8-4.8-5 .8 1.2-5L1 12.6l4.4-2.5-2-4.7 5 .6z" fill="#fff6e6" stroke="#0e0c1c" strokeWidth="1.2" strokeLinejoin="round" /><path d="M12 7.5c2 2.6 3.2 4.6 3.2 6.4a3.2 3.2 0 0 1-6.4 0c0-1.8 1.2-3.8 3.2-6.4z" fill="#ff3b4a" stroke="#0e0c1c" strokeWidth="1" /></>,
+  deepcut: <><circle cx="12" cy="12" r="10.5" fill="#141016" /><circle cx="12" cy="12" r="8" fill="none" stroke="#3a3040" strokeWidth=".8" /><circle cx="12" cy="12" r="6" fill="none" stroke="#3a3040" strokeWidth=".8" /><circle cx="12" cy="12" r="3.6" fill="#f2b632" /><circle cx="12" cy="12" r="1" fill="#141016" /><path d="M19.5 2.5l-5.5 7" stroke="#e8577a" strokeWidth="1.8" strokeLinecap="round" /></>,
   populous: <><circle cx="12" cy="12" r="10.5" fill="#0d2a33" /><rect x="5" y="5" width="14" height="14" rx="1.5" fill="#e9dcc0" /><path d="M7.5 16.5h2.4v-5H7.5zM10.8 16.5h2.4V7.5h-2.4zM14.1 16.5h2.4v-3.4h-2.4z" fill="#0d2a33" /><path d="M6.5 17.6h11" stroke="#e8643c" strokeWidth="1.4" strokeLinecap="round" /></>,
 };
 function Motif({ id }) {

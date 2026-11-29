@@ -19,6 +19,7 @@ for adding one to a new game, with Jeoparty! as the worked example.
 | Great Minds | one prompt: matching, scoring and the Lone Wolf | `server/greatminds.js` |
 | Anime Clue Drop | one easy Faces round: picking, buzzing, answering | `server/anime.js` |
 | Populous | three calls on big countries; nothing scores and nobody drops out | `server/populous.js` |
+| Deep Cut | one easy category (a US state): answering, judging, the chart | `server/deepcut.js` |
 
 The pieces:
 

@@ -177,3 +177,11 @@ Country populations are the World Bank's "Population, total" (SP.POP.TOTL), late
 country names come from [GeoNames](https://www.geonames.org) (cities15000, US, CA and countryInfo dumps), licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The figures are rounded on screen; cities are counted within
 their official limits. Populous is not affiliated with the World Bank or GeoNames. The logo is drawn in SVG.
+
+## Deep Cut answers and page views
+
+Each category's answers and their other names come from [Wikidata](https://www.wikidata.org), dedicated to the public
+domain under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). How well known each answer is comes from the
+English Wikipedia page views of its article over the last 60 days (scaled to a year), from the MediaWiki API's
+pageviews data (Wikimedia, CC0). Deep Cut is not affiliated with the Wikimedia
+Foundation. The logo is drawn in SVG.
