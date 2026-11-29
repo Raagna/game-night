@@ -157,3 +157,31 @@ recordings, images or downloaded art.
 Its rounded type is **Fredoka**, copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One),
 bundled from the `@fontsource/fredoka` npm package and licensed under the
 [SIL Open Font License 1.1](https://openfontlicense.org/).
+
+## Anime Clue Drop shows, characters and songs
+
+The shows, their other titles, genres, tags and popularity, and their characters (names, roles and picture links)
+come from the [AniList](https://anilist.co) API, used for free and non-commercially under its terms. The character
+pictures belong to their studios and rights holders: the pack only links to them on AniList's image server
+(`s4.anilist.co`), and the TV loads them during a game. The opening and ending song names come from
+[AnisongDB](https://anisongdb.com). Anime Clue Drop is not affiliated with AniList or AnisongDB.
+
+The one-line descriptions in `scripts/anime-descriptions.json` were written for this project. The logo is drawn in SVG,
+and the sounds are the house sounds synthesized in the browser.
+
+## Populous populations
+
+Country populations are the World Bank's "Population, total" (SP.POP.TOTL), latest year, from
+[data.worldbank.org](https://data.worldbank.org), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). City, US state and Canadian province populations and
+country names come from [GeoNames](https://www.geonames.org) (cities15000, US, CA and countryInfo dumps), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The figures are rounded on screen; cities are counted within
+their official limits. Populous is not affiliated with the World Bank or GeoNames. The logo is drawn in SVG.
+
+## Deep Cut answers and page views
+
+Each category's answers and their other names come from [Wikidata](https://www.wikidata.org), dedicated to the public
+domain under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). How well known each answer is comes from the
+English Wikipedia page views of its article over the last 60 days (scaled to a year), from the MediaWiki API's
+pageviews data (Wikimedia, CC0). Deep Cut is not affiliated with the Wikimedia
+Foundation. The logo is drawn in SVG.
