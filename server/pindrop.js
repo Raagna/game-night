@@ -158,6 +158,8 @@ function cleanConfig(config) {
     clues, pack, unit: unitOf(config?.unit, pack), difficulty: PINDROP_DIFFICULTIES.includes(config?.difficulty) ? config.difficulty : 'mixed',
     answerMs: (PINDROP_TIMERS.includes(timer) ? timer : DEFAULT_TIMER) * 1000,
     hostless: !!config?.hostless, tutorial: !!config?.tutorial && !!practice, practice, photos,
+    // The easier map: place names (countries, US states or Canada's provinces and territories) on every screen's map.
+    labels: !!config?.labels,
   }
 }
 
@@ -198,10 +200,10 @@ export function createPinDropGames({ io, games, emitGame, schedule, clearGameTim
   }
   function publicGame(game) {
     if (inTutorial(game)) setTutorialStep(game, practiceStep(game))
-    const { pack, unit, difficulty, answerMs, photos } = game.config
+    const { pack, unit, difficulty, answerMs, photos, labels } = game.config
     return {
       kind: 'pindrop', code: game.code, status: game.status, hostless: game.hostless, hostConnected: !!game.hostSocketId,
-      pack, unit, difficulty, answerMs, photos, index: game.index, roundCount: game.clues.length,
+      pack, unit, difficulty, answerMs, photos, labels, index: game.index, roundCount: game.clues.length,
       players: [...game.players.values()].map(({ socketId, ...player }) => ({ ...player, connected: !!socketId })),
       round: game.round && publicRound(game), history: game.history,
       practice: game.practice ? { done: game.practice.done } : null, serverNow: Date.now(), lastEvent: game.lastEvent, events: game.recentEvents || [],
@@ -378,7 +380,7 @@ export function createPinDropGames({ io, games, emitGame, schedule, clearGameTim
     }
     if (action === 'replay') {
       let config = game.config
-      // A replay keeps the pack, unit, difficulty, clock and photo setting; the setup's screen deals new clues from the same pack.
+      // A replay keeps the pack, unit, difficulty, clock, photo setting and map names; the setup's screen deals new clues from the same pack.
       try { if (payload.clues) config = cleanConfig({ ...config, clues: payload.clues, timer: config.answerMs / 1000, practice: null }) } catch {}
       // No practice round on a replay.
       config = { ...config, tutorial: false }

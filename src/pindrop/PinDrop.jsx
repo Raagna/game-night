@@ -4,7 +4,9 @@
 // deliberately not the split-flap board of the Game Night menu.
 //
 // The map is Leaflet over NASA's Blue Marble shaded relief, with coastlines and borders on top but no place names
-// (they'd give answers away). Tiles load in the browser from NASA GIBS, which needs no key; see CREDITS.md.
+// (they'd give answers away). Tiles load in the browser from NASA GIBS, which needs no key; see CREDITS.md. The setup's
+// easier option puts names back, but only the big ones: countries on the world map, states on the USA's, provinces and
+// territories on Canada's (labels.json, from Natural Earth). City names never show.
 //
 // Photo clues come from Wikimedia Commons (photos.json, built by scripts/build-pindrop-photos.py) and are hotlinked:
 // the browser loads each thumbnail from upload.wikimedia.org while the game is played. Every photo shows its credit
@@ -27,6 +29,7 @@ import {
 } from "../../server/pindrop.js";
 import PLACE_DATA from "./places.json";
 import PHOTO_DATA from "./photos.json";
+import LABEL_DATA from "./labels.json";
 import "./pindrop.css";
 import HostControls from "../HostControls";
 
@@ -45,6 +48,77 @@ const ANSWER_ZOOM = { world: 5, usa: 6, canada: 5 };
 // Ten push-pin colours, one per player (the server hands out the index). Every pin also carries its player's name.
 export const PIN_HEX = ["#d8432b", "#2f6fd1", "#e8b222", "#2e9d5b", "#8a4fc7", "#ee7b26", "#16a3a8", "#d6559c", "#8a5a33", "#5d6b82"];
 const pinHex = (player) => PIN_HEX[(player?.color ?? 0) % PIN_HEX.length];
+
+// ---------- Names on the map (the easier option) ----------
+// Each row is [name, lat, lng, minZoom], minZoom being where Natural Earth's own maps start to show the name (rounded up
+// to a whole tier). Names show from LABEL_LEAD zoom levels sooner than that, in the file's order (tier by tier, biggest
+// places first), and only where they fit: one that would overlap a name already shown, or run off the map's edge, waits
+// until the map is zoomed or moved so it fits, and none go under anything pinned over the map (MAP_COVERS). They sit in
+// their own pane, over the imagery and under the pins, and never take a tap: tapping a name drops a pin there.
+const LABEL_LEAD = 1.5;
+// Text size in px: [phone, TV], and the bigger size for the names Natural Earth shows first.
+const LABEL_PX = { minor: [11, 14], major: [13, 17] };
+const MAJOR_ZOOM = 2;
+// Things pinned over the map (the TV's photo print, on the map's sheet beside it): names leave their area free rather
+// than show half a word round their edge.
+const MAP_COVERS = ".pd-photo.is-print";
+let measurer = null;
+function labelWidth(text, px) {
+  measurer ||= document.createElement("canvas").getContext("2d");
+  measurer.font = `700 ${px}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+  // Upper case, letter-spaced 0.08em (see .pd-place-name), plus the halo's room.
+  return Math.ceil(measurer.measureText(text.toUpperCase()).width + text.length * px * 0.08 + 6);
+}
+function showNames(m, pack, tv) {
+  const pane = m.getPane("pd-names") || m.createPane("pd-names");
+  pane.classList.add("pd-names");
+  const group = L.layerGroup().addTo(m);
+  const items = (LABEL_DATA[pack] || LABEL_DATA.world).map(([name, lat, lng, minZoom]) => {
+    const major = minZoom <= MAJOR_ZOOM, px = LABEL_PX[major ? "major" : "minor"][tv ? 1 : 0];
+    const w = labelWidth(name, px), h = Math.ceil(px * 1.25);
+    const icon = L.divIcon({ className: `pd-place-name${major ? " is-major" : ""}`, html: `<span style="font-size:${px}px">${esc(name)}</span>`, iconSize: [w, h], iconAnchor: [w / 2, h / 2] });
+    return { lat, lng, minZoom, w, h, marker: L.marker([lat, lng], { icon, pane: "pd-names", interactive: false, keyboard: false }) };
+  });
+  const container = m.getContainer(), sheet = container.parentElement;
+  // Each cover's box in the map's own pixels, with a little room round it.
+  const covers = () => {
+    const box = container.getBoundingClientRect();
+    return [...sheet.querySelectorAll(`:scope > ${MAP_COVERS}`)].map((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.left - box.left - 8, r.top - box.top - 8, r.right - box.left + 8, r.bottom - box.top + 8];
+    });
+  };
+  const place = () => {
+    const zoom = m.getZoom(), { x: width, y: height } = m.getSize(), center = m.getCenter().lng, taken = covers();
+    for (const item of items) {
+      let at = null;
+      if (zoom >= item.minZoom - LABEL_LEAD) {
+        // On the copy of the world the map is looking at.
+        const spot = [item.lat, nearLng(item.lng, center)], p = m.latLngToContainerPoint(spot);
+        const box = [p.x - item.w / 2, p.y - item.h / 2, p.x + item.w / 2, p.y + item.h / 2];
+        const inside = box[0] >= 2 && box[1] >= 2 && box[2] <= width - 2 && box[3] <= height - 2;
+        if (inside && !taken.some((b) => b[0] < box[2] && box[0] < b[2] && b[1] < box[3] && box[1] < b[3])) { taken.push(box); at = spot; }
+      }
+      if (at) { item.marker.setLatLng(at); if (!group.hasLayer(item.marker)) group.addLayer(item.marker); }
+      else if (group.hasLayer(item.marker)) group.removeLayer(item.marker);
+    }
+  };
+  // Place again when a cover comes or goes, changes size (its photo loading) or finishes its drop-in animation.
+  let frame = 0;
+  const soon = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(place); };
+  const sizes = new ResizeObserver(soon);
+  const watch = () => { sizes.disconnect(); sheet.querySelectorAll(`:scope > ${MAP_COVERS}`).forEach((el) => sizes.observe(el)); soon(); };
+  const children = new MutationObserver(watch);
+  children.observe(sheet, { childList: true });
+  sheet.addEventListener("animationend", soon);
+  watch();
+  m.on("zoomend moveend resize", place);
+  return () => {
+    m.off("zoomend moveend resize", place);
+    children.disconnect(); sizes.disconnect(); sheet.removeEventListener("animationend", soon); cancelAnimationFrame(frame);
+    group.remove();
+  };
+}
 
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const deg = (r) => (r * 180) / Math.PI, rad = (d) => (d * Math.PI) / 180;
@@ -86,7 +160,8 @@ function targetIcon(label) {
 // at a reveal it shows the answer, every pin and a line from each pin to the answer.
 //   pin / onPin / locked: the phone's own pin.  reveal: { key, answer: {lat, lng, label}, pins: [{ id, lat, lng, color, name, detail }] }
 //   flight: fly in on the answer, then drop the pins one by one (the TV); otherwise show it all at once.
-function AtlasMap({ pack, className = "", interactive = true, pin = null, pinColor = PIN_HEX[0], onPin = null, locked = false, reveal = null, flight = false, label = "World map" }) {
+//   labels: show the names (the easier option); tv: the TV's bigger text.
+function AtlasMap({ pack, labels = false, tv = false, className = "", interactive = true, pin = null, pinColor = PIN_HEX[0], onPin = null, locked = false, reveal = null, flight = false, label = "World map" }) {
   const el = useRef(null), map = useRef(null), marker = useRef(null), layer = useRef(null), props = useRef({});
   props.current = { onPin, locked };
   useEffect(() => {
@@ -108,6 +183,8 @@ function AtlasMap({ pack, className = "", interactive = true, pin = null, pinCol
     resize.observe(el.current);
     return () => { resize.disconnect(); m.remove(); map.current = null; };
   }, []);
+
+  useEffect(() => (labels && map.current ? showNames(map.current, pack, tv) : undefined), [labels, pack, tv]);
 
   // The phone's own pin.
   useEffect(() => {
@@ -360,7 +437,10 @@ function JoinCorner({ code }) {
 }
 const UNIT_NAMES = { km: "kilometres", mi: "miles" };
 const DIFFICULTY_NAMES = { easy: "Easy", mixed: "Mixed", hard: "Hard" };
-const settingsLine = (game) => `${PINDROP_PACKS[game.pack]?.name || "World"} · ${game.roundCount} rounds · ${DIFFICULTY_NAMES[game.difficulty] || "Mixed"} · ${Math.round(game.answerMs / 1000)} s a pin · ${game.unit === "mi" ? "miles" : "km"}${game.photos === false ? "" : " · photo clues"}`;
+// What the names option shows on each pack's map.
+const LABEL_NAMES = { world: "country names", usa: "state names", canada: "province and territory names" };
+const labelName = (pack) => LABEL_NAMES[pack] || LABEL_NAMES.world;
+const settingsLine = (game) => `${PINDROP_PACKS[game.pack]?.name || "World"} · ${game.roundCount} rounds · ${DIFFICULTY_NAMES[game.difficulty] || "Mixed"} · ${Math.round(game.answerMs / 1000)} s a pin · ${game.unit === "mi" ? "miles" : "km"}${game.photos === false ? "" : " · photo clues"}${game.labels ? ` · ${labelName(game.pack)}` : ""}`;
 
 // ---------- The TV ----------
 function Lobby({ game, onAction }) {
@@ -506,7 +586,7 @@ export function PinDropDisplay({ game, onAction }) {
       {lobby ? <Lobby game={game} onAction={onAction} /> : (
         <div className="pd-stage">
           <div className="pd-sheet">
-            <AtlasMap pack={game.pack} interactive={false} reveal={revealed} flight label={reveal ? `Map: the answer and every pin` : "Map"} />
+            <AtlasMap pack={game.pack} labels={game.labels} tv interactive={false} reveal={revealed} flight label={reveal ? `Map: the answer and every pin` : "Map"} />
             <span className="pd-sheet-corner" aria-hidden="true">{PINDROP_PACKS[game.pack]?.name} sheet</span>
             {/* While pins go in, the TV's map is blank, so the photo is a big print pinned to it. */}
             {!reveal && <PhotoClue key={round.clue.photo?.url} photo={round.clue.photo} className="is-print" sizes="(max-width: 900px) 70vw, 40vw" />}
@@ -538,7 +618,7 @@ const SETUP_KEY = "gameNight.pindrop.setup.v1";
 const PLAYED_KEY = "gameNight.pindrop.played.v1";
 const readPlayed = () => { try { return new Set(JSON.parse(localStorage.getItem(PLAYED_KEY)) || []); } catch { return new Set(); } };
 const rememberPlayed = (ids) => { try { localStorage.setItem(PLAYED_KEY, JSON.stringify([...new Set([...readPlayed(), ...ids])].slice(-1000))); } catch {} };
-const SETUP_DEFAULTS = { pack: "world", rounds: 8, difficulty: "mixed", timer: DEFAULT_TIMER, unit: "km", photos: true };
+const SETUP_DEFAULTS = { pack: "world", rounds: 8, difficulty: "mixed", timer: DEFAULT_TIMER, unit: "km", photos: true, labels: false };
 function readSetup() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETUP_KEY)) || {};
@@ -549,6 +629,7 @@ function readSetup() {
       timer: PINDROP_TIMERS.includes(saved.timer) ? saved.timer : SETUP_DEFAULTS.timer,
       unit: saved.unit === "mi" || saved.unit === "km" ? saved.unit : defaultUnit(saved.pack),
       photos: saved.photos !== false,
+      labels: saved.labels === true,
     };
   } catch { return { ...SETUP_DEFAULTS }; }
 }
@@ -583,7 +664,7 @@ export function PinDropSetup({ onCreate }) {
     setNotice(""); setBusy(true);
     const { clues, practice: practiceClue } = dealClues(PLACES, setup, Math.random, readPlayed());
     rememberPlayed(clues.map((clue) => clue.id));
-    onCreate({ game: "pindrop", clues, pack: setup.pack, difficulty: setup.difficulty, timer: setup.timer, unit: setup.unit, photos: setup.photos, hostless, tutorial: practice && !!practiceClue, practice: practiceClue }, (e) => { setBusy(false); setNotice(e); });
+    onCreate({ game: "pindrop", clues, pack: setup.pack, difficulty: setup.difficulty, timer: setup.timer, unit: setup.unit, photos: setup.photos, labels: setup.labels, hostless, tutorial: practice && !!practiceClue, practice: practiceClue }, (e) => { setBusy(false); setNotice(e); });
   };
   return (
     <main className="setup pd-setup">
@@ -604,6 +685,10 @@ export function PinDropSetup({ onCreate }) {
         <section className="game-options pd-options" aria-labelledby="pd-options-title">
           <h2 id="pd-options-title">Game options</h2>
           <label className="game-mode">
+            <input type="checkbox" checked={setup.labels} onChange={(e) => change({ labels: e.target.checked })} />
+            <span><b>Names on the map (easier)</b><small>Every map, on the TV and the phones, shows {labelName(setup.pack)}, so players can find their way. City and landmark names stay hidden.</small></span>
+          </label>
+          <label className="game-mode">
             <input type="checkbox" checked={hostless} onChange={(e) => setHostless(e.target.checked)} />
             <span><b>Play without a host</b><small>The game runs itself: {setup.timer} seconds to drop a pin, and each reveal stays up for {Math.round(PINDROP_TIMES.revealMs / 1000)} seconds. With a host, the host’s screens show the answer early and move the game along.</small></span>
           </label>
@@ -617,11 +702,11 @@ export function PinDropSetup({ onCreate }) {
           </label>
         </section>
         <div className="pd-final-row">
-          <p className="pd-summary">{PINDROP_PACKS[setup.pack].name} · {setup.rounds} rounds · {DIFFICULTY_NAMES[setup.difficulty]} · {setup.timer} s · {UNIT_NAMES[setup.unit]}{setup.photos ? " · photo clues" : ""} · up to 10 players</p>
+          <p className="pd-summary">{PINDROP_PACKS[setup.pack].name} · {setup.rounds} rounds · {DIFFICULTY_NAMES[setup.difficulty]} · {setup.timer} s · {UNIT_NAMES[setup.unit]}{setup.photos ? " · photo clues" : ""}{setup.labels ? ` · ${labelName(setup.pack)}` : ""} · up to 10 players</p>
           <button className="primary" disabled={busy} onClick={start}>{busy ? "Creating…" : "Create lobby"}</button>
         </div>
         {notice && <p className="notice" role="alert">{notice}</p>}
-        <p className="pd-hint pd-credit">Map imagery: NASA Blue Marble through <a href="https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api" target="_blank" rel="noreferrer">NASA GIBS</a>. Coastlines and borders © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors. Maps by <a href="https://leafletjs.com" target="_blank" rel="noreferrer">Leaflet</a>. Clues written for Game Night. Photos from <a href="https://commons.wikimedia.org" target="_blank" rel="noreferrer">Wikimedia Commons</a> under free licences, credited under each one.</p>
+        <p className="pd-hint pd-credit">Map imagery: NASA Blue Marble through <a href="https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api" target="_blank" rel="noreferrer">NASA GIBS</a>. Coastlines and borders © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors. Place names from <a href="https://www.naturalearthdata.com" target="_blank" rel="noreferrer">Natural Earth</a>. Maps by <a href="https://leafletjs.com" target="_blank" rel="noreferrer">Leaflet</a>. Clues written for Game Night. Photos from <a href="https://commons.wikimedia.org" target="_blank" rel="noreferrer">Wikimedia Commons</a> under free licences, credited under each one.</p>
       </section>
     </main>
   );
@@ -653,7 +738,7 @@ function PinPicker({ game, playerId, player }) {
   return (
     <>
       <div className="pd-phone-map">
-        <AtlasMap pack={game.pack} pin={draft} pinColor={pinHex(player)} onPin={locked ? null : place} locked={locked} label="Map: tap to drop your pin" />
+        <AtlasMap pack={game.pack} labels={game.labels} pin={draft} pinColor={pinHex(player)} onPin={locked ? null : place} locked={locked} label="Map: tap to drop your pin" />
         {!draft && !locked && <p className="pd-map-hint" aria-hidden="true">Tap the map to drop your pin</p>}
       </div>
       {error && <p className="notice pd-phone-error" role="alert">{error}</p>}
@@ -677,7 +762,7 @@ function MyResult({ game, playerId }) {
           {game.round.clue.photo && <p className="pd-my-line"><PhotoCredit photo={game.round.clue.photo} linked /></p>}
         </div>
       </div>
-      <div className="pd-phone-map is-reveal"><AtlasMap pack={game.pack} reveal={revealed} label="Map: your pin and the answer" /></div>
+      <div className="pd-phone-map is-reveal"><AtlasMap pack={game.pack} labels={game.labels} reveal={revealed} label="Map: your pin and the answer" /></div>
     </>
   );
 }

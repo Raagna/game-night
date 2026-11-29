@@ -10,6 +10,7 @@ import { registerTutorial, publicTutorial, inTutorial } from './tutorial.js'
 
 const PLACES = JSON.parse(readFileSync(new URL('../src/pindrop/places.json', import.meta.url), 'utf8')).places
 const PHOTOS = JSON.parse(readFileSync(new URL('../src/pindrop/photos.json', import.meta.url), 'utf8')).photos
+const LABELS = JSON.parse(readFileSync(new URL('../src/pindrop/labels.json', import.meta.url), 'utf8'))
 
 // A game server without sockets or real timers: scheduled clocks run when a test calls fire().
 function harness() {
@@ -114,6 +115,35 @@ describe('setup choices', () => {
     assert.equal(newGame(h, { start: false, unit: 'furlongs' }).config.unit, 'km')
     assert.equal(newGame(h, { start: false, pack: 'mars' }).config.pack, 'world')
     assert.equal(h.api.publicGame(newGame(h, { start: false, pack: 'canada' })).unit, 'km')
+  })
+  test('names on the map are off unless the setup turns them on, and every screen sees the choice', () => {
+    const h = harness()
+    const plain = newGame(h, { start: false }), named = newGame(h, { start: false, labels: true })
+    assert.equal(plain.config.labels, false)
+    assert.equal(h.api.publicGame(plain).labels, false)
+    assert.equal(named.config.labels, true)
+    assert.equal(h.api.publicGame(named).labels, true)
+  })
+  test('every map has its names: countries for the world, states for the USA, provinces and territories for Canada', () => {
+    assert.deepEqual(Object.keys(PINDROP_PACKS).filter((pack) => !Array.isArray(LABELS[pack])), [])
+    assert.ok(LABELS.world.length >= 200, `${LABELS.world.length} countries`)
+    assert.equal(LABELS.usa.length, 50)
+    assert.equal(LABELS.canada.length, 13)
+    for (const [pack, rows] of Object.entries(LABELS).filter(([key]) => key !== 'source')) {
+      assert.equal(new Set(rows.map(([name]) => name)).size, rows.length, `${pack}: no name twice`)
+      for (const [name, lat, lng, minZoom] of rows) {
+        assert.ok(typeof name === 'string' && name.trim() === name && name.length > 1, `${pack}: ${name}`)
+        assert.ok(Math.abs(lat) <= 90 && Math.abs(lng) <= 180, `${pack}: ${name} at ${lat}, ${lng}`)
+        assert.ok(minZoom >= 0 && minZoom <= 8, `${pack}: ${name} from zoom ${minZoom}`)
+      }
+    }
+    const at = (pack, name) => LABELS[pack].find((row) => row[0] === name)
+    assert.ok(at('world', 'France') && at('world', 'Brazil') && at('world', 'Japan'))
+    assert.ok(at('usa', 'Alaska') && at('usa', 'Hawaii') && !at('usa', 'District of Columbia'))
+    assert.ok(at('canada', 'Nunavut') && at('canada', 'Québec'))
+    // Each province's name sits inside the Canada map's view.
+    const [[south, west], [north, east]] = PINDROP_PACKS.canada.view
+    for (const [name, lat, lng] of LABELS.canada) assert.ok(lat > south && lat < north && lng > west && lng < east, name)
   })
   test('the clock is one of the offered lengths, 45 seconds unless the setup picks another', () => {
     const h = harness()
@@ -336,7 +366,7 @@ describe('hosted and hostless games', () => {
     assert.equal(h.secrets.length, 0)
   })
   test('the lobby needs a player to start; replay deals new clues and keeps the setup', () => {
-    const h = harness(), game = newGame(h, { players: 0, pack: 'usa', timer: 30 })
+    const h = harness(), game = newGame(h, { players: 0, pack: 'usa', timer: 30, labels: true })
     assert.equal(game.status, 'lobby')
     const p = { id: 'p0', name: 'Solo', score: 0, socketId: 's0' }; game.players.set('p0', p); h.api.playerJoined(game, p)
     h.api.hostAction(game, 'start', {})
@@ -350,6 +380,7 @@ describe('hosted and hostless games', () => {
     assert.equal(game.config.pack, 'usa')
     assert.equal(game.config.unit, 'mi')
     assert.equal(game.config.answerMs, 30000)
+    assert.equal(game.config.labels, true)
     assert.deepEqual(game.history, [])
   })
 })

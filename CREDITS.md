@@ -112,7 +112,13 @@ in this repository. GIBS needs no key and asks only that it be acknowledged:
   © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the
   [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
 
-The map shows both credits in its corner. It carries no place names, so the clues can't be read off it.
+The map shows both credits in its corner. It carries no place names, so the clues can't be read off it, unless the
+setup turns on the easier "Names on the map" option:
+
+- **Place names**: country, US state and Canadian province and territory names, with their label points, from
+  [Natural Earth](https://www.naturalearthdata.com) 1:50m Admin 0 countries and Admin 1 states and provinces, which
+  are in the public domain. `scripts/build-pindrop-labels.py` keeps just the names, label points and label zooms in
+  `src/pindrop/labels.json` (about 12 KB).
 
 ## Pin Drop photos
 
