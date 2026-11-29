@@ -1,0 +1,259 @@
+import { test, describe, afterEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { encodeRoom } from './snapshot.js'
+import { createAnimeGames, cleanShow, formatsFor, pointsAt, answerIsRight, ANIME_TIMES, POINTS, FORMATS } from './anime.js'
+import { registerTutorial, inTutorial } from './tutorial.js'
+
+// Anime Clue Drop without sockets or real timers: scheduled clocks run when a test calls fire(), and the clock is
+// a number the test moves on.
+let now = 1_000_000
+const realNow = Date.now
+Date.now = () => now
+afterEach(() => { now += 1 })
+process.on('exit', () => { Date.now = realNow })
+
+function harness({ random = () => 0 } = {}) {
+  const games = new Map(), timers = {}
+  const api = createAnimeGames({
+    io: { sockets: { sockets: new Map() } }, games, emitGame: () => {}, cancelLeave: () => {}, random,
+    schedule: (game, name, ms, fn, kind = name) => { assert.ok(api.TIMERS?.[kind], `the ${name} clock has no TIMERS.${kind}`); encodeRoom(game); timers[name] = { ms, fn, kind } },
+    clearGameTimers: () => { for (const name in timers) delete timers[name] },
+  })
+  const socketFor = (game, id) => {
+    const handlers = new Map(), socketId = game.players.get(id)?.socketId || 'tv'
+    const socket = { id: socketId, data: {}, on: (event, fn) => handlers.set(event, fn) }
+    api.register(socket)
+    registerTutorial(socket, { games, emitGame: () => {}, end: (g) => api.endTutorial(g) })
+    return (event, payload = {}) => { let reply; handlers.get(event)({ code: game.code, playerId: id, ...payload }, (r) => { reply = r }); return reply }
+  }
+  return {
+    api, games, timers, socketFor,
+    fire: (name = 'anime') => { const timer = timers[name]; assert.ok(timer, `no ${name} clock running`); delete timers[name]; now += timer.ms; timer.fn() },
+  }
+}
+
+const face = (name, i) => ({ name, names: [name, name.split(' ')[0]], image: `https://s4.anilist.co/file/anilistcdn/character/large/b${i}.png` })
+const SHOW = {
+  id: '20', title: 'Naruto', names: ['Naruto'], year: 2002, studio: 'Studio Pierrot',
+  characters: ['Iruka Umino', 'Rock Lee', 'Kakashi Hatake', 'Sakura Haruno', 'Sasuke Uchiha', 'Naruto Uzumaki'].map(face),
+  description: 'A loud orphan with a fox inside him wants everyone to look up to him.',
+  songs: { op: { title: 'R★O★C★K★S', artist: 'Hound Dog' }, ed: { title: 'Wind', artist: 'Akeboshi' } },
+}
+const OTHER = { ...SHOW, id: '1535', title: 'Death Note', names: ['Death Note'], characters: ['Light Yagami', 'L Lawliet', 'Ryuk', 'Misa Amane'].map(face), description: '' }
+const choices = (show = SHOW) => ({ choices: [{ category: 'Shounen', show }, { category: '2000s', show: OTHER }, { category: 'Action', show }] })
+function newGame(h, { players = 3, start = true, rounds = 2, ...config } = {}) {
+  const game = h.api.makeGame('ABCDEF', { rounds: Array.from({ length: rounds }, () => choices()), practice: choices(), ...config })
+  h.games.set(game.code, game)
+  for (let i = 0; i < players; i++) game.players.set(`p${i}`, { id: `p${i}`, name: `Player ${i}`, score: 0, socketId: `s${i}` })
+  if (start) h.api.hostAction(game, 'start', {})
+  return game
+}
+const send = (h, game, id, event, payload) => h.socketFor(game, id)(event, payload)
+const score = (game, id) => game.players.get(id).score
+// From the pick to the clue: the picker chooses, the wheel spins, the countdown runs.
+function toClue(h, game, index = 0) {
+  assert.equal(game.round.phase, 'pick')
+  assert.equal(send(h, game, game.round.picker, 'anime:pick', { index }).ok, true)
+  h.fire(); h.fire()
+  assert.equal(game.round.phase, 'clue')
+}
+
+describe('shows and formats', () => {
+  test('a show has the formats it has clues for', () => {
+    assert.deepEqual(formatsFor(cleanShow(SHOW)), ['faces', 'description', 'songs'])
+    assert.deepEqual(formatsFor(cleanShow(OTHER)), ['faces', 'songs'])
+    assert.deepEqual(formatsFor(cleanShow({ ...SHOW, characters: SHOW.characters.slice(0, 3), description: '', songs: {} })), [])
+  })
+  test('pictures only from AniList’s image server', () => {
+    const show = cleanShow({ ...SHOW, characters: [{ name: 'Bad', image: 'https://evil.example/x.png' }] })
+    assert.equal(show.characters[0].image, '')
+  })
+  test('a game needs a round with a show that has a clue', () => {
+    const h = harness()
+    assert.throws(() => h.api.makeGame('ABCDEF', { rounds: [] }))
+    assert.throws(() => h.api.makeGame('ABCDEF', { rounds: [{ choices: [{ category: 'x', show: { title: 'Nothing' } }] }] }))
+  })
+})
+
+describe('answers and points', () => {
+  test('the title, any other title and any character’s name count', () => {
+    const show = cleanShow({ ...SHOW, names: ['Naruto', 'NARUTO -ナルト-'] })
+    assert.ok(answerIsRight(show, 'naruto'))
+    assert.ok(answerIsRight(show, 'Sasuke'))
+    assert.ok(answerIsRight(show, 'kakashi hatake'))
+    assert.ok(answerIsRight(show, 'Iruka'))
+    assert.ok(answerIsRight(show, 'Narutoo'))
+    assert.ok(!answerIsRight(show, 'Bleach'))
+    assert.ok(!answerIsRight(show, ''))
+  })
+  test('points fall from 1000 to 100 over the clue, then stay at 100', () => {
+    assert.equal(pointsAt(0), 1000)
+    assert.equal(pointsAt(ANIME_TIMES.fallMs / 2), 550)
+    assert.equal(pointsAt(ANIME_TIMES.fallMs), 100)
+    assert.equal(pointsAt(ANIME_TIMES.fallMs * 3), 100)
+  })
+})
+
+describe('a round', () => {
+  test('the pickers take turns, and a pick that runs out goes to chance', () => {
+    const h = harness(), game = newGame(h)
+    assert.equal(game.round.picker, 'p0')
+    assert.deepEqual(h.api.publicGame(game).round.choices, ['Shounen', '2000s', 'Action'])
+    assert.equal(send(h, game, 'p1', 'anime:pick', { index: 0 }).ok, false, 'only the picker picks')
+    h.fire()
+    assert.equal(game.round.phase, 'spin')
+    assert.equal(game.round.category, 'Shounen')
+    assert.ok(formatsFor(game.round.show).includes(game.round.format))
+  })
+  test('the wheel only holds formats the show has', () => {
+    const h = harness({ random: () => 0.99 }), game = newGame(h)
+    send(h, game, 'p0', 'anime:pick', { index: 1 })
+    assert.deepEqual([...new Set(game.round.wheel)].sort(), ['faces', 'songs'])
+  })
+  test('nothing that names the show reaches the screens before the answer', () => {
+    const h = harness(), game = newGame(h)
+    toClue(h, game)
+    const json = JSON.stringify(h.api.publicGame(game))
+    for (const word of ['Naruto', 'Sasuke', 'Uzumaki']) assert.ok(!json.includes(word), word)
+    assert.equal(game.round.format, 'faces')
+    assert.equal(h.api.publicGame(game).round.clue.faces.length, 1)
+    h.fire('animeStep'); h.fire('animeStep')
+    assert.equal(h.api.publicGame(game).round.clue.faces.length, 3, 'a face comes up every few seconds')
+  })
+  test('buzz, answer right: points by buzz time; the picker gets a bonus', () => {
+    const h = harness(), game = newGame(h)
+    toClue(h, game)
+    now += ANIME_TIMES.fallMs / 2
+    assert.equal(send(h, game, 'p1', 'anime:buzz').ok, true)
+    now += 5000 // typing doesn't cost points: the buzz stopped the clock
+    assert.deepEqual(send(h, game, 'p1', 'anime:answer', { text: 'Sasuke' }), { ok: true, right: true, points: 550 })
+    assert.equal(score(game, 'p1'), 550)
+    assert.equal(send(h, game, 'p2', 'anime:buzz').ok, true)
+    assert.equal(send(h, game, 'p2', 'anime:answer', { text: 'Bleach' }).right, false)
+    assert.equal(score(game, 'p2'), POINTS.wrong)
+    assert.equal(send(h, game, 'p2', 'anime:buzz').ok, false, 'a wrong answer locks you out')
+    send(h, game, 'p0', 'anime:buzz'); send(h, game, 'p0', 'anime:answer', { text: 'naruto' })
+    assert.equal(game.round.phase, 'answer', 'everyone is done')
+    assert.equal(score(game, 'p0'), pointsAt(ANIME_TIMES.fallMs / 2 + 5000) + POINTS.picker, 'the picker scores and gets the bonus')
+    const round = h.api.publicGame(game).round
+    assert.equal(round.answer.title, 'Naruto')
+    assert.equal(round.players.p2.guess, 'Bleach')
+  })
+  test('running out of time to type counts as wrong', () => {
+    const h = harness(), game = newGame(h)
+    toClue(h, game)
+    send(h, game, 'p1', 'anime:buzz')
+    h.fire('animeTyping')
+    assert.equal(game.round.players.p1.state, 'wrong')
+    assert.equal(score(game, 'p1'), POINTS.wrong)
+  })
+  test('the clock running out lets a player mid-answer finish', () => {
+    const h = harness(), game = newGame(h)
+    toClue(h, game)
+    now += ANIME_TIMES.fallMs + ANIME_TIMES.tailMs - 1000
+    send(h, game, 'p1', 'anime:buzz')
+    h.fire()
+    assert.equal(game.round.phase, 'clue')
+    assert.equal(send(h, game, 'p2', 'anime:buzz').ok, false, 'no new buzzes once time is up')
+    send(h, game, 'p1', 'anime:answer', { text: 'Rock Lee' })
+    assert.equal(game.round.phase, 'answer')
+    assert.equal(score(game, 'p1'), 100)
+  })
+  test('skip ends the round once everyone still in has pressed it; buzzing cancels a skip', () => {
+    const h = harness(), game = newGame(h)
+    toClue(h, game)
+    send(h, game, 'p0', 'anime:buzz'); send(h, game, 'p0', 'anime:answer', { text: 'Kakashi' })
+    send(h, game, 'p2', 'anime:skip')
+    send(h, game, 'p2', 'anime:skip') // takes it back
+    send(h, game, 'p1', 'anime:skip')
+    assert.equal(game.round.phase, 'clue')
+    assert.equal(h.api.publicGame(game).round.skips.length, 1)
+    send(h, game, 'p2', 'anime:skip')
+    assert.equal(game.round.phase, 'answer')
+    assert.equal(game.round.skipped, true)
+    assert.equal(score(game, 'p0'), 1000, 'points already won stay')
+  })
+  test('a skip and then a buzz: the skip is gone', () => {
+    const h = harness(), game = newGame(h, { players: 2 })
+    toClue(h, game)
+    send(h, game, 'p0', 'anime:skip')
+    send(h, game, 'p0', 'anime:buzz')
+    assert.deepEqual(game.round.skips, [])
+    send(h, game, 'p1', 'anime:skip')
+    assert.equal(game.round.phase, 'clue', 'p0 is typing')
+  })
+  test('a player who drops out stops holding up a skip', () => {
+    const h = harness(), game = newGame(h)
+    toClue(h, game)
+    send(h, game, 'p0', 'anime:skip'); send(h, game, 'p1', 'anime:skip')
+    game.players.get('p2').socketId = null
+    h.api.playerLeft(game, 'p2')
+    assert.equal(game.round.phase, 'answer')
+  })
+  test('without a host the game runs itself to the end', () => {
+    const h = harness(), game = newGame(h, { hostless: true, rounds: 2 })
+    for (let r = 0; r < 2; r++) {
+      h.fire() // pick by chance
+      h.fire(); h.fire() // spin, countdown
+      h.fire() // the clue runs out
+      assert.equal(game.round.phase, 'answer')
+      h.fire()
+    }
+    assert.equal(game.status, 'complete')
+    assert.equal(game.history.length, 2)
+    assert.equal(game.round.picker, 'p1', 'the second round went to the next player')
+  })
+})
+
+describe('practice round', () => {
+  test('a faces round where nothing scores, then round one with scores at 0', () => {
+    const h = harness({ random: () => 0.99 }), game = newGame(h, { tutorial: true, hostless: true })
+    assert.ok(inTutorial(game))
+    assert.equal(game.tutorial.step, 'pick')
+    toClue(h, game, 2)
+    assert.equal(game.round.format, 'faces')
+    send(h, game, 'p0', 'anime:buzz'); send(h, game, 'p0', 'anime:answer', { text: 'Naruto' })
+    assert.equal(score(game, 'p0'), 0)
+    h.fire() // the clue runs out
+    h.api.publicGame(game)
+    assert.equal(game.tutorial.step, 'answer')
+    h.fire() // the answer
+    h.api.publicGame(game)
+    assert.equal(game.tutorial.step, 'done')
+    h.fire()
+    assert.ok(!inTutorial(game))
+    assert.equal(game.index, 0)
+    assert.equal(game.round.phase, 'pick')
+    assert.equal(game.round.picker, 'p0')
+  })
+  test('the host can skip it', () => {
+    const h = harness(), game = newGame(h, { tutorial: true })
+    h.api.hostAction(game, 'skip', {})
+    assert.ok(!inTutorial(game))
+    assert.equal(game.round.phase, 'pick')
+  })
+})
+
+describe('the host', () => {
+  test('Next moves on from the answer; a stale Next is ignored', () => {
+    const h = harness(), game = newGame(h)
+    toClue(h, game)
+    h.api.hostAction(game, 'next', { at: '0:clue' })
+    assert.equal(game.round.phase, 'answer')
+    h.api.hostAction(game, 'next', { at: '0:clue' })
+    assert.equal(game.round.phase, 'answer')
+    h.api.hostAction(game, 'next', { at: '0:answer' })
+    assert.equal(game.index, 1)
+  })
+  test('replay goes back to the lobby with new rounds', () => {
+    const h = harness(), game = newGame(h, { rounds: 1 })
+    h.api.hostAction(game, 'endGame', {})
+    assert.equal(game.status, 'complete')
+    h.api.hostAction(game, 'replay', { rounds: [choices(), choices(), choices()] })
+    assert.equal(game.status, 'lobby')
+    assert.equal(game.rounds.length, 3)
+  })
+  test('every format has steps', () => {
+    for (const format of Object.values(FORMATS)) assert.equal(format.steps[0], 0)
+  })
+})

@@ -65,6 +65,12 @@ const GAMES = [
     tag: "1–10 players",
     blurb: "A clue for a place goes up on the TV: a wonder, a landmark, a city with a story. Drop a pin on the map on your phone, then watch the map fly to the real spot. Closest pin scores most.",
   },
+  {
+    id: "anime",
+    name: "Anime Clue Drop",
+    tag: "1–10 players",
+    blurb: "Pick a category, spin for the format, then watch the clue build: a wall of faces, a vague one-liner, the theme songs. Buzz in with the anime or any character’s name. The faster you buzz, the more you score.",
+  },
 ];
 
 // Each game's row carries a small motif of its own show in the lamp cell, drawn in the colours of that game's look:
@@ -82,6 +88,7 @@ const MOTIFS = {
   budget: <><rect x="3" y="5" width="11" height="15" rx="1.6" transform="rotate(-14 8.5 12.5)" fill="#ff5b6e" /><rect x="9" y="4" width="11" height="15" rx="1.6" transform="rotate(10 14.5 11.5)" fill="#ffd23f" stroke="#16171a" strokeWidth="1" /><text x="14.6" y="15.6" textAnchor="middle" fontFamily="Barlow Condensed, Arial Narrow, sans-serif" fontWeight="700" fontSize="8" fill="#16171a" transform="rotate(10 14.5 11.5)">5</text></>,
   herring: <><path d="M3 10h7l1.5 1.8H21V21H3z" fill="#e9e6dc" /><path d="M3 13h18" stroke="#b9b3a2" strokeWidth=".8" /><path d="M17.5 2.5a4.2 4.2 0 1 0 3.8 6 3.4 3.4 0 1 1-3.8-6z" fill="#b8c4f4" /></>,
   pindrop: <><path d="M2 7l6-2.5 8 2.5 6-2.5v14.5l-6 2.5-8-2.5-6 2.5z" fill="#ecdcb0" stroke="#2f6f86" strokeWidth="1.1" strokeLinejoin="round" /><path d="M8 4.5v14.5M16 7v14.5" stroke="#2f6f86" strokeWidth=".8" opacity=".55" /><path d="M4.5 16.5c3-1 4 1 7-1s3-2.5 4.5-2.7" fill="none" stroke="#2f6f86" strokeWidth="1" strokeDasharray="1.6 1.4" /><path d="M16 13V8.4" stroke="#16171a" strokeWidth="1.3" strokeLinecap="round" /><circle cx="16" cy="6.2" r="3.4" fill="#d8432b" stroke="#16171a" strokeWidth=".7" /><circle cx="14.9" cy="5.1" r="1" fill="#fff" opacity=".7" /></>,
+  anime: <><path d="M12 1.5l2.6 4.4 5-1.8-.7 5.1 4.6 2.1-3.9 3.5 2.7 4.4-5.1.4-.2 5.1-4.4-2.6-3.3 3.8-1.8-4.8-5 .8 1.2-5L1 12.6l4.4-2.5-2-4.7 5 .6z" fill="#fff6e6" stroke="#0e0c1c" strokeWidth="1.2" strokeLinejoin="round" /><path d="M12 7.5c2 2.6 3.2 4.6 3.2 6.4a3.2 3.2 0 0 1-6.4 0c0-1.8 1.2-3.8 3.2-6.4z" fill="#ff3b4a" stroke="#0e0c1c" strokeWidth="1" /></>,
 };
 function Motif({ id }) {
   return <svg className="hub-motif" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">{MOTIFS[id]}</svg>;

@@ -1,6 +1,6 @@
 # Game Night
 
-Party games for a TV and everyone's phones: Jeoparty!, Survey Says!, Spin & Solve, Fib or Fact, Price Check, Tip of the Tongue, Word Budget, Red Herring, Great Minds and Pin Drop. One screen everyone can see hosts the game; players join on their phones by scanning a QR code and play from there.
+Party games for a TV and everyone's phones: Jeoparty!, Survey Says!, Spin & Solve, Fib or Fact, Price Check, Tip of the Tongue, Word Budget, Red Herring, Great Minds, Pin Drop and Anime Clue Drop. One screen everyone can see hosts the game; players join on their phones by scanning a QR code and play from there.
 
 ## Games
 
@@ -154,6 +154,17 @@ A think-alike party game for 2 to 12 players (best with 3 or more), about 15 to 
 - **Rounds**: 8, 12 or 16 (12 by default), each prompt from a pack of over 200 written for the game, dealt so no category comes up twice in a row. The end screen has the standings and a round-by-round breakdown, and Play again deals new prompts.
 - **Practice round** (on by default): one practice prompt before round one, with tips on the TV and every phone about matching, scoring and the Lone Wolf. Nothing scores. With a host, the host can skip it; without one, players vote on their phones and it skips once more than half of them want to.
 
+### Anime Clue Drop
+A speed-buzz anime quiz for 1 to 10 players, about 10 to 20 minutes.
+
+- **A round**: the picking player (everyone takes a turn) chooses one of three categories on their phone ("Shonen", "2010s", "Studio Ghibli"). Each category hides one show. The TV spins a wheel of the formats that show has clues for, counts down, and the clue starts.
+- **Formats**: **Faces**, a wall of up to six characters that grows every five seconds, least known first and the best-loved main character last; **Descriptions**, one vague line written for the game; **Theme Songs**, the opening's title and artist, then the ending's, then the year and studio. Song clips (Intros and Outros), Food and Scenes wait for a source that allows them: Deezer's API terms (October 2026) only allow playback through Deezer's own widget, which shows the song's title.
+- **Buzz and answer**: everyone can buzz, one buzz each per round. The server times the buzz, so phone lag doesn't count, and then you have 12 seconds to type the anime or any of its characters ("One Piece" and "Luffy" both work; every English, romaji and short title counts, and sequels count as the same show). Points fall from 1000 to 100 over the first 30 seconds by your buzz time; a wrong answer (or running out of time to type) costs 100 and locks you out of the round. The picking player gets +200 when somebody else gets it.
+- **Skip**: every player still in has a Skip button. Once all of them have pressed it, the answer is shown. Buzzing takes your skip back, and a player who drops out stops counting.
+- **Difficulty**: Easy (the 150 best-known shows), Medium (top 500) or Hard (everything past the top 150). Shows AniList lists as Ecchi are left out unless the setup includes them. Shows this screen hasn't played come first. 6, 10 or 15 rounds.
+- **Practice round** (on by default): one easy Faces round before round one, with tips on the TV and every phone. Nothing scores.
+- **The pack**: `public/data/anime-pack.json`, built by `scripts/build-anime-pack.py` from AniList (shows, other titles, characters with picture links, genres, tags, popularity) and AnisongDB (song names). The descriptions in `scripts/anime-descriptions.json` were drafted for the game and are marked `"checked": false` until a person has read each one. Character pictures load from AniList while you play; nothing is copied into the repo.
+
 ### With or without a host
 Every game can be played two ways:
 
@@ -238,6 +249,7 @@ src/                  React client
   herring/            Red Herring screens, styles, sounds, lab tasks and pictograms (icons.jsx)
   pindrop/            Pin Drop screens, the map, styles, its places (places.json) and photo clues (photos.json)
   minds/              Great Minds screens, styles, sounds and its prompt pack (prompts.json)
+  anime/              Anime Clue Drop screens and styles (its pack is public/data/anime-pack.json)
   FastMoney.jsx       Fast Money finale
   BoardEditor.jsx     custom board editor
   MyBoards.jsx        saved boards, board file and JeopardyLabs import
@@ -261,6 +273,7 @@ server/               game server (Express + Socket.IO)
   herringCase.js      Red Herring's facts, roles and the deal, shared with the screens
   pindrop.js          Pin Drop game logic, distances and scoring (pindrop.test.js tests it)
   greatminds.js       Great Minds game logic and answer grouping (greatminds.test.js tests it)
+  anime.js            Anime Clue Drop game logic, buzz timing and scoring (anime.test.js tests it)
   taps.js             ignores a host's (or phone's) double tap on a ruling (taps.test.js tests it)
   tutorial.js         a game's practice round: its steps and the skip rules (tutorial.test.js tests it)
   snapshot.js         saves rooms so games survive a restart (snapshot.test.js tests it)
@@ -281,6 +294,7 @@ scripts/
   check-wheel-puzzles.mjs   checks the Spin & Solve puzzle packs (npm run check:puzzles)
   build-fan-puzzles.mjs     rebuilds public/data/puzzles-fans.json from answers collected from wheeloffortuneanswer.com
   build-openprices-pack.py  rebuilds the Price Check packs from the Open Prices API (--country US or CA)
+  build-anime-pack.py       rebuilds Anime Clue Drop's pack (public/data/anime-pack.json) from AniList and AnisongDB
   build-pindrop-photos.py   rebuilds Pin Drop's photo clues (src/pindrop/photos.json) from Wikidata and Wikimedia Commons
 docs/
   wheel-of-fortune-plan.md  the Spin & Solve design: rules, server state, socket events and screens

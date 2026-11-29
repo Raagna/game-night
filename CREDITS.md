@@ -157,3 +157,14 @@ recordings, images or downloaded art.
 Its rounded type is **Fredoka**, copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One),
 bundled from the `@fontsource/fredoka` npm package and licensed under the
 [SIL Open Font License 1.1](https://openfontlicense.org/).
+
+## Anime Clue Drop shows, characters and songs
+
+The shows, their other titles, genres, tags and popularity, and their characters (names, roles and picture links)
+come from the [AniList](https://anilist.co) API, used for free and non-commercially under its terms. The character
+pictures belong to their studios and rights holders: the pack only links to them on AniList's image server
+(`s4.anilist.co`), and the TV loads them during a game. The opening and ending song names come from
+[AnisongDB](https://anisongdb.com). Anime Clue Drop is not affiliated with AniList or AnisongDB.
+
+The one-line descriptions in `scripts/anime-descriptions.json` were written for this project. The logo is drawn in SVG,
+and the sounds are the house sounds synthesized in the browser.
