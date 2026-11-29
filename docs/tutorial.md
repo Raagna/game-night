@@ -18,6 +18,7 @@ for adding one to a new game, with Jeoparty! as the worked example.
 | Pin Drop | one easy place | `server/pindrop.js` |
 | Great Minds | one prompt: matching, scoring and the Lone Wolf | `server/greatminds.js` |
 | Anime Clue Drop | one easy Faces round: picking, buzzing, answering | `server/anime.js` |
+| Populous | three calls on big countries; nothing scores and nobody drops out | `server/populous.js` |
 
 The pieces:
 

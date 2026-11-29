@@ -168,3 +168,12 @@ pictures belong to their studios and rights holders: the pack only links to them
 
 The one-line descriptions in `scripts/anime-descriptions.json` were written for this project. The logo is drawn in SVG,
 and the sounds are the house sounds synthesized in the browser.
+
+## Populous populations
+
+Country populations are the World Bank's "Population, total" (SP.POP.TOTL), latest year, from
+[data.worldbank.org](https://data.worldbank.org), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). City, US state and Canadian province populations and
+country names come from [GeoNames](https://www.geonames.org) (cities15000, US, CA and countryInfo dumps), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The figures are rounded on screen; cities are counted within
+their official limits. Populous is not affiliated with the World Bank or GeoNames. The logo is drawn in SVG.
