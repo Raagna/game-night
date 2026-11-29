@@ -100,7 +100,7 @@ const names = (game, ids) => {
 const points = (value) => (value || 0).toLocaleString();
 const ranked = (game) => [...game.players].sort((a, b) => b.score - a.score);
 const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || "th"}`;
-const clearPlayerSession = () => ["playerId", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
+const clearPlayerSession = () => ["playerId", "rejoinKey", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
 // Each choice on the board has a letter, like a gate.
 const LETTERS = "ABCDEFGHIJKL";
 // Mirrors the server's points, so the reveal can say what a choice was worth (votes are public by then).

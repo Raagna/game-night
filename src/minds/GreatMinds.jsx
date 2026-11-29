@@ -47,7 +47,7 @@ export function dealPrompts(count) {
 // ---------- Small helpers ----------
 const nameOf = (game, id) => game.players.find((player) => player.id === id)?.name || "A player";
 const ranked = (game) => [...game.players].sort((a, b) => b.score - a.score);
-const clearPlayerSession = () => ["playerId", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
+const clearPlayerSession = () => ["playerId", "rejoinKey", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
 const roundLabel = (game) => (game.tutorial ? "Practice" : `Round ${game.index + 1} of ${game.roundCount}`);
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const points = (n) => (n > 0 ? `+${n}` : "0");

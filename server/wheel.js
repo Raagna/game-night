@@ -333,7 +333,13 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
   function runClock(game, ms) {
     const round = game.round, phase = round.phase
     round.deadline = Date.now() + ms; round.pausedMs = null
-    schedule(game, 'wheel', ms, () => timedOut(game, round, phase))
+    TIMERS.phase(game, ms)
+  }
+  // The clocks, by kind: a restored game re-arms each saved clock through these (see server/snapshot.js).
+  const TIMERS = {
+    phase: (game, ms) => { const round = game.round, phase = round.phase; schedule(game, 'wheel', ms, () => timedOut(game, round, phase), 'phase') },
+    reveal: (game, ms) => { const round = game.round; schedule(game, 'wheel', ms, () => revealTick(game, round), 'reveal') },
+    bonus: (game, ms) => { const bonus = game.bonus, phase = bonus.phase; schedule(game, 'wheel', ms, () => bonusTimedOut(game, bonus, phase), 'bonus') },
   }
   function timedOut(game, round, phase) {
     if (game.round !== round || round.phase !== phase || game.status !== 'playing') return
@@ -453,7 +459,7 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
   // A tile every second or so, until one letter is left; then a last few seconds to buzz in.
   function scheduleReveal(game) {
     const round = game.round
-    schedule(game, 'wheel', round.blanksLeft <= 1 ? WHEEL_TIMES.tossupLastMs : WHEEL_TIMES.tossupRevealMs, () => revealTick(game, round))
+    TIMERS.reveal(game, round.blanksLeft <= 1 ? WHEEL_TIMES.tossupLastMs : WHEEL_TIMES.tossupRevealMs)
   }
   function revealTick(game, round) {
     if (game.round !== round || round.phase !== 'tossupReveal' || game.status !== 'playing') return
@@ -791,7 +797,7 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
   function runBonusClock(game, ms) {
     const bonus = game.bonus, phase = bonus.phase
     bonus.deadline = Date.now() + ms; bonus.pausedMs = null
-    schedule(game, 'wheel', ms, () => bonusTimedOut(game, bonus, phase))
+    TIMERS.bonus(game, ms)
   }
   function bonusTimedOut(game, bonus, phase) {
     if (game.bonus !== bonus || bonus.phase !== phase || game.status !== 'bonus') return
@@ -1100,5 +1106,5 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
     })
   }
 
-  return { MAX_PLAYERS: MAX_SOLO, maxPlayers, makeGame, publicGame, playerJoined, playerLeft, hostAction, hostJoined, register, RULINGS, rulingTurn, endTutorial }
+  return { MAX_PLAYERS: MAX_SOLO, maxPlayers, TIMERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, hostJoined, register, RULINGS, rulingTurn, endTutorial }
 }

@@ -99,7 +99,11 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
     const ms = phase === 'done' && !game.hostless ? null : timesFor(game)[PHASE_TIME[phase]]
     turn.deadline = ms ? Date.now() + ms : null
     clearGameTimers(game)
-    if (ms) schedule(game, 'tongue', ms, () => { if (game.turn === turn && turn.phase === phase && game.status === 'playing') { advance(game); emitGame(game) } })
+    if (ms) TIMERS.phase(game, ms)
+  }
+  // The clocks, by kind: a restored game re-arms each saved clock through these (see server/snapshot.js).
+  const TIMERS = {
+    phase: (game, ms) => { const turn = game.turn, phase = turn.phase; schedule(game, 'tongue', ms, () => { if (game.turn === turn && turn.phase === phase && game.status === 'playing') { advance(game); emitGame(game) } }, 'phase') },
   }
   // The clock ran out or the host tapped Next.
   function advance(game) {
@@ -339,5 +343,5 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
     })
   }
 
-  return { MAX_PLAYERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, register, endTutorial }
+  return { MAX_PLAYERS, TIMERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, register, endTutorial }
 }

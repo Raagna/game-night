@@ -15,6 +15,7 @@ import { createHerringGames } from './herring.js'
 import { createPinDropGames } from './pindrop.js'
 import { createMindsGames } from './greatminds.js'
 import { repeatHostTap } from './taps.js'
+import { decodeRoom, encodeClosed, encodeRoom, shiftClocks, storeFromEnv } from './snapshot.js'
 import { beginTutorial, endTutorial, publicTutorial, registerTutorial, setTutorialStep, skipCarried } from './tutorial.js'
 
 const app = express()
@@ -22,6 +23,7 @@ const httpServer = createServer(app)
 const io = new Server(httpServer, { cors: { origin: '*' } })
 const games = new Map()
 const gameTimers = new Map()
+const dirtyRooms = new Set()
 const MAX_PLAYERS = 6
 // Jeopardy games have no `kind`. Every other game sets one and runs through its module in `modes` (below).
 // Jeopardy-only events ignore those games, which share the same code space.
@@ -40,6 +42,11 @@ const DEFAULT_ROUND_NAMES = ['Jeoparty!', 'Double Jeoparty!', 'Triple Jeoparty!'
 const HOLD_LIMIT_MS = 15000
 const MAX_HOLDS = 3
 function cancelLeave(code, playerId) { const key=leaveKey(code,playerId); clearTimeout(leaveTimers.get(key)); leaveTimers.delete(key) }
+// A player's phone went away: if it isn't back within `ms`, the game hands off whatever it was waiting on them for.
+function startLeave(game, pid, ms=RECONNECT_GRACE_MS) {
+  const key=leaveKey(game.code,pid); clearTimeout(leaveTimers.get(key))
+  leaveTimers.set(key, setTimeout(() => { leaveTimers.delete(key); const current=games.get(game.code); if (current) (modeOf(current)?.playerLeft ?? playerLeft)(current, pid) }, ms))
+}
 
 // Room codes are read off a TV across the room and typed on a phone, so they leave out the look-alikes 0/O and 1/I.
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -79,9 +86,35 @@ function publicGame(game) {
     clueDeadline: game.clueDeadline, preBuzzDeadline: game.preBuzzDeadline, answerDeadline: game.answerDeadline, finalDeadline: game.finalDeadline, finalTimeUp: !!game.finalTimeUp, clockPaused: !!game.pausedClock, pausedRemaining: game.pausedRemaining ?? null, holdsUsed: Object.fromEntries(game.holdCounts || []), skipVotes: game.skipVotes || [], tutorial: publicTutorial(game), serverNow: Date.now(), lastEvent: game.lastEvent
   }
 }
-function emitGame(game) { io.to(game.code).emit('game:update', publicGame(game)) }
-function clearGameTimers(game) { const timers=gameTimers.get(game.code)||{}; for(const timer of Object.values(timers)) clearTimeout(timer); gameTimers.set(game.code,{}) }
-function schedule(game, name, ms, fn) { const timers=gameTimers.get(game.code)||{}; clearTimeout(timers[name]); timers[name]=setTimeout(fn, ms); gameTimers.set(game.code,timers) }
+// Every change to a game is sent out through here, which also marks the room for the next snapshot.
+function emitGame(game) { io.to(game.code).emit('game:update', publicGame(game)); dirtyRooms.add(game.code) }
+// Every game clock runs through schedule(). Besides the live timer it keeps a plan, { at, kind }, which is what a
+// snapshot stores: after a restart the game's module re-arms each planned timer through its TIMERS[kind] (see
+// server/snapshot.js). `kind` defaults to the timer's name; a name used for different jobs passes its own.
+const timerPlans = new Map()
+function clearGameTimers(game) { const timers=gameTimers.get(game.code)||{}; for(const timer of Object.values(timers)) clearTimeout(timer); gameTimers.set(game.code,{}); timerPlans.set(game.code,{}) }
+function schedule(game, name, ms, fn, kind=name) {
+  const timers=gameTimers.get(game.code)||{}, plans=timerPlans.get(game.code)||{}
+  clearTimeout(timers[name])
+  const plan={ at: Date.now()+ms, kind }; plans[name]=plan
+  timers[name]=setTimeout(()=>{ if(plans[name]===plan) delete plans[name]; fn() }, ms)
+  gameTimers.set(game.code,timers); timerPlans.set(game.code,plans)
+}
+function cancelTimer(game, name) { clearTimeout((gameTimers.get(game.code)||{})[name]); delete (timerPlans.get(game.code)||{})[name] }
+// Jeopardy's clocks, by kind. Each reads what it needs off the game, so a restored game re-arms them the same way.
+const JEOPARDY_TIMERS = {
+  preBuzz: (game, ms) => schedule(game,'preBuzz',ms,()=>openHostlessBuzzers(game)),
+  clue: (game, ms) => schedule(game,'clue',ms,()=>timeoutClue(game)),
+  answer: (game, ms) => { const answering=game.answeringPlayerId; schedule(game,'answer',ms,()=>answerTimedOut(game,answering)) },
+  reveal: (game, ms) => schedule(game,'reveal',ms,()=>returnToBoard(game)),
+  final: (game, ms) => schedule(game,'final',ms,()=>revealFinal(game)),
+  finalEnd: (game, ms) => schedule(game,'finalEnd',ms,()=>afterFinal(game)),
+  practiceEnd: (game, ms) => schedule(game,'practiceEnd',ms,()=>endPractice(game)),
+  // Fast Money's one clock: the next turn starting (after the intro or between players), or the turn running out.
+  fmTurn: (game, ms) => schedule(game,'fm',ms,()=>beginFastMoneyTurn(game),'fmTurn'),
+  fmClock: (game, ms) => schedule(game,'fm',ms,()=>endFastMoneyTurn(game),'fmClock'),
+  fmEnd: (game, ms) => schedule(game,'fmEnd',ms,()=>finishGame(game)),
+}
 const survey = createSurveyGames({ io, games, emitGame, schedule, clearGameTimers, gameTimers, cancelLeave })
 const wheel = createWheelGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
 const fib = createFibGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
@@ -105,8 +138,8 @@ const currentBoard = (game) => game.tutorial ? game.practiceBoard : game.boards[
 // Every change to a score from a clue goes through here. Nothing scores in the practice round.
 function award(game, player, amount) { if(!game.tutorial) player.score+=amount }
 function markUsed(game) { const active=game.activeQuestion; if (!active || active.final) return; const question=currentBoard(game)?.[active.categoryIndex]?.questions?.[active.questionIndex]; if(question) question.used=true }
-function startFinal(game) { clearGameTimers(game); clearHolds(game, true); game.status='final'; game.activeQuestion={final:true,question:clone(game.final)}; game.preBuzzDeadline=null; game.clueDeadline=null; game.answerDeadline=null; game.finalDeadline=Date.now()+50000; game.finalTimeUp=false; game.reveal=false; game.buzzerOpen=false; schedule(game,'final',50000,()=>revealFinal(game)); emitGame(game) }
-function returnToBoard(game) { clearGameTimers(game); markUsed(game); game.activeQuestion=null; game.preBuzzDeadline=null; game.clueDeadline=null; game.cluePausedRemaining=null; game.answerDeadline=null; game.buzzerOpen=false; game.buzzerOpenedAt=null; game.buzzedPlayer=null; game.buzzedAtMs=null; game.buzzTimes={}; game.buzzInputDeadline=null; game.answeringPlayerId=null; game.reveal=false; game.incorrectPlayerIds=[]; game.skipVotes=[]; const boardDone=currentBoard(game)?.every((category)=>category.questions.every((question)=>question.used)); if(game.tutorial) { if(boardDone && game.hostless) schedule(game,'practiceEnd',PRACTICE_END_MS,()=>endPractice(game)) } else if(game.hostless && boardDone) return nextBoard(game); emitGame(game) }
+function startFinal(game) { clearGameTimers(game); clearHolds(game, true); game.status='final'; game.activeQuestion={final:true,question:clone(game.final)}; game.preBuzzDeadline=null; game.clueDeadline=null; game.answerDeadline=null; game.finalDeadline=Date.now()+50000; game.finalTimeUp=false; game.reveal=false; game.buzzerOpen=false; JEOPARDY_TIMERS.final(game,50000); emitGame(game) }
+function returnToBoard(game) { clearGameTimers(game); markUsed(game); game.activeQuestion=null; game.preBuzzDeadline=null; game.clueDeadline=null; game.cluePausedRemaining=null; game.answerDeadline=null; game.buzzerOpen=false; game.buzzerOpenedAt=null; game.buzzedPlayer=null; game.buzzedAtMs=null; game.buzzTimes={}; game.buzzInputDeadline=null; game.answeringPlayerId=null; game.reveal=false; game.incorrectPlayerIds=[]; game.skipVotes=[]; const boardDone=currentBoard(game)?.every((category)=>category.questions.every((question)=>question.used)); if(game.tutorial) { if(boardDone && game.hostless) JEOPARDY_TIMERS.practiceEnd(game,PRACTICE_END_MS) } else if(game.hostless && boardDone) return nextBoard(game); emitGame(game) }
 function resetClueState(game) { clearHolds(game, true); game.activeQuestion=null; game.preBuzzDeadline=null; game.clueDeadline=null; game.cluePausedRemaining=null; game.answerDeadline=null; game.buzzerOpen=false; game.buzzerOpenedAt=null; game.buzzedPlayer=null; game.buzzedAtMs=null; game.buzzTimes={}; game.buzzInputDeadline=null; game.answeringPlayerId=null; game.reveal=false; game.incorrectPlayerIds=[]; game.skipVotes=[] }
 // Move on from the current board: the next round if there is one, otherwise Final Jeopardy, Fast Money or the end.
 function nextBoard(game) { if(game.tutorial) return endPractice(game); clearGameTimers(game); resetClueState(game); if(game.boardIndex < game.boards.length-1) { game.boardIndex++; emitGame(game) } else endRounds(game) }
@@ -164,22 +197,22 @@ function startFastMoney(game) {
   game.status='fastmoney'
   game.fm={ playerIds: contenders.map((player)=>player.id), turn: 0, phase: 'intro', queue: [], answers: {}, applied: {}, deadline: Date.now()+FAST_MONEY.introMs }
   for(const player of contenders) game.fm.answers[player.id]=game.fastMoneyClues.map(()=>({ response: '', correct: false, status: 'pending' }))
-  schedule(game,'fm',FAST_MONEY.introMs,()=>beginFastMoneyTurn(game))
+  JEOPARDY_TIMERS.fmTurn(game,FAST_MONEY.introMs)
   emitGame(game); return true
 }
 function beginFastMoneyTurn(game) {
   const fm=game.fm; if(!fm || game.status!=='fastmoney') return
   const ms=fastMoneyTurnMs(game)
   fm.phase='playing'; fm.queue=game.fastMoneyClues.map((_,index)=>index); fm.deadline=Date.now()+ms
-  schedule(game,'fm',ms,()=>endFastMoneyTurn(game)); emitGame(game)
+  JEOPARDY_TIMERS.fmClock(game,ms); emitGame(game)
 }
 function endFastMoneyTurn(game) {
   const fm=game.fm; if(!fm || fm.phase!=='playing') return
-  clearTimeout((gameTimers.get(game.code)||{}).fm); fm.queue=[]
-  if(fm.turn===0 && fm.playerIds.length>1) { fm.turn=1; fm.phase='between'; fm.deadline=Date.now()+FAST_MONEY.betweenMs; schedule(game,'fm',FAST_MONEY.betweenMs,()=>beginFastMoneyTurn(game)); emitGame(game); return }
+  cancelTimer(game,'fm'); fm.queue=[]
+  if(fm.turn===0 && fm.playerIds.length>1) { fm.turn=1; fm.phase='between'; fm.deadline=Date.now()+FAST_MONEY.betweenMs; JEOPARDY_TIMERS.fmTurn(game,FAST_MONEY.betweenMs); emitGame(game); return }
   fm.phase='reveal'; fm.deadline=null; scoreFastMoney(game)
   game.lastEvent={ type: fm.bonusWon ? 'correct' : 'reveal', playerId: null, at: Date.now() }
-  if(game.hostless) schedule(game,'fmEnd',FAST_MONEY.hostlessRevealMs,()=>finishGame(game))
+  if(game.hostless) JEOPARDY_TIMERS.fmEnd(game,FAST_MONEY.hostlessRevealMs)
   emitGame(game)
 }
 // Applies (or, after a host override, re-applies) Fast Money winnings so each player's score changes by exactly what they earned.
@@ -204,7 +237,7 @@ function answerFastMoney(game, playerId, response, pass) {
 // Shows the answer, then goes back to the board. Giving the lowest score the next pick sets who chooses the next clue
 // only: nobody is answering while the answer is up (handing the clue back here let a player who had just missed a
 // Daily Double submit again, and lose the wager again, on every press).
-function revealThenReturn(game, eventType='reveal', giveLowestControl=false) { const answering=game.answeringPlayerId; clearGameTimers(game); clearHolds(game); if(giveLowestControl) assignLowestConnected(game); game.answeringPlayerId=null; game.buzzedPlayer=null; game.buzzerOpen=false; game.reveal=true; game.answerDeadline=null; game.lastEvent={type:eventType,playerId:answering,at:Date.now()}; emitGame(game); schedule(game,'reveal',5000,()=>returnToBoard(game)) }
+function revealThenReturn(game, eventType='reveal', giveLowestControl=false) { const answering=game.answeringPlayerId; clearGameTimers(game); clearHolds(game); if(giveLowestControl) assignLowestConnected(game); game.answeringPlayerId=null; game.buzzedPlayer=null; game.buzzerOpen=false; game.reveal=true; game.answerDeadline=null; game.lastEvent={type:eventType,playerId:answering,at:Date.now()}; emitGame(game); JEOPARDY_TIMERS.reveal(game,5000) }
 // Each player's answer to a clue (or to Final Jeoparty) is scored at most once, however many times a phone sends it
 // or the host taps Correct / Incorrect. Returns true the first time for that player and clue.
 function judgeOnce(game, playerId) { const active=game.activeQuestion; if(!active || !playerId) return false; active.judged ||= []; if(active.judged.includes(playerId)) return false; active.judged.push(playerId); return true }
@@ -212,11 +245,11 @@ const alreadyJudged = (game, playerId) => !!game.activeQuestion?.judged?.include
 function timeoutClue(game) { const active=game.activeQuestion; if(active?.dailyDouble) { const player=game.players.get(active.dailyPlayerId); if(player && active.dailyReady && judgeOnce(game, player.id)) award(game, player, -active.dailyWager); revealThenReturn(game,'reveal',true) } else revealThenReturn(game,'reveal',true) }
 // Final Jeopardy clock ran out (or everyone locked in). Hostless games score and reveal straight away.
 // With a host, responses are only locked: the host reveals each player's response on the main screen, then the correct answer.
-function revealFinal(game) { clearTimeout((gameTimers.get(game.code)||{}).final); clearHolds(game); game.finalDeadline=null; game.finalTimeUp=true; if(!game.hostless) { emitGame(game); return } for(const [playerId,response] of game.finalResponses){ if(response.scored) continue; const player=game.players.get(playerId); if(player){ player.score+=response.correct ? response.wager : -response.wager; response.scored=true } } game.reveal=true; schedule(game,'finalEnd',15000,()=>afterFinal(game)); emitGame(game) }
+function revealFinal(game) { cancelTimer(game,'final'); clearHolds(game); game.finalDeadline=null; game.finalTimeUp=true; if(!game.hostless) { emitGame(game); return } for(const [playerId,response] of game.finalResponses){ if(response.scored) continue; const player=game.players.get(playerId); if(player){ player.score+=response.correct ? response.wager : -response.wager; response.scored=true } } game.reveal=true; JEOPARDY_TIMERS.finalEnd(game,15000); emitGame(game) }
 const allFinalResponsesRevealed = (game) => [...game.finalResponses.values()].every((response)=>response.revealed)
-function resumeBuzzersAfterIncorrect(game) { const remaining=game.cluePausedRemaining ?? 45000; game.clueDeadline=Date.now()+remaining; game.cluePausedRemaining=null; game.buzzerOpen=true; game.buzzerOpenedAt=Date.now(); game.buzzedAtMs=null; game.buzzTimes={}; game.buzzInputDeadline=null; schedule(game,'clue',remaining,()=>timeoutClue(game)) }
-function resolveHostlessAnswer(game, playerId, response) { const player=game.players.get(playerId), active=game.activeQuestion; if(!player || !active || active.final || game.reveal || game.answeringPlayerId!==playerId || !judgeOnce(game, playerId)) return; clearTimeout((gameTimers.get(game.code)||{}).answer); clearHolds(game); const value=active.dailyDouble ? active.dailyWager : active.question.value; const correct=answersMatch(response,active.question.answer); game.answeringPlayerId=null; game.answerDeadline=null; game.buzzedPlayer=null; if(correct){ award(game, player, value); game.turnPlayerId=playerId; revealThenReturn(game,'correct'); return } award(game, player, -value); if(!game.incorrectPlayerIds.includes(playerId)) game.incorrectPlayerIds.push(playerId); game.lastEvent={type:'incorrect',playerId,at:Date.now()}; if(active.dailyDouble || game.incorrectPlayerIds.length>=connectedPlayers(game).length) revealThenReturn(game,'reveal',true); else { resumeBuzzersAfterIncorrect(game); if(!checkSkip(game)) emitGame(game) } }
-function openAnswerWindow(game, playerId) { game.buzzedPlayer=playerId; game.answeringPlayerId=playerId; game.buzzerOpen=false; game.cluePausedRemaining=game.clueDeadline ? Math.max(0,game.clueDeadline-Date.now()) : game.cluePausedRemaining; game.clueDeadline=null; game.answerDeadline=Date.now()+10000; clearTimeout((gameTimers.get(game.code)||{}).clue); game.holdCounts=new Map(); emitGame(game); schedule(game,'answer',10000,()=>answerTimedOut(game,playerId)) }
+function resumeBuzzersAfterIncorrect(game) { const remaining=game.cluePausedRemaining ?? 45000; game.clueDeadline=Date.now()+remaining; game.cluePausedRemaining=null; game.buzzerOpen=true; game.buzzerOpenedAt=Date.now(); game.buzzedAtMs=null; game.buzzTimes={}; game.buzzInputDeadline=null; JEOPARDY_TIMERS.clue(game,remaining) }
+function resolveHostlessAnswer(game, playerId, response) { const player=game.players.get(playerId), active=game.activeQuestion; if(!player || !active || active.final || game.reveal || game.answeringPlayerId!==playerId || !judgeOnce(game, playerId)) return; cancelTimer(game,'answer'); clearHolds(game); const value=active.dailyDouble ? active.dailyWager : active.question.value; const correct=answersMatch(response,active.question.answer); game.answeringPlayerId=null; game.answerDeadline=null; game.buzzedPlayer=null; if(correct){ award(game, player, value); game.turnPlayerId=playerId; revealThenReturn(game,'correct'); return } award(game, player, -value); if(!game.incorrectPlayerIds.includes(playerId)) game.incorrectPlayerIds.push(playerId); game.lastEvent={type:'incorrect',playerId,at:Date.now()}; if(active.dailyDouble || game.incorrectPlayerIds.length>=connectedPlayers(game).length) revealThenReturn(game,'reveal',true); else { resumeBuzzersAfterIncorrect(game); if(!checkSkip(game)) emitGame(game) } }
+function openAnswerWindow(game, playerId) { game.buzzedPlayer=playerId; game.answeringPlayerId=playerId; game.buzzerOpen=false; game.cluePausedRemaining=game.clueDeadline ? Math.max(0,game.clueDeadline-Date.now()) : game.cluePausedRemaining; game.clueDeadline=null; game.answerDeadline=Date.now()+10000; cancelTimer(game,'clue'); game.holdCounts=new Map(); emitGame(game); JEOPARDY_TIMERS.answer(game,10000) }
 function answerTimedOut(game, playerId) { if(game.answeringPlayerId!==playerId) return; if(game.hostless) resolveHostlessAnswer(game,playerId,''); else { const p=game.players.get(playerId); if(p&&game.activeQuestion&&!game.reveal&&judgeOnce(game, playerId)){const penalty=game.activeQuestion.dailyDouble ? game.activeQuestion.dailyWager : game.activeQuestion.question.value; award(game, p, -penalty); if(!game.incorrectPlayerIds.includes(playerId))game.incorrectPlayerIds.push(playerId); game.lastEvent={type:'incorrect',playerId,at:Date.now()}; game.buzzedPlayer=null;game.answeringPlayerId=null;game.answerDeadline=null; if(game.activeQuestion.dailyDouble) revealThenReturn(game,'reveal',true); else if(game.incorrectPlayerIds.length>=connectedPlayers(game).length)revealThenReturn(game,'reveal',true); else { resumeBuzzersAfterIncorrect(game); if(!checkSkip(game)) emitGame(game) } } } }
 // ---------- Confirm-before-submit clock holds ----------
 // The clock being held is the answering player's 10-second window, or the shared Final Jeopardy clock.
@@ -230,7 +263,7 @@ function holdClock(game, playerId) {
     if(!deadline) return
     game.pausedRemaining=Math.max(0, deadline-Date.now()); game.pausedClock=final ? 'final' : 'answer'
     if(final) game.finalDeadline=null; else game.answerDeadline=null
-    clearTimeout((gameTimers.get(game.code)||{})[final ? 'final' : 'answer'])
+    cancelTimer(game, final ? 'final' : 'answer')
   }
   game.holdCounts.set(playerId, (game.holdCounts.get(playerId) || 0)+1)
   game.holds.set(playerId, setTimeout(()=>releaseClock(game, playerId), HOLD_LIMIT_MS))
@@ -243,8 +276,8 @@ function releaseClock(game, playerId, quiet=false) {
   if(!game.holds.size && game.pausedClock) {
     const ms=game.pausedRemaining, kind=game.pausedClock
     game.pausedClock=null; game.pausedRemaining=null
-    if(kind==='final') { game.finalDeadline=Date.now()+ms; schedule(game,'final',ms,()=>revealFinal(game)) }
-    else { const answering=game.answeringPlayerId; game.answerDeadline=Date.now()+ms; schedule(game,'answer',ms,()=>answerTimedOut(game,answering)) }
+    if(kind==='final') { game.finalDeadline=Date.now()+ms; JEOPARDY_TIMERS.final(game,ms) }
+    else { game.answerDeadline=Date.now()+ms; JEOPARDY_TIMERS.answer(game,ms) }
   }
   if(!quiet) emitGame(game)
 }
@@ -253,8 +286,8 @@ function clearHolds(game, resetCounts=false) {
   game.holds?.clear(); game.pausedClock=null; game.pausedRemaining=null
   if(resetCounts) game.holdCounts=new Map()
 }
-function openHostlessBuzzers(game) { if(!game.hostless || !game.activeQuestion || game.reveal) return; game.preBuzzDeadline=null; game.buzzerOpen=true; game.buzzerOpenedAt=Date.now(); game.clueDeadline=Date.now()+45000; schedule(game,'clue',45000,()=>timeoutClue(game)); emitGame(game) }
-function beginClue(game, categoryIndex, questionIndex) { const q=currentBoard(game)?.[categoryIndex]?.questions[questionIndex]; if(game.activeQuestion || !q || q.used) return false; clearGameTimers(game); const dailyPlayer=q.dailyDouble ? (game.players.get(game.turnPlayerId) || connectedPlayers(game)[Math.floor(Math.random()*connectedPlayers(game).length)]) : null; if(dailyPlayer) game.lastEvent={type:'daily',playerId:dailyPlayer.id,at:Date.now()}; game.activeQuestion={categoryIndex,questionIndex,question:clone(q),dailyDouble:!!q.dailyDouble,dailyPlayerId:dailyPlayer?.id||null,dailyWager:null,dailyReady:!q.dailyDouble}; game.preBuzzDeadline=null; game.clueDeadline=null; game.cluePausedRemaining=null; game.answerDeadline=null; game.buzzerOpenedAt=null; game.buzzedPlayer=null; game.buzzedAtMs=null; game.buzzTimes={}; game.buzzInputDeadline=null; game.answeringPlayerId=null; game.incorrectPlayerIds=[]; game.skipVotes=[]; game.buzzerOpen=false; game.reveal=false; if(game.hostless && !q.dailyDouble){ game.preBuzzDeadline=Date.now()+10000; schedule(game,'preBuzz',10000,()=>openHostlessBuzzers(game)) } emitGame(game); return true }
+function openHostlessBuzzers(game) { if(!game.hostless || !game.activeQuestion || game.reveal) return; game.preBuzzDeadline=null; game.buzzerOpen=true; game.buzzerOpenedAt=Date.now(); game.clueDeadline=Date.now()+45000; JEOPARDY_TIMERS.clue(game,45000); emitGame(game) }
+function beginClue(game, categoryIndex, questionIndex) { const q=currentBoard(game)?.[categoryIndex]?.questions[questionIndex]; if(game.activeQuestion || !q || q.used) return false; clearGameTimers(game); const dailyPlayer=q.dailyDouble ? (game.players.get(game.turnPlayerId) || connectedPlayers(game)[Math.floor(Math.random()*connectedPlayers(game).length)]) : null; if(dailyPlayer) game.lastEvent={type:'daily',playerId:dailyPlayer.id,at:Date.now()}; game.activeQuestion={categoryIndex,questionIndex,question:clone(q),dailyDouble:!!q.dailyDouble,dailyPlayerId:dailyPlayer?.id||null,dailyWager:null,dailyReady:!q.dailyDouble}; game.preBuzzDeadline=null; game.clueDeadline=null; game.cluePausedRemaining=null; game.answerDeadline=null; game.buzzerOpenedAt=null; game.buzzedPlayer=null; game.buzzedAtMs=null; game.buzzTimes={}; game.buzzInputDeadline=null; game.answeringPlayerId=null; game.incorrectPlayerIds=[]; game.skipVotes=[]; game.buzzerOpen=false; game.reveal=false; if(game.hostless && !q.dailyDouble){ game.preBuzzDeadline=Date.now()+10000; JEOPARDY_TIMERS.preBuzz(game,10000) } emitGame(game); return true }
 // Vote to skip (hostless and host mode): everyone still in the running (connected and not already wrong on this clue) must vote before the clue is skipped.
 function canSkip(game) { const active=game.activeQuestion; return !!(game.status==='playing' && !game.tutorial && active && !active.final && !active.dailyDouble && !game.reveal) }
 function checkSkip(game) {
@@ -275,7 +308,7 @@ function playerLeft(game, pid) {
     const replacement=assignLowestConnected(game)
     if (replacement) { active.dailyPlayerId=replacement.id; active.dailyReady=false; active.dailyWager=null; game.answeringPlayerId=null; game.buzzedPlayer=null; game.buzzerOpen=false; game.clueDeadline=null; game.answerDeadline=null; clearGameTimers(game) }
   } else if (wasAnswering && active) {
-    clearTimeout((gameTimers.get(game.code)||{}).answer)
+    cancelTimer(game,'answer')
     game.answeringPlayerId=null; game.buzzedPlayer=null; game.answerDeadline=null
     if (connectedPlayers(game).length) resumeBuzzersAfterIncorrect(game)
   } else if (game.turnPlayerId === pid) assignLowestConnected(game)
@@ -326,6 +359,7 @@ function closeGame(game, reason = 'host') {
   for (const timer of game.holds?.values() || []) clearTimeout(timer)
   for (const playerId of game.players.keys()) cancelLeave(game.code, playerId)
   games.delete(game.code); closedGames.set(game.code, { at: Date.now(), reason }); forgetPairing(game.code)
+  dirtyRooms.delete(game.code); if (snapshots) queueWrite(game.code, () => snapshots.save(game.code, encodeClosed(reason)))
   io.to(game.code).emit('game:closed', { code: game.code, reason })
   io.in(game.code).socketsLeave(game.code)
 }
@@ -346,13 +380,91 @@ function closeIdleRooms(now = Date.now()) {
 }
 setInterval(closeIdleRooms, ROOM_SWEEP_MS).unref()
 
+// ---------- Snapshots: games survive a restart (server/snapshot.js) ----------
+// Off unless a store is configured. A room that changed is saved every SNAPSHOT_EVERY_MS, and every room is saved when
+// the server is told to stop. After a restart a room comes back the first time a screen asks for its code.
+const snapshots = storeFromEnv()
+const SNAPSHOT_EVERY_MS = Number(process.env.SNAPSHOT_EVERY_MS) || 5000
+// Phones take a while to find a restarted server (Render's cold start), so a restored room waits longer for its players.
+const RESTORE_GRACE_MS = 60000
+// One room's writes go out in order, so a save that was already on its way can't land after the room was closed.
+const roomWrites = new Map()
+function queueWrite(code, write) {
+  const next = (roomWrites.get(code) || Promise.resolve()).then(write).catch((error) => console.warn(`Snapshot of room ${code} failed: ${error.message}`))
+  roomWrites.set(code, next); next.then(() => { if (roomWrites.get(code) === next) roomWrites.delete(code) })
+  return next
+}
+function saveRoom(code) {
+  const game = games.get(code); if (!game) return
+  let buffer; try { buffer = encodeRoom(game, timerPlans.get(code)) } catch (error) { return console.warn(`Room ${code} can't be saved: ${error.message}`) }
+  return queueWrite(code, () => snapshots.save(code, buffer))
+}
+async function saveChangedRooms() {
+  const codes = [...dirtyRooms]; dirtyRooms.clear()
+  await Promise.all(codes.map(saveRoom))
+}
+if (snapshots) { setInterval(saveChangedRooms, SNAPSHOT_EVERY_MS).unref(); console.log(`Room snapshots: ${snapshots.name}`) }
+
+// The room for a code: the live one, or (once, however many screens ask at the same moment) the saved one.
+const restoring = new Map()
+function findGame(rawCode) {
+  const code = String(rawCode || '').toUpperCase(), game = games.get(code)
+  if (game || !snapshots || closedGames.has(code) || !code) return game
+  if (!restoring.has(code)) restoring.set(code, restoreRoom(code).finally(() => restoring.delete(code)))
+  return restoring.get(code)
+}
+async function restoreRoom(code) {
+  let data; try { const buffer = await snapshots.load(code); data = buffer && decodeRoom(buffer) } catch (error) { console.warn(`Room ${code} couldn't be read back: ${error.message}`); return undefined }
+  if (games.has(code)) return games.get(code)
+  if (!data) return undefined
+  if (data.closed) { closedGames.set(code, { at: data.savedAt, reason: data.closed }); return undefined }
+  const game = data.game, now = Date.now(), downtime = Math.max(0, now - data.savedAt)
+  if (now - (game.lastActiveAt ?? data.savedAt) >= ROOM_IDLE_MS) return undefined
+  // Every clock gets back the time it had left when the room was saved.
+  shiftClocks(game, downtime)
+  game.hostSocketId = null; game.lastActiveAt = now
+  for (const player of game.players.values()) player.socketId = null
+  games.set(code, game)
+  const timers = modeOf(game)?.TIMERS ?? JEOPARDY_TIMERS
+  for (const [name, plan] of Object.entries(data.timers || {})) {
+    if (Object.hasOwn(timers, plan.kind)) timers[plan.kind](game, Math.max(0, plan.at + downtime - now))
+    else console.warn(`Room ${code}: no way to bring back its ${name} clock (${plan.kind})`)
+  }
+  // Jeopardy's "Are you sure?" holds start over, so a held clock still runs again in at most HOLD_LIMIT_MS.
+  for (const playerId of game.holds?.keys() || []) game.holds.set(playerId, setTimeout(() => releaseClock(game, playerId), HOLD_LIMIT_MS))
+  for (const playerId of game.players.keys()) startLeave(game, playerId, RESTORE_GRACE_MS)
+  console.log(`Restored room ${code} (saved ${Math.round(downtime / 1000)} s ago)`)
+  return game
+}
+
+// Render sends SIGTERM before it stops the server (a deploy, or going to sleep): save every room, then drop the
+// sockets so the screens reconnect to the new server, which restores the rooms as they ask for them.
+let stopping = false
+async function stop(signal) {
+  if (stopping) return; stopping = true
+  if (snapshots) {
+    console.log(`${signal}: saving ${games.size} room(s)`)
+    for (const code of games.keys()) dirtyRooms.add(code)
+    await saveChangedRooms(); await Promise.all(roomWrites.values())
+  }
+  io.close(); process.exit(0)
+}
+process.on('SIGTERM', () => stop('SIGTERM')); process.on('SIGINT', () => stop('SIGINT'))
+
 // The host's key to a room. Only the screen that created it gets it (it's never in the public game), and only a
 // screen holding it can become the TV or the host controller, so knowing the room code isn't enough to run the game.
-const newHostToken = () => randomBytes(18).toString('base64url')
-function isHostToken(game, token) {
-  const given = Buffer.from(String(token || '')), expected = Buffer.from(game.hostToken)
+const newSecret = () => randomBytes(18).toString('base64url')
+function sameSecret(token, secret) {
+  if (typeof secret !== 'string') return false
+  const given = Buffer.from(String(token || '')), expected = Buffer.from(secret)
   return given.length === expected.length && timingSafeEqual(given, expected)
 }
+const isHostToken = (game, token) => sameSecret(token, game.hostToken)
+// Each player's key back into their own seat. Player IDs are in the public game (every phone sees them), so an ID
+// alone would let anyone in the room take over someone else's seat. The key goes only to that player's phone, and
+// lives in game.rejoinKeys rather than on the player, because the games send their players out as they are.
+function giveRejoinKey(game, playerId) { game.rejoinKeys ||= new Map(); game.rejoinKeys.set(playerId, newSecret()); return game.rejoinKeys.get(playerId) }
+const canRejoin = (game, playerId, key) => sameSecret(key, game.rejoinKeys?.get(playerId))
 // "Host controls on your phone": the TV shows a QR code the host's phone scans to become the controller. The TV is
 // in full view of the players, so the code doesn't carry the host key itself but a pairing token that works once,
 // for PAIR_TTL_MS. The phone trades it for the host key on host:join. One live pairing per room; a new one
@@ -363,8 +475,7 @@ const forgetPairing = (code) => pairings.delete(code)
 function takePairing(code, token) {
   const pairing = pairings.get(code); if (!pairing) return false
   if (pairing.expires <= Date.now()) { pairings.delete(code); return false }
-  const given = Buffer.from(String(token || '')), expected = Buffer.from(pairing.token)
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return false
+  if (!sameSecret(token, pairing.token)) return false
   pairings.delete(code); return true
 }
 
@@ -375,21 +486,21 @@ io.on('connection', (socket) => {
     let code; do { code = roomCode() } while (games.has(code) || closedGames.has(code))
     const mode = modeFor(config?.game)
     let game; try { game = mode ? mode.makeGame(code, config) : makeGame(code, config) } catch (error) { return ack?.({ ok: false, error: error.message }) }
-    game.hostSocketId = socket.id; game.hostToken = newHostToken(); game.lastActiveAt = Date.now(); games.set(code, game)
+    game.hostSocketId = socket.id; game.hostToken = newSecret(); game.lastActiveAt = Date.now(); games.set(code, game)
     socket.join(code); ack?.({ ok: true, code, hostToken: game.hostToken, game: publicGame(game) })
   })
   socket.on('host:close', ({ code } = {}, ack) => {
     const game = games.get(code); if (!game || (game.hostSocketId !== socket.id && socket.data.controllerGame !== code)) return ack?.({ ok: false })
     closeGame(game); ack?.({ ok: true })
   })
-  socket.on('host:pair', ({ code, hostToken } = {}, ack) => {
-    const game = games.get(String(code || '').toUpperCase())
+  socket.on('host:pair', async ({ code, hostToken } = {}, ack) => {
+    const game = await findGame(code)
     if (!game || !isHostToken(game, hostToken)) return ack?.({ ok: false, error: 'Only the host’s screens can do that.' })
-    const token = newHostToken(); pairings.set(game.code, { token, expires: Date.now() + PAIR_TTL_MS })
+    const token = newSecret(); pairings.set(game.code, { token, expires: Date.now() + PAIR_TTL_MS })
     ack?.({ ok: true, pairToken: token, expiresIn: PAIR_TTL_MS })
   })
-  socket.on('host:join', ({ code, display, hostToken, pairToken } = {}, ack) => {
-    const game = games.get(String(code || '').toUpperCase()); if (!game) return ack?.({ ok: false, closed: wasClosed(code), reason: closedReason(code), error: 'Game not found' })
+  socket.on('host:join', async ({ code, display, hostToken, pairToken } = {}, ack) => {
+    const game = await findGame(code); if (!game) return ack?.({ ok: false, closed: wasClosed(code), reason: closedReason(code), error: 'Game not found' })
     // A phone pairing from the TV's QR code becomes a controller (never the TV) and is handed the host key to keep.
     const paired = !display && !isHostToken(game, hostToken) && pairToken != null && takePairing(game.code, pairToken)
     if (!paired && !isHostToken(game, hostToken)) return ack?.({ ok: false, denied: true, paired: pairToken != null, error: 'Only the host’s screens can open this game.' })
@@ -398,15 +509,16 @@ io.on('connection', (socket) => {
     if (paired) io.to(game.hostSocketId).emit('host:paired', { code: game.code })
     modeOf(game)?.hostJoined?.(game, socket)
   })
-  socket.on('player:join', ({ code, name, returningPlayerId }, ack) => {
-    const game = games.get(code?.toUpperCase())
+  socket.on('player:join', async ({ code, name, returningPlayerId, rejoinKey } = {}, ack) => {
+    const game = await findGame(code)
     if (!game) return ack?.(wasClosed(code) ? { ok: false, closed: true, reason: closedReason(code), error: closedReason(code) === 'idle' ? 'This game was closed after hours without play. Ask for a new code.' : 'The host closed this game. Ask for the new code.' } : { ok: false, error: 'Game not found' })
-    const returning = game.players.get(returningPlayerId)
+    // Back into a seat only with that seat's key; a phone with just an ID joins as a new player (with a name) instead.
+    const returning = typeof returningPlayerId === 'string' && canRejoin(game, returningPlayerId, rejoinKey) ? game.players.get(returningPlayerId) : null
     if (returning) {
       cancelLeave(game.code, returning.id)
       returning.socketId = socket.id
       socket.join(game.code); socket.data.game = game.code; socket.data.player = returning.id
-      ack?.({ ok: true, playerId: returning.id, game: publicGame(game), rejoined: true }); emitGame(game)
+      ack?.({ ok: true, playerId: returning.id, rejoinKey, game: publicGame(game), rejoined: true }); emitGame(game)
       return
     }
     const mode = modeOf(game), maxPlayers = mode ? (mode.maxPlayers?.(game) ?? mode.MAX_PLAYERS) : MAX_PLAYERS
@@ -415,7 +527,7 @@ io.on('connection', (socket) => {
     const clean = String(name || '').trim().slice(0, 20); if (!clean) return ack?.({ ok: false, error: 'Enter a name' })
     const player = { id: randomUUID(), name: clean, score: 0, socketId: socket.id }
     game.players.set(player.id, player); mode?.playerJoined(game, player); socket.join(game.code); socket.data.game = game.code; socket.data.player = player.id
-    ack?.({ ok: true, playerId: player.id, game: publicGame(game) }); emitGame(game)
+    ack?.({ ok: true, playerId: player.id, rejoinKey: giveRejoinKey(game, player.id), game: publicGame(game) }); emitGame(game)
   })
   socket.on('host:action', ({ code, action, payload }) => {
     const game = games.get(code); if (!game || (game.hostSocketId !== socket.id && socket.data.controllerGame !== code)) return
@@ -428,7 +540,7 @@ io.on('connection', (socket) => {
     if (action === 'select') {
       beginClue(game, payload.categoryIndex, payload.questionIndex); return
     }
-    if (action === 'buzzer') { if(game.activeQuestion && !game.reveal && !game.answeringPlayerId && (!payload.open || !game.activeQuestion.dailyDouble || game.activeQuestion.dailyReady)) { game.buzzerOpen = !!payload.open; if (payload.open) { game.buzzedPlayer = null; game.buzzedAtMs=null; game.buzzTimes={}; game.buzzInputDeadline=null; game.buzzerOpenedAt=Date.now(); const remaining=game.cluePausedRemaining ?? 45000; game.clueDeadline=Date.now()+remaining; game.cluePausedRemaining=null; schedule(game,'clue',remaining,()=>timeoutClue(game)) } } }
+    if (action === 'buzzer') { if(game.activeQuestion && !game.reveal && !game.answeringPlayerId && (!payload.open || !game.activeQuestion.dailyDouble || game.activeQuestion.dailyReady)) { game.buzzerOpen = !!payload.open; if (payload.open) { game.buzzedPlayer = null; game.buzzedAtMs=null; game.buzzTimes={}; game.buzzInputDeadline=null; game.buzzerOpenedAt=Date.now(); const remaining=game.cluePausedRemaining ?? 45000; game.clueDeadline=Date.now()+remaining; game.cluePausedRemaining=null; JEOPARDY_TIMERS.clue(game,remaining) } } }
     if (action === 'score') {
       // The host's Correct / Incorrect. It counts once per player per clue (a double tap, or a tap during the reveal, is
       // ignored), only for the player who is answering (or, in Final Jeoparty, a submitted response once time is up),
@@ -437,7 +549,7 @@ io.on('connection', (socket) => {
       const finalResponse = active?.final ? game.finalResponses.get(payload.playerId) : null
       const judgeable = p && sign && active && (active.final ? game.status === 'final' && game.finalTimeUp && finalResponse : game.status === 'playing' && !game.reveal && (game.answeringPlayerId === p.id || game.buzzedPlayer === p.id) && (!active.dailyDouble || (active.dailyReady && active.dailyPlayerId === p.id)))
       if (!judgeable || !judgeOnce(game, p.id)) return emitGame(game)
-      clearTimeout((gameTimers.get(game.code)||{}).answer)
+      cancelTimer(game,'answer')
       const amount = sign * (active.final ? finalResponse.wager : active.dailyDouble ? active.dailyWager : (active.question.value || 1000))
       award(game, p, amount)
       // A correct regular-clue ruling immediately awards control and returns to the board.
@@ -446,7 +558,7 @@ io.on('connection', (socket) => {
       } else if (p && amount < 0 && game.status === 'playing' && game.activeQuestion && !game.activeQuestion.final) {
         if (game.activeQuestion.dailyDouble) { revealThenReturn(game,'reveal',true); return }
         if (!game.incorrectPlayerIds.includes(p.id)) game.incorrectPlayerIds.push(p.id)
-        clearTimeout((gameTimers.get(game.code)||{}).answer); game.lastEvent={type:'incorrect',playerId:p.id,at:Date.now()}; game.answeringPlayerId=null; game.buzzedPlayer=null; game.answerDeadline=null
+        cancelTimer(game,'answer'); game.lastEvent={type:'incorrect',playerId:p.id,at:Date.now()}; game.answeringPlayerId=null; game.buzzedPlayer=null; game.answerDeadline=null
         if (game.incorrectPlayerIds.length >= connectedPlayers(game).length) { revealThenReturn(game,'reveal',true); return }
         resumeBuzzersAfterIncorrect(game)
         if (checkSkip(game)) return
@@ -473,7 +585,7 @@ io.on('connection', (socket) => {
     if (action === 'timeout') { const players=[...game.players.values()]; if(players.length){const low=Math.min(...players.map(p=>p.score)); const choices=players.filter(p=>p.score===low); const next=choices[Math.floor(Math.random()*choices.length)]; game.turnPlayerId=next.id; game.answeringPlayerId=game.activeQuestion?next.id:null; game.buzzerOpen=false; game.buzzedPlayer=null} }
     if (action === 'replay') {
       const reset = makeGame(game.code, { ...game.config, tutorial: false, roundNames: game.roundNames, fastMoney: game.fastMoneyClues ? { clues: game.fastMoneyClues } : null })
-      reset.hostSocketId = game.hostSocketId; reset.hostToken = game.hostToken
+      reset.hostSocketId = game.hostSocketId; reset.hostToken = game.hostToken; reset.rejoinKeys = game.rejoinKeys
       reset.players = game.players
       for (const player of reset.players.values()) player.score = 0
       games.set(game.code, reset)
@@ -500,7 +612,7 @@ io.on('connection', (socket) => {
     const top=Math.max(0, ...currentBoard(game).flatMap((category)=>category.questions.map((question)=>question.value)))
     const max=Math.max(player.score, top, 5), asked=Math.trunc(Number(wager)); const value=Math.max(5,Math.min(Number.isFinite(asked) ? asked : 5,max))
     active.dailyWager=value; active.dailyReady=true; game.answeringPlayerId=null; game.buzzerOpenedAt=null; game.buzzedAtMs=null; game.clueDeadline=null
-    if(game.hostless){ game.preBuzzDeadline=Date.now()+10000; schedule(game,'preBuzz',10000,()=>openHostlessBuzzers(game)) }
+    if(game.hostless){ game.preBuzzDeadline=Date.now()+10000; JEOPARDY_TIMERS.preBuzz(game,10000) }
     emitGame(game)
   })
   socket.on('player:finalSubmit', ({ code, playerId, wager, response }, ack) => {
@@ -546,8 +658,7 @@ io.on('connection', (socket) => {
         player.socketId = null
         // One fewer connected player can carry a vote to skip the tutorial.
         if (skipCarried(game)) leaveTutorial(game); else emitGame(game)
-        const key=leaveKey(game.code,pid); clearTimeout(leaveTimers.get(key))
-        leaveTimers.set(key, setTimeout(() => { leaveTimers.delete(key); const current=games.get(game.code); if (current) (modeOf(current)?.playerLeft ?? playerLeft)(current, pid) }, RECONNECT_GRACE_MS))
+        startLeave(game, pid)
       }
     }
   })
@@ -574,5 +685,6 @@ app.get('/import/jeopardylabs', async (req, res) => {
   try { res.json({ ok: true, board: await importJeopardyLabs(req.query.url) }) }
   catch (error) { res.status(400).json({ ok: false, error: error.name === 'TimeoutError' ? 'JeopardyLabs took too long to answer. Try again.' : error.message }) }
 })
-const PORT = Number(process.env.PORT) || 3001
-httpServer.listen(PORT, () => console.log(`Game Night server listening on http://localhost:${PORT}`))
+// PORT=0 takes any free port (the tests do this); the line below says which.
+const PORT = process.env.PORT ? Number(process.env.PORT) : 3001
+httpServer.listen(PORT, () => console.log(`Game Night server listening on http://localhost:${httpServer.address().port}`))

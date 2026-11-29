@@ -180,7 +180,12 @@ export function createSurveyGames({ io, games, emitGame, schedule, clearGameTime
     const ms = game.hostless || phase === 'faceoffRead' ? SURVEY_TIMES[PHASE_TIME[phase]] : null
     round.deadline = ms ? Date.now() + ms : null
     clearGameTimers(game)
-    if (ms) schedule(game, 'survey', ms, () => timedOut(game, round))
+    if (ms) TIMERS.phase(game, ms)
+  }
+  // The clocks, by kind: a restored game re-arms each saved clock through these (see server/snapshot.js).
+  // The phase clock and the host's countdown both end the same way.
+  const TIMERS = {
+    phase: (game, ms) => { const round = game.round; schedule(game, 'survey', ms, () => timedOut(game, round), 'phase') },
   }
   function timedOut(game, round) {
     if (game.round !== round || game.status !== 'playing') return
@@ -429,7 +434,7 @@ export function createSurveyGames({ io, games, emitGame, schedule, clearGameTime
     }
     if (action === 'countdown' && playing && !game.hostless && ['faceoffAnswer', 'guessing', 'steal'].includes(round.phase) && !round.deadline) {
       round.deadline = Date.now() + HOST_COUNT_MS
-      schedule(game, 'survey', HOST_COUNT_MS, () => timedOut(game, round))
+      TIMERS.phase(game, HOST_COUNT_MS)
       event(game, 'countdown')
     }
     if (action === 'choose' && playing && round.phase === 'choose') { choose(game, !!payload.play); emitGame(game); return }
@@ -510,5 +515,5 @@ export function createSurveyGames({ io, games, emitGame, schedule, clearGameTime
     emitGame(game)
   }
 
-  return { MAX_PLAYERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, register, RULINGS, rulingTurn, endTutorial }
+  return { MAX_PLAYERS, TIMERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, register, RULINGS, rulingTurn, endTutorial }
 }

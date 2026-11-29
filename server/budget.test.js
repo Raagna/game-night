@@ -1,5 +1,6 @@
 import { test, describe, before, after } from 'node:test'
 import assert from 'node:assert/strict'
+import { encodeRoom } from './snapshot.js'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { io } from 'socket.io-client'
@@ -12,7 +13,8 @@ function harness() {
   const games = new Map(), timers = {}, clock = { now: 1_000_000 }
   const api = createBudgetGames({
     io: { sockets: { sockets: new Map() } }, games, emitGame: () => {}, cancelLeave: () => {},
-    schedule: (game, name, ms, fn) => { timers[name] = { ms, fn } },
+    // Every clock must have a TIMERS entry, and the game must be storable, or a restart (server/snapshot.js) would lose it.
+    schedule: (game, name, ms, fn, kind = name) => { assert.ok(api.TIMERS?.[kind], `the ${name} clock has no TIMERS.${kind}`); encodeRoom(game); timers[name] = { ms, fn, kind } },
     clearGameTimers: () => { for (const name in timers) delete timers[name] },
     now: () => clock.now,
   })
@@ -491,14 +493,15 @@ describe('who can see and do what', () => {
 // End to end on the real server: the host controller's taps go through server/index.js, with its double-tap rule
 // and the published ruling tag.
 describe('on the real server', () => {
-  const PORT = 40000 + Math.floor(Math.random() * 20000)
+  // Port 0: the server takes a free port and prints it (a random pick can land in a range Windows reserves).
+  let PORT = 0
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
   let server
   const sockets = []
   before(async () => {
-    server = spawn(process.execPath, [fileURLToPath(new URL('./index.js', import.meta.url))], { env: { ...process.env, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'inherit'] })
+    server = spawn(process.execPath, [fileURLToPath(new URL('./index.js', import.meta.url))], { env: { ...process.env, PORT: '0' }, stdio: ['ignore', 'pipe', 'inherit'] })
     await new Promise((resolve, reject) => {
-      server.stdout.on('data', (data) => { if (String(data).includes('listening')) resolve() })
+      server.stdout.on('data', (data) => { const port = Number(String(data).match(/listening on .*:(\d+)/)?.[1]); if (port) { PORT = port; resolve() } })
       server.on('exit', (code) => reject(new Error(`server exited with ${code}`)))
     })
   })

@@ -190,9 +190,13 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
     const ms = phaseMs(game, phase)
     game.deadline = ms ? now() + ms : null
     clearGameTimers(game)
-    const day = game.day
-    if (ms) schedule(game, 'herring', ms, () => { if (game.status === 'playing' && game.phase === phase && game.day === day) { advance(game); emitGame(game) } })
+    if (ms) TIMERS.phase(game, ms)
     touch(game)
+  }
+  // The clocks, by kind: a restored game re-arms each saved clock through these (see server/snapshot.js).
+  const TIMERS = {
+    phase: (game, ms) => { const phase = game.phase, day = game.day; schedule(game, 'herring', ms, () => { if (game.status === 'playing' && game.phase === phase && game.day === day) { advance(game); emitGame(game) } }, 'phase') },
+    stage: (game, ms) => { const stage = game.practice?.stage; schedule(game, 'herring', ms, () => { if (game.tutorial && game.phase === 'investigate' && game.practice?.stage === stage) { advance(game); emitGame(game) } }, 'stage') },
   }
   function advance(game) {
     if (game.tutorial) {
@@ -281,7 +285,7 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
     game.practice.stage = stage
     const ms = PRACTICE_MS[stage]
     game.deadline = now() + ms
-    schedule(game, 'herring', ms, () => { if (game.tutorial && game.phase === 'investigate' && game.practice?.stage === stage) { advance(game); emitGame(game) } })
+    TIMERS.stage(game, ms)
     touch(game)
     practiceProgress(game)
   }
@@ -684,5 +688,5 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
     })
   }
 
-  return { MAX_PLAYERS, RULINGS, rulingTurn, maxPlayers, makeGame, publicGame, playerJoined, playerLeft, hostAction, hostJoined: () => {}, register, privateView, grimoire, endTutorial }
+  return { MAX_PLAYERS, RULINGS, rulingTurn, maxPlayers, TIMERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, hostJoined: () => {}, register, privateView, grimoire, endTutorial }
 }

@@ -1,13 +1,15 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
+import { encodeRoom } from './snapshot.js'
 import { readFileSync } from 'node:fs'
 import {
-  createPinDropGames, haversineKm, roundScore, formatDistance, defaultUnit, dealClues, wrapLng,
+  createPinDropGames, haversineKm, roundScore, formatDistance, defaultUnit, dealClues, wrapLng, cleanPhoto,
   PINDROP_PACKS, PINDROP_TIMERS, DEFAULT_TIMER, PINDROP_TIMES, PINDROP_PRACTICE_TIMES, PINDROP_TUTORIAL_STEPS, MAX_POINTS, CLOSEST_BONUS, PLACE_DIFFICULTIES,
 } from './pindrop.js'
 import { registerTutorial, publicTutorial, inTutorial } from './tutorial.js'
 
 const PLACES = JSON.parse(readFileSync(new URL('../src/pindrop/places.json', import.meta.url), 'utf8')).places
+const PHOTOS = JSON.parse(readFileSync(new URL('../src/pindrop/photos.json', import.meta.url), 'utf8')).photos
 
 // A game server without sockets or real timers: scheduled clocks run when a test calls fire().
 function harness() {
@@ -15,7 +17,8 @@ function harness() {
   const io = { sockets: { sockets, adapter: { rooms } } }
   const api = createPinDropGames({
     io, games, emitGame: () => {}, cancelLeave: () => {},
-    schedule: (game, name, ms, fn) => { timers[name] = { ms, fn } },
+    // Every clock must have a TIMERS entry, and the game must be storable, or a restart (server/snapshot.js) would lose it.
+    schedule: (game, name, ms, fn, kind = name) => { assert.ok(api.TIMERS?.[kind], `the ${name} clock has no TIMERS.${kind}`); encodeRoom(game); timers[name] = { ms, fn, kind } },
     clearGameTimers: () => { for (const name in timers) delete timers[name] },
   })
   return {
@@ -348,6 +351,73 @@ describe('hosted and hostless games', () => {
     assert.equal(game.config.unit, 'mi')
     assert.equal(game.config.answerMs, 30000)
     assert.deepEqual(game.history, [])
+  })
+})
+
+// ---------- Photo clues ----------
+describe('photo clues', () => {
+  const PHOTO = {
+    url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Tour_Eiffel_Wikimedia_Commons.jpg/960px-Tour_Eiffel_Wikimedia_Commons.jpg',
+    page: 'https://commons.wikimedia.org/wiki/File:Tour_Eiffel_Wikimedia_Commons.jpg',
+    author: 'Benh LIEU SONG', license: 'Public domain', licenseUrl: 'https://creativecommons.org/publicdomain/mark/1.0/', width: 960, height: 1777,
+  }
+  test('a photo is an https thumbnail on upload.wikimedia.org with a credit linking to its Commons page', () => {
+    assert.deepEqual(cleanPhoto(PHOTO), PHOTO)
+    const without = (patch) => cleanPhoto({ ...PHOTO, ...patch })
+    for (const url of [
+      'http://upload.wikimedia.org/wikipedia/commons/a/a8/x.jpg', // not https
+      'https://upload.wikimedia.org.evil.example/wikipedia/commons/a/a8/x.jpg', // a look-alike host
+      'https://evil.example/upload.wikimedia.org/wikipedia/commons/x.jpg',
+      'https://user@upload.wikimedia.org/wikipedia/commons/a/a8/x.jpg', // a user name in the URL
+      'https://upload.wikimedia.org:8443/wikipedia/commons/a/a8/x.jpg', // another port
+      'https://upload.wikimedia.org/somewhere/else.jpg', // not a Commons file
+      'https://thumb.wikimedia.org/wikipedia/commons/a/a8/x.jpg',
+      'javascript:alert(1)', '//upload.wikimedia.org/wikipedia/commons/x.jpg', '', null, 42, { href: PHOTO.url },
+    ]) assert.equal(without({ url }), null, String(url))
+    assert.equal(without({ page: 'https://evil.example/wiki/File:x.jpg' }), null, 'the credit links to Commons only')
+    assert.equal(without({ page: 'javascript:alert(1)' }), null)
+    assert.equal(without({ author: '  ' }), null, 'a photo needs its author')
+    assert.equal(without({ license: '' }), null, 'and its licence')
+    assert.equal(cleanPhoto(null), null)
+    assert.equal(cleanPhoto('https://upload.wikimedia.org/wikipedia/commons/x.jpg'), null)
+    // The credit is trimmed text, and a bad licence link or size is just left off.
+    assert.equal(without({ author: 'A'.repeat(500) }).author.length, 80)
+    assert.equal(without({ licenseUrl: 'javascript:alert(1)' }).licenseUrl, undefined)
+    assert.equal(without({ width: -5 }).width, undefined)
+    assert.equal(without({ height: 'tall' }).height, undefined)
+  })
+  test('the photo shows with the clue from the start; a bad one is dropped and the clue still plays', () => {
+    const h = harness()
+    const game = newGame(h, { clues: [clue('a', PARIS, { photo: PHOTO }), clue('b', LONDON, { photo: { ...PHOTO, url: 'https://evil.example/x.jpg' } }), clue('c', NYC)] })
+    assert.deepEqual(h.api.publicGame(game).round.clue.photo, PHOTO)
+    assert.equal(h.api.publicGame(game).photos, true)
+    h.pin(game, 'p0', { ...PARIS, lock: true }); h.pin(game, 'p1', { ...PARIS, lock: true }); h.pin(game, 'p2', { ...PARIS, lock: true })
+    assert.deepEqual(h.api.publicGame(game).round.clue.photo, PHOTO, 'and stays up at the reveal')
+    assert.equal(game.history[0].clue.photo, undefined, 'the end table doesn’t need it')
+    h.api.hostAction(game, 'next', {})
+    assert.equal(game.clues[1].photo, null)
+    assert.equal(h.api.publicGame(game).round.clue.photo, null)
+    assert.equal(h.api.publicGame(game).round.clue.clue, 'Clue b')
+  })
+  test('the setup can turn photos off, and a replay keeps that', () => {
+    const h = harness(), game = newGame(h, { photos: false, clues: [clue('a', PARIS, { photo: PHOTO })], practice: clue('p', LONDON, { photo: PHOTO }), tutorial: true })
+    assert.equal(game.config.photos, false)
+    assert.equal(game.config.practice.photo, null)
+    assert.equal(h.api.publicGame(game).round.clue.photo, null)
+    h.api.hostAction(game, 'skip', {})
+    assert.equal(h.api.publicGame(game).round.clue.photo, null)
+    h.api.hostAction(game, 'endGame', {})
+    h.api.hostAction(game, 'replay', { clues: [clue('z', LONDON, { photo: PHOTO })] })
+    assert.equal(game.clues[0].photo, null)
+  })
+  test('every photo in photos.json is for a real place and passes the server’s checks', () => {
+    const ids = new Set(PLACES.map((place) => place.id))
+    assert.ok(Object.keys(PHOTOS).length >= PLACES.length / 2, 'most places have a photo')
+    for (const [id, photo] of Object.entries(PHOTOS)) {
+      assert.ok(ids.has(id), `${id} is a place`)
+      assert.deepEqual(cleanPhoto(photo), photo, `${id} passes cleanPhoto unchanged`)
+      assert.ok(photo.width && photo.height, `${id} has its size`)
+    }
   })
 })
 

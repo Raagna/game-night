@@ -15,6 +15,11 @@
 // Hosted and hostless games play the same on the phones. With a host, the host's screens move the game on (reveal,
 // next round); without one, it moves on by itself. Players only ever place their own pin.
 //
+// Photo clues: a place can carry a photo from Wikimedia Commons (src/pindrop/photos.json, built by
+// scripts/build-pindrop-photos.py), shown with the clue on the TV and the phones with its credit under it. The photo
+// is hotlinked, so cleanPhoto only lets through an https thumbnail on upload.wikimedia.org and a link to the file's
+// page on Commons; anything else and the clue simply has no photo. The setup's "Photo clues" option turns them off.
+//
 // Practice round (the tutorial; see docs/tutorial.md): before round one, the setup can ask for one easy practice clue
 // from the game's pack, played through the real round code with nothing scoring: drop and lock a pin, see the reveal,
 // then round one. The coach text is PINDROP_COACH in src/pindrop/PinDrop.jsx.
@@ -109,25 +114,50 @@ export function dealClues(places, { pack = 'world', difficulty = 'mixed', rounds
 
 // ---------- Config from the setup ----------
 const text = (value, max) => String(value ?? '').trim().slice(0, max)
-function cleanClue(raw, i) {
+// An https URL on exactly this host whose path starts with `path`, or null. No user names, ports or other hosts
+// (upload.wikimedia.org.example.com is not upload.wikimedia.org).
+function httpsUrl(value, host, path = '/') {
+  if (typeof value !== 'string' || value.length > 600) return null
+  let url
+  try { url = new URL(value) } catch { return null }
+  if (url.protocol !== 'https:' || url.hostname !== host || url.port || url.username || url.password || !url.pathname.startsWith(path)) return null
+  return url.href
+}
+// A photo clue: a thumbnail on upload.wikimedia.org, and its credit (author, licence, the file's page on Commons).
+// A photo that doesn't pass is dropped and the clue plays without it.
+export function cleanPhoto(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const url = httpsUrl(raw.url, 'upload.wikimedia.org', '/wikipedia/commons/')
+  const page = httpsUrl(raw.page, 'commons.wikimedia.org', '/wiki/File:')
+  const author = text(raw.author, 80), license = text(raw.license, 40)
+  if (!url || !page || !author || !license) return null
+  const size = (value) => { const n = Math.trunc(Number(value)); return n > 0 && n <= 10000 ? n : null }
+  const width = size(raw.width), height = size(raw.height)
+  const licenseUrl = typeof raw.licenseUrl === 'string' && raw.licenseUrl.length <= 300 && /^https:\/\/[a-z0-9.-]+\//i.test(raw.licenseUrl) ? raw.licenseUrl : null
+  return { url, page, author, license, ...(licenseUrl ? { licenseUrl } : {}), ...(width && height ? { width, height } : {}) }
+}
+function cleanClue(raw, i, photos = true) {
   const lat = Number(raw?.lat), lng = Number(raw?.lng)
   const clue = {
     id: text(raw?.id, 60) || `c${i}`, clue: text(raw?.clue, 240), answer: text(raw?.answer, 100),
     lat, lng: Number.isFinite(lng) ? wrapLng(lng) : lng, difficulty: PLACE_DIFFICULTIES.includes(raw?.difficulty) ? raw.difficulty : 'medium',
+    photo: photos ? cleanPhoto(raw?.photo) : null,
   }
   // The map can't show the poles (it stops near 85°), so neither can a clue.
   const ok = clue.clue && clue.answer && Number.isFinite(lat) && Math.abs(lat) <= 85 && Number.isFinite(lng) && Math.abs(lng) <= 180
   return ok ? clue : null
 }
 function cleanConfig(config) {
-  const clues = (Array.isArray(config?.clues) ? config.clues : []).slice(0, MAX_CLUES).map(cleanClue).filter(Boolean)
+  // Photos are on unless the setup turns them off.
+  const photos = config?.photos !== false
+  const clues = (Array.isArray(config?.clues) ? config.clues : []).slice(0, MAX_CLUES).map((clue, i) => cleanClue(clue, i, photos)).filter(Boolean)
   if (!clues.length) throw new Error('A game needs at least one clue.')
   const pack = packOf(config?.pack), timer = Number(config?.timer)
-  const practice = config?.practice ? cleanClue(config.practice, 'practice') : null
+  const practice = config?.practice ? cleanClue(config.practice, 'practice', photos) : null
   return {
     clues, pack, unit: unitOf(config?.unit, pack), difficulty: PINDROP_DIFFICULTIES.includes(config?.difficulty) ? config.difficulty : 'mixed',
     answerMs: (PINDROP_TIMERS.includes(timer) ? timer : DEFAULT_TIMER) * 1000,
-    hostless: !!config?.hostless, tutorial: !!config?.tutorial && !!practice, practice,
+    hostless: !!config?.hostless, tutorial: !!config?.tutorial && !!practice, practice, photos,
   }
 }
 
@@ -155,7 +185,8 @@ export function createPinDropGames({ io, games, emitGame, schedule, clearGameTim
   // ---------- What the screens see ----------
   // The answer (its name and where it is) stays off every screen until the reveal, and nobody sees another
   // player's pin before it either: only who has placed one and who has locked in.
-  const shownClue = (clue, reveal) => ({ id: clue.id, clue: clue.clue, difficulty: clue.difficulty, ...(reveal ? { answer: clue.answer, lat: clue.lat, lng: clue.lng } : {}) })
+  // The photo goes with the clue from the start: it's part of the clue.
+  const shownClue = (clue, reveal) => ({ id: clue.id, clue: clue.clue, difficulty: clue.difficulty, photo: clue.photo || null, ...(reveal ? { answer: clue.answer, lat: clue.lat, lng: clue.lng } : {}) })
   function publicRound(game) {
     const round = game.round, reveal = round.phase === 'reveal'
     const pins = Object.entries(round.pins)
@@ -167,10 +198,10 @@ export function createPinDropGames({ io, games, emitGame, schedule, clearGameTim
   }
   function publicGame(game) {
     if (inTutorial(game)) setTutorialStep(game, practiceStep(game))
-    const { pack, unit, difficulty, answerMs } = game.config
+    const { pack, unit, difficulty, answerMs, photos } = game.config
     return {
       kind: 'pindrop', code: game.code, status: game.status, hostless: game.hostless, hostConnected: !!game.hostSocketId,
-      pack, unit, difficulty, answerMs, index: game.index, roundCount: game.clues.length,
+      pack, unit, difficulty, answerMs, photos, index: game.index, roundCount: game.clues.length,
       players: [...game.players.values()].map(({ socketId, ...player }) => ({ ...player, connected: !!socketId })),
       round: game.round && publicRound(game), history: game.history,
       practice: game.practice ? { done: game.practice.done } : null, serverNow: Date.now(), lastEvent: game.lastEvent, events: game.recentEvents || [],
@@ -195,7 +226,12 @@ export function createPinDropGames({ io, games, emitGame, schedule, clearGameTim
       : game.hostless ? (practice ? PINDROP_PRACTICE_TIMES.revealMs : PINDROP_TIMES.revealMs) : null
     round.deadline = ms ? Date.now() + ms : null
     clearGameTimers(game)
-    if (ms) schedule(game, 'pindrop', ms, () => { if (game.round === round && round.phase === phase && game.status === 'playing') { advance(game); emitGame(game) } })
+    if (ms) TIMERS.phase(game, ms)
+  }
+  // The clocks, by kind: a restored game re-arms each saved clock through these (see server/snapshot.js).
+  const TIMERS = {
+    phase: (game, ms) => { const round = game.round, phase = round.phase; schedule(game, 'pindrop', ms, () => { if (game.round === round && round.phase === phase && game.status === 'playing') { advance(game); emitGame(game) } }, 'phase') },
+    practiceEnd: (game, ms) => schedule(game, 'pindrop', ms, () => endTutorial(game), 'practiceEnd'),
   }
   function startRound(game, clue = game.clues[game.index]) {
     game.round = { clue, phase: 'answer', deadline: null, pins: {}, results: null }
@@ -239,7 +275,7 @@ export function createPinDropGames({ io, games, emitGame, schedule, clearGameTim
     practice.done = true
     clearGameTimers(game)
     game.round.deadline = game.hostless ? Date.now() + PINDROP_PRACTICE_TIMES.endMs : null
-    if (game.hostless) schedule(game, 'pindrop', PINDROP_PRACTICE_TIMES.endMs, () => endTutorial(game))
+    if (game.hostless) TIMERS.practiceEnd(game, PINDROP_PRACTICE_TIMES.endMs)
     event(game, 'practiceDone')
   }
   // Out of the practice (played through, skipped by the host, or voted down) into round one, with scores at 0.
@@ -302,7 +338,7 @@ export function createPinDropGames({ io, games, emitGame, schedule, clearGameTim
     for (const id of closest) pins[id].bonus = CLOSEST_BONUS
     for (const [id, p] of entries) award(game, id, p.points + p.bonus)
     round.results = { pins, closest }
-    if (!inTutorial(game)) game.history.push({ index: game.index, clue: shownClue(round.clue, true), pins, closest })
+    if (!inTutorial(game)) { const { photo, ...clue } = shownClue(round.clue, true); game.history.push({ index: game.index, clue, pins, closest }) }
     event(game, 'reveal')
     setPhase(game, 'reveal')
   }
@@ -342,7 +378,7 @@ export function createPinDropGames({ io, games, emitGame, schedule, clearGameTim
     }
     if (action === 'replay') {
       let config = game.config
-      // A replay keeps the pack, unit, difficulty and clock; the setup's screen deals new clues from the same pack.
+      // A replay keeps the pack, unit, difficulty, clock and photo setting; the setup's screen deals new clues from the same pack.
       try { if (payload.clues) config = cleanConfig({ ...config, clues: payload.clues, timer: config.answerMs / 1000, practice: null }) } catch {}
       // No practice round on a replay.
       config = { ...config, tutorial: false }
@@ -364,5 +400,5 @@ export function createPinDropGames({ io, games, emitGame, schedule, clearGameTim
     })
   }
 
-  return { MAX_PLAYERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, hostJoined, register, endTutorial }
+  return { MAX_PLAYERS, TIMERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, hostJoined, register, endTutorial }
 }

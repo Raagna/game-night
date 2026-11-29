@@ -134,7 +134,7 @@ export function parseMoney(value) {
 }
 const ranked = (game) => [...game.players].sort((a, b) => b.score - a.score);
 const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || "th"}`;
-const clearPlayerSession = () => ["playerId", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
+const clearPlayerSession = () => ["playerId", "rejoinKey", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
 const roundLabel = (game) => (game.tutorial ? "Practice" : game.round?.type === "showcase" ? "Finale" : `Round ${game.index + 1} of ${game.segmentCount}`);
 const byId = (items) => Object.fromEntries(items.map((item) => [item.id, item]));
 // How long the current clock ran from the start, for the clock's ring.

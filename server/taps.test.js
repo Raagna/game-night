@@ -33,14 +33,15 @@ describe('a host double tap counts once', () => {
 })
 
 // End to end on the real server: a hosted Survey Says! face-off, judged from the host controller.
-const PORT = 40000 + Math.floor(Math.random() * 20000)
+// Port 0: the server takes a free port and prints it (a random pick can land in a range Windows reserves).
+let PORT = 0
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 let server
 const sockets = []
 before(async () => {
-  server = spawn(process.execPath, [fileURLToPath(new URL('./index.js', import.meta.url))], { env: { ...process.env, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'inherit'] })
+  server = spawn(process.execPath, [fileURLToPath(new URL('./index.js', import.meta.url))], { env: { ...process.env, PORT: '0' }, stdio: ['ignore', 'pipe', 'inherit'] })
   await new Promise((resolve, reject) => {
-    server.stdout.on('data', (data) => { if (String(data).includes('listening')) resolve() })
+    server.stdout.on('data', (data) => { const port = Number(String(data).match(/listening on .*:(\d+)/)?.[1]); if (port) { PORT = port; resolve() } })
     server.on('exit', (code) => reject(new Error(`server exited with ${code}`)))
   })
 })

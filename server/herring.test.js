@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { encodeRoom } from './snapshot.js'
 import { createHerringGames, HERRING_TIMES, LAB, labTarget, PRACTICE_STEPS, PRACTICE_NPC, PRACTICE_MS } from './herring.js'
 import { CATEGORIES, dealCards, dealRoles, factsInPlay, tally, DEFAULT_ROLES, MAX_PLAYERS } from './herringCase.js'
 import { registerTutorial } from './tutorial.js'
@@ -14,7 +15,8 @@ function harness({ seed = 7 } = {}) {
   const io = { sockets: { sockets: new Map(), adapter: { rooms: new Map() } } }
   const api = createHerringGames({
     io, games, emitGame: () => {}, cancelLeave: () => {},
-    schedule: (game, name, ms, fn) => { timers[name] = { ms, fn } },
+    // Every clock must have a TIMERS entry, and the game must be storable, or a restart (server/snapshot.js) would lose it.
+    schedule: (game, name, ms, fn, kind = name) => { assert.ok(api.TIMERS?.[kind], `the ${name} clock has no TIMERS.${kind}`); encodeRoom(game); timers[name] = { ms, fn, kind } },
     clearGameTimers: () => { for (const name in timers) delete timers[name] },
     random: seeded(seed), now: () => clock.t,
   })

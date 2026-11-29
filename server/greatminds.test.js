@@ -1,5 +1,6 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
+import { encodeRoom } from './snapshot.js'
 import {
   createMindsGames, answerKey, sameAnswer, groupAnswers, scoreGroups, nextWolf, winnersOf,
   MINDS_TIMES, MINDS_TUTORIAL_STEPS, PRACTICE_PROMPT, PROPOSALS_PER_PLAYER, ANSWER_SECONDS, DEFAULT_ANSWER_SECONDS,
@@ -14,7 +15,8 @@ function harness() {
   const games = new Map(), timers = {}
   const api = createMindsGames({
     io: { sockets: { sockets: new Map() } }, games, emitGame: () => {}, cancelLeave: () => {},
-    schedule: (game, name, ms, fn) => { timers[name] = { ms, fn } },
+    // Every clock must have a TIMERS entry, and the game must be storable, or a restart (server/snapshot.js) would lose it.
+    schedule: (game, name, ms, fn, kind = name) => { assert.ok(api.TIMERS?.[kind], `the ${name} clock has no TIMERS.${kind}`); encodeRoom(game); timers[name] = { ms, fn, kind } },
     clearGameTimers: () => { for (const name in timers) delete timers[name] },
   })
   // A socket for player `id` (or the TV): the handlers the module registers, called as that socket.

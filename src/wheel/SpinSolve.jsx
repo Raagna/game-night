@@ -131,7 +131,7 @@ const membersOf = (game, contestant) => game.players.filter((player) => player.c
 const playerName = (game, id) => game.players.find((player) => player.id === id)?.name || "";
 // In a teams game, which teammate is up ("Sam is up. "), to go before what the turn is waiting for.
 const teamActor = (game) => (isTeams(game) && game.round?.actorId ? `${playerName(game, game.round.actorId)} is up. ` : "");
-const clearPlayerSession = () => ["playerId", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
+const clearPlayerSession = () => ["playerId", "rejoinKey", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
 function segmentLabel(game) {
   const { type, n, value, rounds } = game.segment;
   if (type === "tossup") return `Toss-up · ${money(value)}`;

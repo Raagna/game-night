@@ -56,6 +56,12 @@
         ],
         "createdAt": "2026-10-26T18:09:08.943Z",
         "reason": "agent: decision-round sketch, git-ignored and never shipped"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "pd typed",
+        "createdAt": "2026-11-20T22:25:54.425Z",
+        "reason": "Pre-existing since Pin Drop shipped (#38): Pin Drop's own look aliases Courier Prime as PD Typed, documented in the pindrop.css header and CREDITS.md"
       }
     ]
   }

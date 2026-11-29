@@ -5,6 +5,11 @@
 //
 // The map is Leaflet over NASA's Blue Marble shaded relief, with coastlines and borders on top but no place names
 // (they'd give answers away). Tiles load in the browser from NASA GIBS, which needs no key; see CREDITS.md.
+//
+// Photo clues come from Wikimedia Commons (photos.json, built by scripts/build-pindrop-photos.py) and are hotlinked:
+// the browser loads each thumbnail from upload.wikimedia.org while the game is played. Every photo shows its credit
+// (author, licence, Commons) small under it; the links only go live at the reveal, so a stray tap mid-round can't
+// open the file's page and its name.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -21,10 +26,12 @@ import {
   dealClues, defaultUnit, formatDistance, wrapLng,
 } from "../../server/pindrop.js";
 import PLACE_DATA from "./places.json";
+import PHOTO_DATA from "./photos.json";
 import "./pindrop.css";
 import HostControls from "../HostControls";
 
-const PLACES = PLACE_DATA.places;
+// Each place with its photo, where it has one. The setup sends the photo with the clue and the server checks it.
+const PLACES = PLACE_DATA.places.map((place) => (PHOTO_DATA.photos[place.id] ? { ...place, photo: PHOTO_DATA.photos[place.id] } : place));
 
 // ---------- The map ----------
 const GIBS = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best";
@@ -159,7 +166,7 @@ const playerOf = (game, id) => game.players.find((player) => player.id === id);
 const points = (value) => (value || 0).toLocaleString("en-US");
 const ranked = (game) => [...game.players].sort((a, b) => b.score - a.score);
 const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || "th"}`;
-const clearPlayerSession = () => ["playerId", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
+const clearPlayerSession = () => ["playerId", "rejoinKey", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
 const roundLabel = (game) => (game.tutorial ? "Practice" : `Round ${game.index + 1} of ${game.roundCount}`);
 const distance = (game, km) => formatDistance(km, game.unit);
 // A word for how close a pin was, so the stamp never relies on its colour.
@@ -233,6 +240,58 @@ function useTvSounds(game) {
   });
 }
 
+// ---------- Photo clues ----------
+// Commons serves only its standard thumbnail widths (https://w.wiki/GHai): photos.json holds the 960 px one, and a
+// phone can take the 500 px one by swapping the width in the URL. A photo smaller than 960 px is its original file,
+// with no width in its URL, so it has no smaller size.
+const photoSources = (photo) => {
+  const small = photo.url.replace(/\/960px-([^/]+)$/, "/500px-$1");
+  return small === photo.url ? {} : { srcSet: `${small} 500w, ${photo.url} 960w` };
+};
+function PhotoCredit({ photo, linked }) {
+  const link = (href, text) => (linked && href ? <a href={href} target="_blank" rel="noreferrer">{text}</a> : text);
+  return <small className="pd-photo-credit">Photo: {photo.author} · {link(photo.licenseUrl, photo.license)} · {link(photo.page, "Wikimedia Commons")}</small>;
+}
+// The photo and its credit. If the photo won't load, both go and the clue plays on without them.
+function PhotoClue({ photo, className = "", sizes = "100vw", linked = false }) {
+  const [failed, setFailed] = useState(false);
+  if (!photo || failed) return null;
+  return (
+    <figure className={`pd-photo ${className}`}>
+      <img src={photo.url} {...photoSources(photo)} sizes={sizes} width={photo.width} height={photo.height} alt="A photo of the place" decoding="async" onError={() => setFailed(true)} />
+      <figcaption><PhotoCredit photo={photo} linked={linked} /></figcaption>
+    </figure>
+  );
+}
+// On a phone the photo is a strip above the map, cropped to fit; a tap shows it whole, with its credit.
+function PhonePhoto({ photo }) {
+  const [open, setOpen] = useState(false), [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event) => event.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [open]);
+  if (!photo || failed) return null;
+  return (
+    <>
+      <div className="pd-phone-photo">
+        <button type="button" className="pd-phone-photo-open" onClick={() => setOpen(true)} aria-label="Show the photo bigger">
+          <img src={photo.url} {...photoSources(photo)} sizes="100vw" alt="A photo of the place" decoding="async" onError={() => setFailed(true)} />
+          <span className="pd-phone-photo-zoom" aria-hidden="true">Tap to enlarge</span>
+        </button>
+        <PhotoCredit photo={photo} />
+      </div>
+      {open && (
+        <div className="pd-photo-viewer" role="dialog" aria-modal="true" aria-label="The photo clue" onClick={() => setOpen(false)}>
+          <PhotoClue photo={photo} className="is-whole" />
+          <button type="button" className="primary pd-photo-close" onClick={() => setOpen(false)} autoFocus>Back to the map</button>
+        </div>
+      )}
+    </>
+  );
+}
+
 // ---------- Atlas pieces ----------
 const PinGlyph = ({ color = "#d8432b", size = 22 }) => (
   <svg className="pd-glyph" viewBox="0 0 32 46" width={size * 0.7} height={size} aria-hidden="true" style={{ "--pin": color }}>
@@ -301,7 +360,7 @@ function JoinCorner({ code }) {
 }
 const UNIT_NAMES = { km: "kilometres", mi: "miles" };
 const DIFFICULTY_NAMES = { easy: "Easy", mixed: "Mixed", hard: "Hard" };
-const settingsLine = (game) => `${PINDROP_PACKS[game.pack]?.name || "World"} · ${game.roundCount} rounds · ${DIFFICULTY_NAMES[game.difficulty] || "Mixed"} · ${Math.round(game.answerMs / 1000)} s a pin · ${game.unit === "mi" ? "miles" : "km"}`;
+const settingsLine = (game) => `${PINDROP_PACKS[game.pack]?.name || "World"} · ${game.roundCount} rounds · ${DIFFICULTY_NAMES[game.difficulty] || "Mixed"} · ${Math.round(game.answerMs / 1000)} s a pin · ${game.unit === "mi" ? "miles" : "km"}${game.photos === false ? "" : " · photo clues"}`;
 
 // ---------- The TV ----------
 function Lobby({ game, onAction }) {
@@ -337,6 +396,8 @@ function ClueCard({ game, reveal }) {
       <p className="pd-clue-label">{roundLabel(game)}{clue.difficulty && !game.tutorial ? ` · ${clue.difficulty}` : ""}</p>
       <h1 className="pd-clue-text">{clue.clue}</h1>
       {reveal && clue.answer && <p className="pd-answer"><span className="pd-answer-label">The answer</span><b>{clue.answer}</b><small>{coords(clue)}</small></p>}
+      {/* At the reveal the photo moves off the map into the postcard, so it never covers a pin. */}
+      {reveal && <PhotoClue key={clue.photo?.url} photo={clue.photo} className="is-postcard" sizes="300px" linked />}
     </section>
   );
 }
@@ -447,6 +508,8 @@ export function PinDropDisplay({ game, onAction }) {
           <div className="pd-sheet">
             <AtlasMap pack={game.pack} interactive={false} reveal={revealed} flight label={reveal ? `Map: the answer and every pin` : "Map"} />
             <span className="pd-sheet-corner" aria-hidden="true">{PINDROP_PACKS[game.pack]?.name} sheet</span>
+            {/* While pins go in, the TV's map is blank, so the photo is a big print pinned to it. */}
+            {!reveal && <PhotoClue key={round.clue.photo?.url} photo={round.clue.photo} className="is-print" sizes="(max-width: 900px) 70vw, 40vw" />}
           </div>
           <aside className="pd-side">
             <ClueCard game={game} reveal={reveal} />
@@ -475,7 +538,7 @@ const SETUP_KEY = "gameNight.pindrop.setup.v1";
 const PLAYED_KEY = "gameNight.pindrop.played.v1";
 const readPlayed = () => { try { return new Set(JSON.parse(localStorage.getItem(PLAYED_KEY)) || []); } catch { return new Set(); } };
 const rememberPlayed = (ids) => { try { localStorage.setItem(PLAYED_KEY, JSON.stringify([...new Set([...readPlayed(), ...ids])].slice(-1000))); } catch {} };
-const SETUP_DEFAULTS = { pack: "world", rounds: 8, difficulty: "mixed", timer: DEFAULT_TIMER, unit: "km" };
+const SETUP_DEFAULTS = { pack: "world", rounds: 8, difficulty: "mixed", timer: DEFAULT_TIMER, unit: "km", photos: true };
 function readSetup() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETUP_KEY)) || {};
@@ -485,6 +548,7 @@ function readSetup() {
       difficulty: Object.hasOwn(DIFFICULTY_NAMES, saved.difficulty) ? saved.difficulty : SETUP_DEFAULTS.difficulty,
       timer: PINDROP_TIMERS.includes(saved.timer) ? saved.timer : SETUP_DEFAULTS.timer,
       unit: saved.unit === "mi" || saved.unit === "km" ? saved.unit : defaultUnit(saved.pack),
+      photos: saved.photos !== false,
     };
   } catch { return { ...SETUP_DEFAULTS }; }
 }
@@ -514,11 +578,12 @@ export function PinDropSetup({ onCreate }) {
     return next;
   });
   const counts = useMemo(() => Object.fromEntries(Object.keys(PINDROP_PACKS).map((pack) => [pack, PLACES.filter((place) => place.pack === pack).length])), []);
+  const photoCounts = useMemo(() => Object.fromEntries(Object.keys(PINDROP_PACKS).map((pack) => [pack, PLACES.filter((place) => place.pack === pack && place.photo).length])), []);
   const start = () => {
     setNotice(""); setBusy(true);
     const { clues, practice: practiceClue } = dealClues(PLACES, setup, Math.random, readPlayed());
     rememberPlayed(clues.map((clue) => clue.id));
-    onCreate({ game: "pindrop", clues, pack: setup.pack, difficulty: setup.difficulty, timer: setup.timer, unit: setup.unit, hostless, tutorial: practice && !!practiceClue, practice: practiceClue }, (e) => { setBusy(false); setNotice(e); });
+    onCreate({ game: "pindrop", clues, pack: setup.pack, difficulty: setup.difficulty, timer: setup.timer, unit: setup.unit, photos: setup.photos, hostless, tutorial: practice && !!practiceClue, practice: practiceClue }, (e) => { setBusy(false); setNotice(e); });
   };
   return (
     <main className="setup pd-setup">
@@ -546,13 +611,17 @@ export function PinDropSetup({ onCreate }) {
             <input type="checkbox" checked={practice} onChange={(e) => setPractice(e.target.checked)} />
             <span><b>Practice round first</b><small>One easy clue before round one, with tips on the TV and every phone: how to move the map, drop and lock a pin, and how a reveal scores. Nothing scores. {hostless ? "Players can vote to skip it." : "The host can skip it."}</small></span>
           </label>
+          <label className="game-mode">
+            <input type="checkbox" checked={setup.photos} onChange={(e) => change({ photos: e.target.checked })} />
+            <span><b>Photo clues</b><small>A photo of the place with the clue, on the TV and every phone ({photoCounts[setup.pack]} of the {counts[setup.pack]} {PINDROP_PACKS[setup.pack].name} places have one). The photos come from Wikimedia Commons and load from there as you play, each with its photographer’s credit. Turn this off for a harder game with text clues only.</small></span>
+          </label>
         </section>
         <div className="pd-final-row">
-          <p className="pd-summary">{PINDROP_PACKS[setup.pack].name} · {setup.rounds} rounds · {DIFFICULTY_NAMES[setup.difficulty]} · {setup.timer} s · {UNIT_NAMES[setup.unit]} · up to 10 players</p>
+          <p className="pd-summary">{PINDROP_PACKS[setup.pack].name} · {setup.rounds} rounds · {DIFFICULTY_NAMES[setup.difficulty]} · {setup.timer} s · {UNIT_NAMES[setup.unit]}{setup.photos ? " · photo clues" : ""} · up to 10 players</p>
           <button className="primary" disabled={busy} onClick={start}>{busy ? "Creating…" : "Create lobby"}</button>
         </div>
         {notice && <p className="notice" role="alert">{notice}</p>}
-        <p className="pd-hint pd-credit">Map imagery: NASA Blue Marble through <a href="https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api" target="_blank" rel="noreferrer">NASA GIBS</a>. Coastlines and borders © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors. Maps by <a href="https://leafletjs.com" target="_blank" rel="noreferrer">Leaflet</a>. Clues written for Game Night.</p>
+        <p className="pd-hint pd-credit">Map imagery: NASA Blue Marble through <a href="https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api" target="_blank" rel="noreferrer">NASA GIBS</a>. Coastlines and borders © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors. Maps by <a href="https://leafletjs.com" target="_blank" rel="noreferrer">Leaflet</a>. Clues written for Game Night. Photos from <a href="https://commons.wikimedia.org" target="_blank" rel="noreferrer">Wikimedia Commons</a> under free licences, credited under each one.</p>
       </section>
     </main>
   );
@@ -605,6 +674,7 @@ function MyResult({ game, playerId }) {
           <p className="pd-my-answer">{game.round.clue.answer}</p>
           <p className="pd-my-line">{pin ? `You were ${distance(game, pin.km)} off${closest ? ", the closest pin!" : "."}` : "You didn’t drop a pin."}</p>
           <p className="pd-my-line">{practice ? "Practice: nothing scores." : <>You’re in {ordinal(place)} place. Eyes on the TV!</>}</p>
+          {game.round.clue.photo && <p className="pd-my-line"><PhotoCredit photo={game.round.clue.photo} linked /></p>}
         </div>
       </div>
       <div className="pd-phone-map is-reveal"><AtlasMap pack={game.pack} reveal={revealed} label="Map: your pin and the answer" /></div>
@@ -632,6 +702,7 @@ export function PinDropPlayer({ game, playerId }) {
             <p className="pd-phone-clue-text">{round.clue.clue}</p>
             {round.phase === "answer" && <Clock game={game} />}
           </div>
+          {round.phase === "answer" && <PhonePhoto key={round.clue.photo?.url} photo={round.clue.photo} />}
           {round.phase === "reveal" ? <MyResult game={game} playerId={playerId} /> : <PinPicker key={roundKey(game)} game={game} playerId={playerId} player={player} />}
         </>
       )}
@@ -659,6 +730,7 @@ export function PinDropController({ game, onAction }) {
       <Coach game={game} coach={PINDROP_COACH} place="controller" />
       <p className="pd-clue-label">{roundLabel(game)}</p>
       <p className="pd-ctrl-clue">{round.clue.clue}</p>
+      <PhotoClue key={round.clue.photo?.url} photo={round.clue.photo} className="is-ctrl" sizes="90vw" linked={round.phase === "reveal"} />
       <div className="pd-ctrl-status" role="status"><b>{round.phase === "answer" ? `${round.locked.length} of ${game.players.filter((p) => p.connected).length} locked in` : "Reveal"}</b><Clock game={game} /></div>
       <section className="pd-ctrl-answer">
         <h2>Answer</h2>

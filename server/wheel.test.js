@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { encodeRoom } from './snapshot.js'
 import { createWheelGames, buildWheel, VOWEL_COST, SOLVE_MINIMUM, SLOTS_PER_WEDGE, CONSOLATION, SPEED_UP_BONUS, TIEBREAK_VALUE, WHEEL_TIMES, BONUS_ENVELOPES, MILLION_PRIZE, PRACTICE_STEPS, PRACTICE_PUZZLE } from './wheel.js'
 import { registerTutorial } from './tutorial.js'
 
@@ -11,7 +12,8 @@ function harness() {
   const io = { sockets: { sockets, adapter: { rooms } } }
   const api = createWheelGames({
     io, games, emitGame: () => {}, cancelLeave: () => {},
-    schedule: (game, name, ms, fn) => { timers[name] = { ms, fn } },
+    // Every clock must have a TIMERS entry, and the game must be storable, or a restart (server/snapshot.js) would lose it.
+    schedule: (game, name, ms, fn, kind = name) => { assert.ok(api.TIMERS?.[kind], `the ${name} clock has no TIMERS.${kind}`); encodeRoom(game); timers[name] = { ms, fn, kind } },
     clearGameTimers: () => { for (const name in timers) delete timers[name] },
     random: () => (randoms.length ? randoms.shift() : 0.5),
   })

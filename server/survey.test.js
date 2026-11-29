@@ -1,5 +1,6 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
+import { encodeRoom } from './snapshot.js'
 import { createSurveyGames, PRACTICE_STEPS, PRACTICE_SURVEY, buildMatcher, matchAnswer, SURVEY_TIMES } from './survey.js'
 import { registerTutorial } from './tutorial.js'
 
@@ -8,7 +9,8 @@ function harness() {
   const games = new Map(), timers = {}
   const api = createSurveyGames({
     io: { sockets: { sockets: new Map() } }, games, emitGame: () => {}, cancelLeave: () => {},
-    schedule: (game, name, ms, fn) => { timers[name] = { ms, fn } },
+    // Every clock must have a TIMERS entry, and the game must be storable, or a restart (server/snapshot.js) would lose it.
+    schedule: (game, name, ms, fn, kind = name) => { assert.ok(api.TIMERS?.[kind], `the ${name} clock has no TIMERS.${kind}`); encodeRoom(game); timers[name] = { ms, fn, kind } },
     clearGameTimers: () => { for (const name in timers) delete timers[name] },
   })
   return { api, games, timers, fire: () => { const timer = timers.survey; assert.ok(timer, 'no clock running'); delete timers.survey; timer.fn() } }

@@ -43,7 +43,7 @@ const names = (game, ids) => { const list = ids.map((id) => nameOf(game, id)); r
 const guessersOf = (game) => { const turn = game.turn, team = turn && teamById(game, turn.teamId); return team ? team.members.filter((id) => id !== turn.clueGiverId) : []; };
 const ranked = (game) => [...game.teams].sort((a, b) => b.score - a.score);
 const isLast = (game) => game.roundIndex === game.rounds - 1;
-const clearPlayerSession = () => ["playerId", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
+const clearPlayerSession = () => ["playerId", "rejoinKey", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
 const STATUS = { got: "Got it", passed: "Passed", foul: "Foul", missed: "Missed", waiting: "" };
 const Check = () => <svg className="tt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const XIcon = () => <svg className="tt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg>;

@@ -66,14 +66,15 @@ describe('the tutorial helper', () => {
 })
 
 // End to end on the real server: Jeoparty's practice round, played from socket clients as phones and the TV would.
-const PORT = 40000 + Math.floor(Math.random() * 20000)
-const SERVER_URL = `http://localhost:${PORT}`
+// Port 0: the server takes a free port and prints it (a random pick can land in a range Windows reserves).
+let PORT = 0
+let SERVER_URL
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 let server
 before(async () => {
-  server = spawn(process.execPath, [fileURLToPath(new URL('./index.js', import.meta.url))], { env: { ...process.env, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'inherit'] })
+  server = spawn(process.execPath, [fileURLToPath(new URL('./index.js', import.meta.url))], { env: { ...process.env, PORT: '0' }, stdio: ['ignore', 'pipe', 'inherit'] })
   await new Promise((resolve, reject) => {
-    server.stdout.on('data', (data) => { if (String(data).includes('listening')) resolve() })
+    server.stdout.on('data', (data) => { const port = Number(String(data).match(/listening on .*:(\d+)/)?.[1]); if (port) { PORT = port; SERVER_URL = `http://localhost:${port}`; resolve() } })
     server.on('exit', (code) => reject(new Error(`server exited with ${code}`)))
   })
 })

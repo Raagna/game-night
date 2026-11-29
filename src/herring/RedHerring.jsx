@@ -21,7 +21,7 @@ const LENGTHS = [[120000, "2 min"], [180000, "3 min"], [240000, "4 min"]];
 const SETTINGS_KEY = "gameNight.herring.settings.v1";
 const readSettings = () => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; } };
 const saveSettings = (settings) => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {} };
-const clearPlayerSession = () => ["playerId", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
+const clearPlayerSession = () => ["playerId", "rejoinKey", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
 
 // What each role does, as its card says it.
 const ROLE_TEXT = {
