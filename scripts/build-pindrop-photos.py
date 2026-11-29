@@ -51,6 +51,7 @@ MIN_WIDTH = 640
 # parks have their point somewhere inside them, so this is generous.
 MAX_KM = 60
 MIME_TYPES = {"image/jpeg", "image/png", "image/webp"}
+MAX_URL = 600  # cleanPhoto in server/pindrop.js drops longer links
 PAUSE = 0.4
 
 # Places whose Wikidata item the search gets wrong or can't find: place id -> QID.
@@ -67,6 +68,17 @@ FILES = {
     "w-point-nemo": None,  # a map with the spot circled
     "w-strait-of-gibraltar": None,  # a satellite view: the coastlines are the answer
     "u-kilauea": None,  # a satellite view showing the island's outline
+    # The 2026-11-28 places, looked over the same way.
+    "w-hollywood-sign": None,  # the sign's letters are the answer
+    "w-bermuda": None,  # a satellite view: the island's outline is the answer
+    "w-socotra": None,  # a satellite view of the whole island
+    "w-lake-natron": None,  # a satellite view of the lake's outline
+    "w-pripyat": None,  # a collage that includes the town's sign
+    "u-salem": None,  # a "Witch House" sign
+    "u-logan-pass": None,  # the pass's own sign
+    "u-trinity-site": None,  # the monument's plaque reads "Trinity Site"
+    "u-lambeau-field": None,  # the stadium's name on its facade
+    "w-grand-palace-bangkok": "Grand Palace Bangkok.jpg",  # the main image's Thai file name makes too long a link
 }
 
 
@@ -211,6 +223,8 @@ def photo_for(info):
     url = thumb_url(info)
     if not url:
         return None, "no upload.wikimedia.org thumbnail"
+    if len(url) > MAX_URL or len(info.get("descriptionurl", "")) > MAX_URL:
+        return None, "link too long for the server's check (cleanPhoto takes up to 600 characters)"
     author = plain(meta.get("Artist", {}).get("value"), 80) or plain(meta.get("Credit", {}).get("value"), 80) or "Unknown author"
     licence_url = (meta.get("LicenseUrl", {}).get("value") or "").strip()
     width = info.get("thumbwidth") or info["width"]
