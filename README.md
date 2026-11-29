@@ -163,7 +163,7 @@ A speed-buzz anime quiz for 1 to 10 players, about 10 to 20 minutes.
 - **Skip**: every player still in has a Skip button. Once all of them have pressed it, the answer is shown. Buzzing takes your skip back, and a player who drops out stops counting.
 - **Difficulty**: Easy (the 150 best-known shows), Medium (top 500) or Hard (everything past the top 150). Shows AniList lists as Ecchi are left out unless the setup includes them. Shows this screen hasn't played come first. 6, 10 or 15 rounds.
 - **Practice round** (on by default): one easy Faces round before round one, with tips on the TV and every phone. Nothing scores.
-- **The pack**: `public/data/anime-pack.json`, built by `scripts/build-anime-pack.py` from AniList (shows, other titles, characters with picture links, genres, tags, popularity) and AnisongDB (song names). The descriptions in `scripts/anime-descriptions.json` were drafted for the game and are marked `"checked": false` until a person has read each one. Character pictures load from AniList while you play; nothing is copied into the repo.
+- **The pack**: `public/data/anime-pack.json`, built by `scripts/build-anime-pack.py` from AniList (shows, other titles, characters with picture links, genres, tags, popularity) and AnisongDB (song names). The descriptions in `scripts/anime-descriptions.json` were drafted for the game and have all been read and approved (`"checked": true`); a new one starts as `"checked": false` until a person reads it. Character pictures load from AniList while you play; nothing is copied into the repo.
 
 ### Populous
 Higher or lower on population, for 1 to 12 players, about 10 to 15 minutes.
