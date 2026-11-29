@@ -87,7 +87,7 @@ Prices come from three packs:
 The chosen country's pack is fetched when the game is set up; product photos load from Open Food Facts.
 
 ### Tip of the Tongue
-A team word game for teams of two (up to 12 players). Players pair up as they join; the host can move them between teams in the lobby, and an odd player makes one team of three.
+A team word game for teams of two (up to 12 players). Players pair up as they join; the host can move them between teams in the lobby, and an odd player makes one team of three. Or spin for teams (see [Team spinner](#team-spinner)).
 
 - **A turn**: when the clue-giver taps Start (or after 15 seconds), they have 45 seconds to clue their partner through seven words drawn at random. The word shows only on the clue-giver's phone (and the host controller), never on the TV.
 - **Categories**: the host picks which of the 32 word categories go into the pool at setup (all of them by default). Players never see a category, so the words give nothing away.
@@ -98,7 +98,7 @@ A team word game for teams of two (up to 12 players). Players pair up as they jo
 - **Words**: 32 categories in `src/tongue/words.json`, written for this project.
 
 ### Word Budget
-A bid-and-clue word game for two teams of two or more (4 to 16 players). New players join the smaller team; players can switch teams from their phones in the lobby, and the host can move them by tapping their names on the TV.
+A bid-and-clue word game for two teams of two or more (4 to 16 players). New players join the smaller team; players can switch teams from their phones in the lobby, and the host can move them by tapping their names on the TV. Or spin for teams (see [Team spinner](#team-spinner)).
 
 - **A card** is five random words from the chosen categories (the same 32 as Tip of the Tongue). It only ever shows on the phones that need it (the two clue-givers while bidding, then the clue-giver, and the judge in a game without a host) and the host controller, never on the TV, because the guessers can see the TV.
 - **Bidding**: both clue-givers get 10 seconds to look at the card, then bid on their phones: "we can get all five in N words". Tap −1, −3 or −5, or type a number. Each bid must be lower than the last (25 down to 1), and every bid restarts a 10-second shot clock shown big on the TV. When it runs out, the lowest bid plays; if nobody bids, the team whose turn it is to start plays at 25. The starting team alternates card to card. Both clue-givers can tap Pass to swap the card for a new one.
@@ -108,6 +108,12 @@ A bid-and-clue word game for two teams of two or more (4 to 16 players). New pla
 - **Words saved**: finishing a card under budget banks the unused words (bid 19, used 14: 5 saved). They break a tie and show on the scoreboard.
 - **Winning**: first to 5, 7 or 10 cards (10 by default), with saved words as the tiebreak. Or set up "Points": a card is worth 10 and every saved word 1, first to 10 × the target. Clue-givers move along their team every card, so everyone gets a go.
 - **Practice round** (on by default): one practice card before card one, with tips on the TV and every phone: the look, bidding the budget down, clueing while every word is counted, going over the budget, and the steal. Nothing scores, and it takes about two minutes. With a host, the host can skip it; without one, players vote on their phones and it skips once more than half of them want to.
+
+
+### Team spinner
+Tip of the Tongue and Word Budget can spin players into teams instead. In the lobby, **Spin for teams** (on the TV or the host controller) puts a wheel of everyone's names on the TV. Each **Spin** lands on one name, which flips onto the next team's column in turn, until everyone has a team; **Spin all** deals the lot at once. Tip of the Tongue spins into teams of two (a three when odd), Word Budget into its two teams. Afterwards, tap a name and then one on another team to swap them, or **Spin again**. Teams lock when the game starts. With reduced motion the wheel doesn't turn: each name lands straight away.
+
+Anyone without a phone can be added by name in the lobby (and removed with the × by their name). They show on the wheel like everyone else and play as guessers: the words only ever show on a phone, so a teammate with a phone gives the clues (the spinner makes sure every team gets one), and in a typed Tip of the Tongue game the clue-giver taps Got it when they say it.
 
 ### Red Herring
 A detective social deduction game for 5 to 12 players, about 25 to 40 minutes. The owner of Herringbone Hall is found dead, the guests investigate, and one of them is the killer.

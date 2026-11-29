@@ -4,7 +4,7 @@ import { socket, ClueTimer } from "../shared";
 import { LobbyJoin, JoinCorner } from "../JoinQR";
 import { BackToHub } from "../Hub";
 import PUZZLES from "./puzzles.json";
-import { useWheelSounds, useClockTicks, playPegs } from "./sounds";
+import { useWheelSounds, useClockTicks, playPegs, pegTimes, SPIN_EASE } from "./sounds";
 import { useSound, playWinnersTune } from "../survey/sounds";
 import { SwapIcon, useCountUp } from "../survey/SurveySays";
 import "./wheel.css";
@@ -595,20 +595,6 @@ const point = (angle, radius) => [radius * Math.sin((angle * Math.PI) / 180), -r
 function slotAngle(spin, wedges) {
   const slot = 360 / (wedges * 3);
   return (spin.slot + 0.5 + spin.jitter) * slot - 180 / wedges;
-}
-// The wheel's ease-out: fast at first, then a long slow coast to a stop.
-const SPIN_EASE = [0.12, 0.6, 0.1, 1];
-// When each peg passes the pointer, in seconds from the start of a spin turning `degrees` in `ms`, following
-// the same curve the wheel moves on, so the clicks can all be scheduled up front and slow down with it.
-function pegTimes(degrees, pegEvery, ms) {
-  const [x1, y1, x2, y2] = SPIN_EASE, curve = (s, a, b) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
-  const times = [];
-  let next = pegEvery;
-  for (let i = 1; i <= 4000 && next <= degrees; i++) {
-    const s = i / 4000, travelled = curve(s, y1, y2) * degrees;
-    while (next <= travelled) { times.push((curve(s, x1, x2) * ms) / 1000); next += pegEvery; }
-  }
-  return times;
 }
 function Wheel({ wheel, spin, spinKey }) {
   const wedges = wheel.length, size = 360 / wedges;

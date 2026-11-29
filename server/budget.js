@@ -15,6 +15,9 @@
 // the clues already given, and the card is theirs. Miss, and nobody gets it. In a steal the tracking swaps sides
 // too: without a host, the clue-giver who lost the card checks off the stealing team's words.
 //
+// Players without a phone can be added by hand in the lobby (see server/teamSpin.js). They only guess: clue-givers
+// (and so judges) are always players with a phone, so each team needs one.
+//
 // First team to the target number of cards wins (or, in points mode, a card is 10 and every saved word 1).
 // The words are only ever sent to the phones that need them and the host controller (budget:card); the TV gets
 // each word's status, and a word's text only once it has been guessed or the card is over.
@@ -26,6 +29,7 @@
 // src/budget/WordBudget.jsx), and its words are its own, so the game's word pool is untouched.
 import { repeatHostTap } from './taps.js'
 import { beginTutorial, setTutorialStep, endTutorial as leaveTutorial, inTutorial, skipCarried } from './tutorial.js'
+import { createTeamSpin, publicSpin, playable } from './teamSpin.js'
 
 export const BUDGET_TIMES = { peekMs: 10000, bidMs: 10000, playMs: 90000, stealMs: 35000, doneMs: 18000 }
 // doneMs: without a host, card one starts this long after the practice card's result.
@@ -60,7 +64,7 @@ export function standings(teams, scoring = 'cards') {
   return [...teams].sort((a, b) => { const [a1, a2] = key(a), [b1, b2] = key(b); return b1 - a1 || b2 - a2 })
 }
 
-export function createBudgetGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave, now = Date.now }) {
+export function createBudgetGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave, now = Date.now, random = Math.random }) {
   const budgetGame = (code) => { const game = games.get(code); return game?.kind === 'budget' ? game : undefined }
   const isLive = (game, playerId, socket) => { const player = game?.players.get(playerId); return !!player?.socketId && (!socket || player.socketId === socket.id) }
   const live = (game, ids) => ids.filter((id) => isLive(game, id))
@@ -83,10 +87,17 @@ export function createBudgetGames({ io, games, emitGame, schedule, clearGameTime
     return game
   }
   // New players join the smaller team (Team 1 on a tie), so the teams fill evenly.
-  function playerJoined(game, player) {
+  function joinSmaller(game, player) {
     const [a, b] = game.teams
     ;(b.members.length < a.members.length ? b : a).members.push(player.id)
   }
+  // The spinner always deals into the game's two teams (their names stay).
+  const spinner = createTeamSpin({
+    teamCount: () => 2,
+    resetTeams: (game) => { for (const team of game.teams) team.members = []; return game.teams },
+    join: joinSmaller, maxPlayers: MAX_PLAYERS, now, random,
+  })
+  const playerJoined = (game, player) => spinner.playerJoined(game, player)
 
   // ---------- Public state ----------
   // Changes whenever a ruling would mean something different: a new card (a pass draws one too) or a new phase.
@@ -113,7 +124,7 @@ export function createBudgetGames({ io, games, emitGame, schedule, clearGameTime
     return {
       kind: 'budget', code: game.code, status: game.status, hostless: game.hostless, hostConnected: !!game.hostSocketId,
       cardsToWin: game.config.cardsToWin, scoring: game.config.scoring, target: target(game), cardNo: game.cardNo,
-      teams: game.teams.map((team) => ({ ...team, points: points(game, team) })), turn: publicTurn(game),
+      teams: game.teams.map((team) => ({ ...team, points: points(game, team) })), turn: publicTurn(game), spin: publicSpin(game),
       players: [...game.players.values()].map(({ socketId, ...player }) => ({ ...player, connected: !!socketId })),
       serverNow: now(), lastEvent: game.lastEvent, events: game.recentEvents || [],
     }
@@ -304,7 +315,10 @@ export function createBudgetGames({ io, games, emitGame, schedule, clearGameTime
     event(game, 'complete')
   }
   function start(game) {
-    if (game.status !== 'lobby' || game.teams.some((team) => live(game, team.members).length < 2)) return false
+    if (game.status !== 'lobby') return false
+    // The teams lock here: the spinner closes (placing anyone still on the wheel) and every team move is lobby-only.
+    spinner.close(game)
+    if (game.teams.some((team) => !playable(game, team, live))) return false
     game.status = 'playing'
     game.cardNo = 0
     if (game.config.tutorial) beginTutorial(game, BUDGET_TUTORIAL_STEPS)
@@ -364,6 +378,7 @@ export function createBudgetGames({ io, games, emitGame, schedule, clearGameTime
 
   function hostAction(game, action, payload) {
     const turn = game.turn, playing = game.status === 'playing' && turn
+    if (spinner.hostAction(game, action, payload)) return emitGame(game)
     if (action === 'start') start(game)
     if (playing) {
       act(game, action, payload)
@@ -386,6 +401,7 @@ export function createBudgetGames({ io, games, emitGame, schedule, clearGameTime
         game.players.delete(player.id)
         handOff(game, player.id)
         removeFromTeams(game, player.id)
+        spinner.forget(game, player.id)
         // One fewer player can carry a vote to skip the practice.
         if (skipCarried(game)) return endTutorial(game)
       }
