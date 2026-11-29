@@ -671,6 +671,14 @@ io.on('connection', (socket) => {
 })
 
 app.get('/health', (_, res) => res.json({ ok: true, games: games.size }))
+// Anime Clue Drop's song clips: the TV's audio player asks for the round's clip here and is sent on to the file on
+// AnimeThemes, so the link (whose file name names the show) never goes out in the game state the phones get.
+app.get('/anime/clip/:code/:seq', (req, res) => {
+  const game = games.get(String(req.params.code).toUpperCase()), url = game?.kind === 'anime' ? anime.clipFor(game) : null
+  res.set('Cache-Control', 'no-store')
+  if (!url || String(game.round.spinSeq) !== req.params.seq) return res.status(404).end()
+  res.redirect(302, url)
+})
 // When the host screen runs on localhost, phones can't reach "localhost". The host page asks for this
 // computer's Wi-Fi/LAN address so the join QR code points somewhere a phone on the same network can open.
 // Only for a server on the home network: on the hosted server (Render sets RENDER; NODE_ENV=production elsewhere)

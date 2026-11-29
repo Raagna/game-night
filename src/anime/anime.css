@@ -134,6 +134,8 @@ body:has(.ac), body:has(.ac-setup) {
 .ac-wedge.is-faces { fill: var(--ac-cream); }
 .ac-wedge.is-description { fill: var(--ac-red); }
 .ac-wedge.is-songs { fill: var(--ac-cyan); }
+.ac-wedge.is-intro { fill: var(--ac-sun); }
+.ac-wedge.is-outro { fill: var(--ac-dim); }
 .ac-wedge-text { font: 800 11px var(--ac-font); letter-spacing: 0.06em; fill: var(--ac-ink); }
 .ac-peg { fill: var(--ac-sun); }
 .ac-pointer { fill: var(--ac-sun); stroke: var(--ac-ink); stroke-width: 2.5; }
@@ -163,6 +165,24 @@ body:has(.ac), body:has(.ac-setup) {
 .ac-song span { font: 600 clamp(1.1rem, 1.8vw, 1.6rem) var(--ac-body); }
 .ac-song.is-waiting b { color: rgb(14 12 28 / 0.25); }
 .ac-extra { margin: 0; padding: 6px 14px; background: var(--ac-ink); color: var(--ac-cream); font: 700 1.3rem var(--ac-font); letter-spacing: 0.06em; }
+/* Intros and Outros: a speaker of bars that moves while the clip plays, and the snippets so far. */
+.ac-clip { display: grid; gap: 22px; justify-items: center; }
+.ac-clip-kind { margin: 0; font: 800 1.1rem var(--ac-font); letter-spacing: 0.2em; text-transform: uppercase; color: var(--ac-red); }
+.ac-eq { display: flex; align-items: flex-end; gap: 10px; height: clamp(90px, 16vh, 150px); }
+.ac-eq span { width: clamp(16px, 2.2vw, 26px); height: 22%; background: var(--ac-ink); transform-origin: bottom; }
+.ac-clip.is-playing .ac-eq span { height: var(--h); background: var(--ac-red); }
+@media (prefers-reduced-motion: no-preference) {
+  .ac-eq span { transition: height 200ms ease-out, background-color 200ms; }
+  .ac-clip.is-playing .ac-eq span { animation: ac-bounce calc(420ms + var(--i) * 37ms) ease-in-out calc(var(--i) * -90ms) infinite alternate; }
+}
+@keyframes ac-bounce { from { transform: scaleY(0.35); } to { transform: scaleY(1.45); } }
+.ac-clip-steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; }
+.ac-clip-steps li { padding: 6px 14px; border: 3px solid var(--ac-ink); font: 800 1.15rem var(--ac-font); letter-spacing: 0.06em; text-transform: uppercase; color: rgb(14 12 28 / 0.4); font-variant-numeric: tabular-nums; }
+.ac-clip-steps li.is-done { color: var(--ac-ink); background: var(--ac-cream-2); }
+.ac-clip-steps li.is-now { color: var(--ac-cream); background: var(--ac-ink); }
+.ac-now-playing { grid-column: 1 / -1; margin: 18px 0 0; display: grid; gap: 2px; }
+.ac-now-playing small { font: 800 0.95rem var(--ac-font); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ac-red); }
+.ac-now-playing b { font: 800 clamp(1.4rem, 2.6vw, 2.2rem)/1.05 var(--ac-font); }
 .ac-meter { position: relative; width: min(100%, 1000px); height: 46px; border: 3px solid var(--ac-ink); background: var(--ac-night-3); display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 14px; overflow: hidden; }
 .ac-meter-bar { position: absolute; inset: 0 auto 0 0; width: calc(var(--left) * 100%); background: var(--ac-red); transition: width 100ms linear; }
 .ac-meter b, .ac-meter small { position: relative; }

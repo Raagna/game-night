@@ -1,7 +1,7 @@
 import { test, describe, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { encodeRoom } from './snapshot.js'
-import { createAnimeGames, cleanShow, formatsFor, pointsAt, answerIsRight, ANIME_TIMES, POINTS, FORMATS } from './anime.js'
+import { createAnimeGames, cleanShow, formatsFor, pointsAt, answerIsRight, ANIME_TIMES, POINTS, FORMATS, SNIPPET_MS } from './anime.js'
 import { registerTutorial, inTutorial } from './tutorial.js'
 
 // Anime Clue Drop without sockets or real timers: scheduled clocks run when a test calls fire(), and the clock is
@@ -40,6 +40,8 @@ const SHOW = {
   songs: { op: { title: 'R★O★C★K★S', artist: 'Hound Dog' }, ed: { title: 'Wind', artist: 'Akeboshi' } },
 }
 const OTHER = { ...SHOW, id: '1535', title: 'Death Note', names: ['Death Note'], characters: ['Light Yagami', 'L Lawliet', 'Ryuk', 'Misa Amane'].map(face), description: '' }
+const clip = (name, song) => ({ url: `https://a.animethemes.moe/${name}.ogg`, song })
+const CLIPS = { ...SHOW, audio: { op: clip('Naruto-OP1', 'R★O★C★K★S'), ed: clip('Naruto-ED1', 'Wind') } }
 const choices = (show = SHOW) => ({ choices: [{ category: 'Shounen', show }, { category: '2000s', show: OTHER }, { category: 'Action', show }] })
 function newGame(h, { players = 3, start = true, rounds = 2, ...config } = {}) {
   const game = h.api.makeGame('ABCDEF', { rounds: Array.from({ length: rounds }, () => choices()), practice: choices(), ...config })
@@ -63,6 +65,12 @@ describe('shows and formats', () => {
     assert.deepEqual(formatsFor(cleanShow(SHOW)), ['faces', 'description', 'songs'])
     assert.deepEqual(formatsFor(cleanShow(OTHER)), ['faces', 'songs'])
     assert.deepEqual(formatsFor(cleanShow({ ...SHOW, characters: SHOW.characters.slice(0, 3), description: '', songs: {} })), [])
+  })
+  test('song clips: only AnimeThemes audio links, and the setup can turn them off', () => {
+    assert.deepEqual(formatsFor(cleanShow(CLIPS)), ['faces', 'description', 'songs', 'intro', 'outro'])
+    assert.deepEqual(formatsFor(cleanShow(CLIPS, { clips: false })), ['faces', 'description', 'songs'])
+    const elsewhere = { ...SHOW, audio: { op: { url: 'https://evil.example/Naruto-OP1.ogg' }, ed: clip('../x', '') } }
+    assert.deepEqual(formatsFor(cleanShow(elsewhere)), ['faces', 'description', 'songs'])
   })
   test('pictures only from AniList’s image server', () => {
     const show = cleanShow({ ...SHOW, characters: [{ name: 'Bad', image: 'https://evil.example/x.png' }] })
@@ -252,6 +260,40 @@ describe('the host', () => {
     h.api.hostAction(game, 'replay', { rounds: [choices(), choices(), choices()] })
     assert.equal(game.status, 'lobby')
     assert.equal(game.rounds.length, 3)
+  })
+  test('an Intros round plays longer snippets, and its link never reaches the screens', () => {
+    // Five formats repeat to six wedges: faces, description, songs, intro, outro, faces. 0.55 lands on the fourth.
+    const h = harness({ random: () => 0.55 }), game = newGame(h, { rounds: 1 })
+    game.round.choices = [{ category: 'Shounen', show: cleanShow(CLIPS) }]
+    send(h, game, game.round.picker, 'anime:pick', { index: 0 })
+    assert.equal(game.round.format, 'intro')
+    h.fire()
+    assert.equal(game.round.phase, 'countdown')
+    const seq = game.round.spinSeq
+    assert.equal(h.api.publicGame(game).round.clipSeq, seq, 'the TV can start loading during the countdown')
+    assert.equal(h.api.clipFor(game), 'https://a.animethemes.moe/Naruto-OP1.ogg')
+    h.fire()
+    const lengths = []
+    for (let i = 0; i < FORMATS.intro.steps.length; i++) {
+      const json = JSON.stringify(h.api.publicGame(game))
+      for (const word of ['Naruto', 'animethemes', 'ROCK']) assert.ok(!json.includes(word), word)
+      lengths.push(h.api.publicGame(game).round.clue.snippetMs)
+      if (i < FORMATS.intro.steps.length - 1) h.fire('animeStep')
+    }
+    assert.deepEqual(lengths, SNIPPET_MS)
+    assert.equal(h.api.publicGame(game).round.clue.extra.year, 2002, 'the year and studio come with the whole song')
+    h.api.hostAction(game, 'next', {})
+    assert.equal(game.round.phase, 'answer')
+    assert.deepEqual(h.api.publicGame(game).round.answer.clip, { kind: 'op', song: 'R★O★C★K★S' })
+    assert.equal(h.api.clipFor(game), 'https://a.animethemes.moe/Naruto-OP1.ogg', 'the song plays on under the answer')
+  })
+  test('with song clips off, the wheel has no Intros or Outros', () => {
+    const h = harness({ random: () => 0.55 }), game = newGame(h, { rounds: 1, clips: false })
+    game.round.choices = [{ category: 'Shounen', show: cleanShow(CLIPS, { clips: false }) }]
+    send(h, game, game.round.picker, 'anime:pick', { index: 0 })
+    assert.ok(!game.round.wheel.includes('intro') && !game.round.wheel.includes('outro'))
+    assert.equal(h.api.publicGame(game).clips, false)
+    assert.equal(h.api.clipFor(game), null)
   })
   test('every format has steps', () => {
     for (const format of Object.values(FORMATS)) assert.equal(format.steps[0], 0)

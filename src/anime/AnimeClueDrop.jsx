@@ -2,14 +2,14 @@
 // The rules live in server/anime.js. The look is its own (anime.css): a night-ink stage, clues on cream manga panels
 // with a heavy black border and a halftone corner, and one hot red for the buzzer and the points falling.
 import React, { useEffect, useId, useRef, useState } from "react";
-import { socket, clockText } from "../shared";
+import { socket, clockText, SERVER } from "../shared";
 import { QRCode, useJoinBase, joinLink, displayAddress } from "../JoinQR";
 import { BackToHub } from "../Hub";
 import { useSound, useEventSounds, playWinnersTune, playDing, playBuzz, playTick } from "../survey/sounds";
 import { playPegs, pegTimes, SPIN_EASE, playBuzzIn, useClockTicks } from "../wheel/sounds";
 import { Coach } from "../Tutorial";
 import HostControls from "../HostControls";
-import { ANIME_TIMES, ANIME_PRACTICE_TIMES, FORMATS, POINTS, ROUND_COUNTS, MAX_ANSWER_LENGTH, cleanShow, formatsFor, pointsAt } from "../../server/anime.js";
+import { ANIME_TIMES, ANIME_PRACTICE_TIMES, FORMATS, POINTS, ROUND_COUNTS, MAX_ANSWER_LENGTH, SNIPPET_MS, cleanShow, formatsFor, pointsAt } from "../../server/anime.js";
 import "./anime.css";
 
 // ---------- The pack and dealing ----------
@@ -52,11 +52,11 @@ function categoriesFor(pool) {
   for (const [studio, n] of Object.entries(studios)) if (n >= 6) list.push({ name: studio, test: (s) => s.studio === studio });
   return list.map((c) => ({ ...c, size: pool.filter(c.test).length })).filter((c) => c.size >= 3);
 }
-// What goes to the server for one show: only what the clues and the answer need.
-const forGame = (s) => ({ id: String(s.id), title: s.title, names: s.names, year: s.year, studio: s.studio, characters: s.characters.map(({ name, names, image }) => ({ name, names, image })), description: s.description?.text || "", songs: s.songs || {} });
+// What goes to the server for one show: only what the clues and the answer need. Without song clips, no audio links.
+const forGame = (s, clips = true) => ({ id: String(s.id), title: s.title, names: s.names, year: s.year, studio: s.studio, characters: s.characters.map(({ name, names, image }) => ({ name, names, image })), description: s.description?.text || "", songs: s.songs || {}, audio: clips ? s.audio || {} : {} });
 // Three categories a round, none from the round before, each with a show this screen hasn't played if it can.
-export function dealRounds(pool, count, played = new Set()) {
-  const usable = pool.filter((s) => formatsFor(cleanShow(forGame(s))).length);
+export function dealRounds(pool, count, played = new Set(), clips = true) {
+  const usable = pool.filter((s) => formatsFor(cleanShow(forGame(s, clips))).length);
   const categories = categoriesFor(usable), used = new Set(), rounds = [];
   let last = [];
   for (let r = 0; r < count; r++) {
@@ -67,7 +67,7 @@ export function dealRounds(pool, count, played = new Set()) {
       const candidates = shuffle(usable.filter((s) => category.test(s) && !used.has(s.id))).sort((a, b) => played.has(String(a.id)) - played.has(String(b.id)));
       if (!candidates.length) continue;
       used.add(candidates[0].id);
-      choices.push({ category: category.name, show: forGame(candidates[0]) });
+      choices.push({ category: category.name, show: forGame(candidates[0], clips) });
     }
     if (choices.length) rounds.push({ choices });
     last = choices.map((c) => c.category);
@@ -77,8 +77,8 @@ export function dealRounds(pool, count, played = new Set()) {
 const poolFor = (pack, difficulty, ecchi) => pack.shows.filter((s) => DIFFICULTIES[difficulty].test(s) && (ecchi || !s.ecchi));
 // The practice round: easy shows that have a wall of faces.
 const dealPractice = (pack) => dealRounds(pack.shows.filter((s) => s.rank <= 150 && !s.ecchi && s.characters.length >= 4), 1)[0];
-function dealGame({ pack, difficulty, ecchi, rounds }) {
-  const dealt = dealRounds(poolFor(pack, difficulty, ecchi), rounds, readPlayed());
+function dealGame({ pack, difficulty, ecchi, rounds, clips = true }) {
+  const dealt = dealRounds(poolFor(pack, difficulty, ecchi), rounds, readPlayed(), clips);
   rememberPlayed(dealt.flatMap((r) => r.choices.map((c) => c.show.id)));
   return dealt;
 }
@@ -188,6 +188,37 @@ function JoinCorner({ code }) {
     </div>
   );
 }
+// Intros and Outros: the TV plays the round's song clip. It loads from the countdown (the server sends it on to the
+// file on AnimeThemes), then each step of the clue plays the song again from the top for that step's snippet; the
+// last step and the answer let it play on. The sound switch mutes it like every other sound.
+function useClip(game) {
+  const round = game.round, seq = game.status === "playing" ? round?.clipSeq ?? null : null, [muted] = useSound();
+  const audio = useRef(null), [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (seq == null) return;
+    const a = new Audio(`${SERVER}/anime/clip/${game.code}/${seq}`);
+    a.preload = "auto"; a.volume = 0.85; a.muted = muted; audio.current = a;
+    const on = () => setPlaying(true), off = () => setPlaying(false);
+    a.addEventListener("playing", on); a.addEventListener("pause", off); a.addEventListener("ended", off);
+    return () => { a.pause(); a.removeAttribute("src"); a.load(); audio.current = null; setPlaying(false); };
+  }, [game.code, seq]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (audio.current) audio.current.muted = muted; }, [muted, seq]);
+  const phase = round?.phase, step = round?.step, snippetMs = round?.clue?.snippetMs ?? null;
+  useEffect(() => {
+    const a = audio.current;
+    if (!a || (phase !== "clue" && phase !== "answer")) return;
+    let stop = null;
+    // The snippet's length counts from when sound actually starts, so a slow load doesn't cut it short.
+    const startTimer = () => { if (snippetMs) stop = setTimeout(() => a.pause(), snippetMs); };
+    if (phase === "clue" || a.paused) {
+      a.currentTime = 0;
+      if (phase === "clue") a.addEventListener("playing", startTimer, { once: true });
+      a.play().catch(() => {}); // blocked until someone taps the page: the sound button says "Click for sound"
+    }
+    return () => { clearTimeout(stop); a.removeEventListener("playing", startTimer); };
+  }, [seq, phase, step, snippetMs]);
+  return playing;
+}
 function useTvSounds(game) {
   useEventSounds(game, (e) => {
     if (e.type === "buzz") playBuzzIn();
@@ -277,7 +308,20 @@ function Songs({ clue }) {
     </div>
   );
 }
-function ClueStage({ game }) {
+function Clip({ round, playing }) {
+  const steps = FORMATS[round.format].steps.length, clue = round.clue || {};
+  return (
+    <div className={`ac-clip${playing ? " is-playing" : ""}`}>
+      <p className="ac-clip-kind">{round.format === "intro" ? "Opening" : "Ending"}</p>
+      <div className="ac-eq" aria-hidden="true">{[55, 80, 40, 95, 65, 85, 45, 70, 50].map((h, i) => <span key={i} style={{ "--i": i, "--h": `${h}%` }} />)}</div>
+      <ol className="ac-clip-steps" aria-label="Snippets">
+        {SNIPPET_MS.slice(0, steps).map((ms, i) => <li key={i} className={i < round.step ? "is-done" : i === round.step ? "is-now" : ""}>{ms ? `${ms / 1000} s` : "Full song"}</li>)}
+      </ol>
+      {clue.extra && <p className="ac-extra">{[clue.extra.year, clue.extra.studio].filter(Boolean).join(" · ")}</p>}
+    </div>
+  );
+}
+function ClueStage({ game, playing }) {
   const round = game.round, clue = round.clue || {};
   return (
     <div className={`ac-panel ac-clue is-${round.format}`}>
@@ -285,6 +329,7 @@ function ClueStage({ game }) {
       {round.format === "faces" && <Faces clue={clue} />}
       {round.format === "description" && <p className="ac-description">{clue.description}</p>}
       {round.format === "songs" && <Songs clue={clue} />}
+      {(round.format === "intro" || round.format === "outro") && <Clip round={round} playing={playing} />}
     </div>
   );
 }
@@ -324,6 +369,7 @@ function AnswerStage({ game, onAction }) {
         {round.format === "faces" && <Faces answer={answer} />}
         {round.format === "songs" && <Songs clue={{ songs: [answer.songs.op, answer.songs.ed].filter(Boolean) }} />}
         {round.format === "description" && <p className="ac-description is-small">{answer.description}</p>}
+        {answer.clip && <p className="ac-now-playing"><small>{answer.clip.kind === "op" ? "Opening" : "Ending"}</small><b>“{answer.clip.song || answer.songs?.[answer.clip.kind]?.title}”</b></p>}
       </div>
       <div className="ac-results">
         <h3>{results.some(([, p]) => p.state === "right") ? "Who got it" : answer.skipped ? "Skipped" : "Nobody got it"}</h3>
@@ -421,6 +467,7 @@ const TV_TITLES = { pick: "Pick a category", spin: "Spin the format", countdown:
 export function AnimeDisplay({ game, onAction }) {
   const round = game.round, playing = game.status !== "lobby" && round;
   useTvSounds(game);
+  const clipPlaying = useClip(game);
   useClockTicks(round?.phase === "pick" ? round.deadline : null, game.serverNow);
   return (
     <main className={`display ac ac-tv is-${round?.phase || "lobby"}`}>
@@ -438,7 +485,7 @@ export function AnimeDisplay({ game, onAction }) {
             {round.phase === "pick" && <PickStage game={game} />}
             {round.phase === "spin" && <div className="ac-spin"><p className="ac-callout">Category: <b>{round.category}</b></p><FormatWheel round={round} onTv /></div>}
             {round.phase === "countdown" && <div className="ac-spin"><p className="ac-callout"><b>{round.category}</b> · {formatName(round.format)}</p><Countdown game={game} /></div>}
-            {round.phase === "clue" && <><ClueStage game={game} /><PointsMeter game={game} /><Statuses game={game} /></>}
+            {round.phase === "clue" && <><ClueStage game={game} playing={clipPlaying} /><PointsMeter game={game} /><Statuses game={game} /></>}
             {round.phase === "answer" && <AnswerStage game={game} onAction={onAction} />}
           </div>
           <Scoreboard game={game} />
@@ -462,19 +509,20 @@ export function AnimeSetup({ onCreate }) {
   const [difficulty, setDifficulty] = useState(DIFFICULTIES[saved.difficulty] ? saved.difficulty : "medium"),
     [rounds, setRounds] = useState(ROUND_COUNTS.includes(saved.rounds) ? saved.rounds : 10),
     [ecchi, setEcchi] = useState(!!saved.ecchi),
+    [clips, setClips] = useState(saved.clips !== false),
     [hostless, setHostless] = useState(false),
     [practice, setPractice] = useState(true),
     [pack, setPack] = useState(null),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false);
   useEffect(() => { loadPack().then(setPack, (e) => setNotice(e.message)); }, []);
-  useEffect(() => saveSettings({ difficulty, rounds, ecchi }), [difficulty, rounds, ecchi]);
+  useEffect(() => saveSettings({ difficulty, rounds, ecchi, clips }), [difficulty, rounds, ecchi, clips]);
   const pool = pack ? poolFor(pack, difficulty, ecchi) : [];
   const start = () => {
     if (!pack) return;
     setNotice(""); setBusy(true);
-    const dealt = dealGame({ pack, difficulty, ecchi, rounds });
-    onCreate({ game: "anime", rounds: dealt, practice: practice ? dealPractice(pack) : null, difficulty, hostless, tutorial: practice }, (e) => { setBusy(false); setNotice(e); });
+    const dealt = dealGame({ pack, difficulty, ecchi, rounds, clips });
+    onCreate({ game: "anime", rounds: dealt, practice: practice ? dealPractice(pack) : null, difficulty, hostless, tutorial: practice, clips }, (e) => { setBusy(false); setNotice(e); });
   };
   return (
     <main className="setup ac-setup">
@@ -510,6 +558,10 @@ export function AnimeSetup({ onCreate }) {
           <label className="game-mode">
             <input type="checkbox" checked={ecchi} onChange={(e) => setEcchi(e.target.checked)} />
             <span><b>Include ecchi shows</b><small>Shows AniList lists as Ecchi (fan service) are left out unless this is on.</small></span>
+          </label>
+          <label className="game-mode">
+            <input type="checkbox" checked={clips} onChange={(e) => setClips(e.target.checked)} />
+            <span><b>Song clips</b><small>Adds Intros and Outros to the wheel: the TV plays a show’s opening or ending, a longer bit each time. The songs stream from AnimeThemes, so the TV needs the internet and its sound on.</small></span>
           </label>
         </section>
         <p className="ac-formats">Formats on the wheel: <b>Faces</b> (a wall of characters, least known first), <b>Descriptions</b> (one vague line) and <b>Theme Songs</b> (the opening and ending song names). Song clips, Food and Scenes are still to come.</p>
@@ -675,7 +727,7 @@ export function AnimeEnd({ game, host, display, onAction, playerId }) {
     setBusy(true);
     loadPack().then((pack) => {
       const saved = readSettings();
-      onAction("replay", { rounds: dealGame({ pack, difficulty: game.difficulty, ecchi: !!saved.ecchi, rounds: game.roundCount }), difficulty: game.difficulty });
+      onAction("replay", { rounds: dealGame({ pack, difficulty: game.difficulty, ecchi: !!saved.ecchi, rounds: game.roundCount, clips: game.clips !== false }), difficulty: game.difficulty, clips: game.clips !== false });
     }).finally(() => setBusy(false));
   };
   return (
