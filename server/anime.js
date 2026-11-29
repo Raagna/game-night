@@ -35,12 +35,20 @@ export const ROUND_COUNTS = [6, 10, 15]
 // How each format gives more away. `steps` lists when each part comes up, in ms from the start of the clue.
 // Faces: a growing wall of characters, least known first, ending with the star. Descriptions: one vague line, up the
 // whole time. Theme Songs: the opening's title and artist, then the ending's, then the year and studio.
-// Intros, Outros (song audio), Food and Scenes (pictures) wait for a source that allows them; see the README.
+// Intros and Outros: the TV plays the opening (or ending) from the top, a longer snippet each step (SNIPPET_MS), then
+// the whole song with the year and studio. The audio streams from AnimeThemes while the game is on (see the README).
+// Food and Scenes (pictures) wait for a source that allows them.
 export const FORMATS = {
   faces: { name: 'Faces', steps: [0, 5000, 10000, 15000, 20000, 25000] },
   description: { name: 'Descriptions', steps: [0] },
   songs: { name: 'Theme Songs', steps: [0, 10000, 20000] },
+  intro: { name: 'Intros', steps: [0, 6000, 14000, 24000] },
+  outro: { name: 'Outros', steps: [0, 6000, 14000, 24000] },
 }
+// How long the TV plays at each step of an Intros or Outros clue, from the start of the song; null plays on.
+export const SNIPPET_MS = [2000, 5000, 9000, null]
+export const AUDIO_HOST = 'https://a.animethemes.moe/'
+const CLIP_FORMATS = { intro: 'op', outro: 'ed' }
 export const MAX_ANSWER_LENGTH = 60
 export const MAX_FACES = 6
 const MAX_PLAYERS = 10
@@ -55,7 +63,12 @@ function cleanSong(raw) {
   const title = text(raw?.title, 80), artist = text(raw?.artist, 60)
   return title ? { title, artist } : null
 }
-export function cleanShow(raw) {
+// A link to a theme's audio on AnimeThemes, and the song's name for the answer.
+function cleanAudio(raw) {
+  const url = text(raw?.url, 200)
+  return url.startsWith(AUDIO_HOST) && /^[\w.-]+\.ogg$/.test(url.slice(AUDIO_HOST.length)) ? { url, song: text(raw?.song, 80) } : null
+}
+export function cleanShow(raw, { clips = true } = {}) {
   const title = text(raw?.title, 100), names = textList([raw?.title, ...(raw?.names || [])], 30, 100)
   if (!title || !names.length) return null
   const characters = (Array.isArray(raw?.characters) ? raw.characters : []).slice(0, 8).map((c) => {
@@ -66,6 +79,7 @@ export function cleanShow(raw) {
   return {
     id: text(raw?.id, 20) || title, title, names, year: Math.trunc(Number(raw?.year)) || null, studio: text(raw?.studio, 60),
     characters, description, songs: { op: cleanSong(raw?.songs?.op), ed: cleanSong(raw?.songs?.ed) },
+    audio: clips ? { op: cleanAudio(raw?.audio?.op), ed: cleanAudio(raw?.audio?.ed) } : { op: null, ed: null },
   }
 }
 // The formats a show has clues for.
@@ -74,19 +88,23 @@ export function formatsFor(show) {
   if (show.characters.filter((c) => c.image).length >= 4) out.push('faces')
   if (show.description) out.push('description')
   if (show.songs.op && show.songs.ed) out.push('songs')
+  if (show.audio?.op) out.push('intro')
+  if (show.audio?.ed) out.push('outro')
   return out
 }
-function cleanChoices(raw) {
+function cleanChoices(raw, clips) {
   return (Array.isArray(raw?.choices) ? raw.choices : []).slice(0, 3).map((choice) => {
-    const show = cleanShow(choice?.show), category = text(choice?.category, 40)
+    const show = cleanShow(choice?.show, { clips }), category = text(choice?.category, 40)
     return show && category && formatsFor(show).length ? { category, show } : null
   }).filter(Boolean)
 }
 function cleanConfig(config) {
-  const rounds = (Array.isArray(config?.rounds) ? config.rounds : []).slice(0, MAX_ROUNDS).map(cleanChoices).filter((choices) => choices.length)
+  // Song clips (Intros and Outros) are on unless the setup turns them off.
+  const clips = config?.clips !== false
+  const rounds = (Array.isArray(config?.rounds) ? config.rounds : []).slice(0, MAX_ROUNDS).map((round) => cleanChoices(round, clips)).filter((choices) => choices.length)
   if (!rounds.length) throw new Error('A game needs at least one round.')
-  const practice = cleanChoices(config?.practice)
-  return { rounds, practice: practice.length ? practice : null, hostless: !!config?.hostless, tutorial: !!config?.tutorial && practice.length > 0, difficulty: text(config?.difficulty, 12) || 'medium' }
+  const practice = cleanChoices(config?.practice, clips)
+  return { rounds, practice: practice.length ? practice : null, hostless: !!config?.hostless, tutorial: !!config?.tutorial && practice.length > 0, difficulty: text(config?.difficulty, 12) || 'medium', clips }
 }
 
 // ---------- Scoring and answers ----------
@@ -127,7 +145,24 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
     if (round.format === 'faces') return { faces: show.characters.filter((c) => c.image).slice(-MAX_FACES).slice(0, step + 1).map((c) => c.image), total: Math.min(MAX_FACES, show.characters.filter((c) => c.image).length) }
     if (round.format === 'description') return { description: show.description }
     if (round.format === 'songs') return { songs: [show.songs.op, step >= 1 ? show.songs.ed : null].filter(Boolean), extra: step >= 2 ? { year: show.year, studio: show.studio } : null }
+    if (CLIP_FORMATS[round.format]) {
+      const last = FORMATS[round.format].steps.length - 1
+      return { snippetMs: SNIPPET_MS[step] ?? null, extra: step >= last ? { year: show.year, studio: show.studio } : null }
+    }
     return {}
+  }
+  // The song that goes with the answer: the clip's own song, or the opening after a Theme Songs round.
+  function answerClip(round) {
+    const kind = CLIP_FORMATS[round.format] || (round.format === 'songs' ? 'op' : null), audio = kind && round.show.audio[kind]
+    return audio ? { kind, url: audio.url, song: audio.song } : null
+  }
+  // The audio the TV may play right now, if any. The screens never see this link (its file name names the show):
+  // the TV asks for /anime/clip/CODE/SEQ and the server sends it on to the file (server/index.js).
+  function clipFor(game) {
+    const round = game.round
+    if (!round || game.status !== 'playing') return null
+    if (round.phase === 'countdown' || round.phase === 'clue') return CLIP_FORMATS[round.format] ? round.show.audio[CLIP_FORMATS[round.format]]?.url || null : null
+    return round.phase === 'answer' ? answerClip(round)?.url || null : null
   }
   function publicRound(game) {
     const round = game.round, revealed = round.phase === 'answer' || game.status === 'complete'
@@ -138,14 +173,16 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
       wheel: round.wheel, format: round.phase === 'pick' ? null : round.format, landing: round.phase === 'pick' ? null : round.landing, spinSeq: round.spinSeq,
       clueAt: round.clueAt, step: round.step, steps: round.format ? FORMATS[round.format].steps : null,
       clue: round.phase === 'clue' || revealed ? publicClue(round) : null,
+      // Which clip the TV can load (from the countdown on, so the first snippet doesn't wait): the round's spin number.
+      clipSeq: clipFor(game) ? round.spinSeq : null,
       players: statuses, skips: round.skips, closed: !!round.closed,
-      answer: revealed ? { title: round.show.title, year: round.show.year, studio: round.show.studio, star: round.show.characters.at(-1) || null, faces: round.show.characters.filter((c) => c.image).slice(-MAX_FACES).map(({ name, image }) => ({ name, image })), songs: round.show.songs, description: round.show.description, skipped: round.skipped, pickerBonus: round.pickerBonus } : null,
+      answer: revealed ? { title: round.show.title, year: round.show.year, studio: round.show.studio, star: round.show.characters.at(-1) || null, faces: round.show.characters.filter((c) => c.image).slice(-MAX_FACES).map(({ name, image }) => ({ name, image })), songs: round.show.songs, clip: answerClip(round) && { kind: answerClip(round).kind, song: answerClip(round).song }, description: round.show.description, skipped: round.skipped, pickerBonus: round.pickerBonus } : null,
     }
   }
   function publicGame(game) {
     if (inTutorial(game)) setTutorialStep(game, practiceStep(game))
     return {
-      kind: 'anime', code: game.code, status: game.status, hostless: game.hostless, hostConnected: !!game.hostSocketId, difficulty: game.config.difficulty,
+      kind: 'anime', code: game.code, status: game.status, hostless: game.hostless, hostConnected: !!game.hostSocketId, difficulty: game.config.difficulty, clips: game.config.clips,
       index: game.index, roundCount: game.rounds.length,
       players: [...game.players.values()].map(({ socketId, ...player }) => ({ ...player, connected: !!socketId })),
       round: game.round && publicRound(game), practice: game.practice ? { done: game.practice.done } : null,
@@ -406,7 +443,7 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
     }
     if (action === 'replay') {
       let config = game.config
-      try { if (payload.rounds) config = cleanConfig({ ...payload, hostless: game.hostless }) } catch {}
+      try { if (payload.rounds) config = cleanConfig({ clips: game.config.clips, ...payload, hostless: game.hostless }) } catch {}
       config = { ...config, tutorial: false }
       clearGameTimers(game)
       Object.assign(game, { status: 'lobby', config, rounds: config.rounds, index: 0, round: null, pickTurn: 0, history: [], lastEvent: null, tutorial: null, practice: null })
@@ -432,5 +469,5 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
     on('anime:skip', (game, playerId) => toggleSkip(game, playerId))
   }
 
-  return { MAX_PLAYERS, TIMERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, register, endTutorial }
+  return { MAX_PLAYERS, TIMERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, register, endTutorial, clipFor }
 }

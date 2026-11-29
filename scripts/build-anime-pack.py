@@ -1,5 +1,5 @@
 """Build Anime Clue Drop's pack: about a thousand anime, each with its names, a wall of characters with picture links,
-its genres, year, studio and popularity, and the names of its first opening and ending songs.
+its genres, year, studio and popularity, the names of its first opening and ending songs, and links to their audio.
 
 Usage:  python scripts/build-anime-pack.py CACHE_DIR [--pages 40] [--refresh] [--report report.txt]
 Writes: public/data/anime-pack.json
@@ -10,23 +10,26 @@ Sources (every answer is fetched once and cached in CACHE_DIR, so a rerun only f
   (MAIN / SUPPORTING / BACKGROUND), favourites and picture link. Adult titles and the Hentai genre are left out;
   shows in the Ecchi genre are marked "ecchi" so the setup can leave them out (it does by default: a shared TV).
 - AnisongDB (https://anisongdb.com): each show's opening and ending songs (title and artist), by MyAnimeList id.
-  Only the names go in the pack (the Theme Songs format shows them as text). There is no audio: Deezer's API terms
-  (October 2026) only let approved developers in, and only through Deezer's own widget, which shows the song's title,
-  so the Intros and Outros formats wait for a source that allows it.
+  Only the names go in the pack (the Theme Songs format shows them as text).
+- AnimeThemes (https://animethemes.moe, GraphQL API at rs.animethemes.moe, 90 requests a minute): a link to the audio
+  of each show's first opening and first ending, by AniList id, 50 shows to a request. The Intros and Outros formats
+  play snippets of it on the TV, streamed from AnimeThemes' own server (a.animethemes.moe) while the game is on.
+  Entries marked as spoilers or NSFW are skipped. (Deezer's previews were the first idea, but its API terms, October
+  2026, only allow playing them inside Deezer's widget, which shows the song's title.)
 
 A show and its sequels, prequels, side stories, summaries and alternative versions are one entry (they're found
 through AniList's relations among the fetched shows): the most popular one stands for the franchise, and the other
 entries' titles count as answers too. Names are kept only in Latin script, since answers are typed on a phone.
 
-Character pictures belong to their studios: the pack only links to them on AniList's own image server, and the TV
-loads them while the game is on. Nothing is copied into the repo.
+Character pictures and theme songs belong to their studios and labels: the pack only links to them on AniList's and
+AnimeThemes' own servers, and the TV loads them while the game is on. Nothing is copied into the repo.
 
 Descriptions (the Descriptions format) are hand-written and live in scripts/anime-descriptions.json, keyed by AniList
 id: {"text": "...", "checked": false}. Claude drafts them; a person sets "checked" once they've read each one.
 
 File format: {"source", "built", "shows": [{id, title, names, year, format, studio, genres, ecchi, tags, popularity, rank,
 characters: [{name, names, role, image}] (up to 8, most famous last), songs: {op: {title, artist}, ed: ...} (either may
-be missing), description: {text, checked} | null}]}
+be missing), audio: {op: {url, song}, ed: ...} (either may be missing), description: {text, checked} | null}]}
 """
 import argparse
 import json
@@ -44,6 +47,10 @@ DESCRIPTIONS = ROOT / "scripts" / "anime-descriptions.json"
 USER_AGENT = "GameNight-AnimeClueDrop-pack/1.0 (https://github.com/Raagna/game-night)"
 ANILIST = "https://graphql.anilist.co"
 ANISONGDB = "https://anisongdb.com/api/mal_ids_request"
+ANIMETHEMES = "https://rs.animethemes.moe/graphql"
+AUDIO_HOST = "https://a.animethemes.moe/"
+THEMES_QUERY = """query($id:[Int!]){ filterAnimeByExternalSite(site: ANILIST, id: $id){ resourcesV2{ site externalId }
+ themes{ type sequence song{ title{ romaji } } entries{ version nsfw spoiler videos{ nodes{ audio{ link } } } } } } }"""
 DEFAULT_IMAGE = "/default.jpg"
 LEFT_OUT_GENRES = {"Hentai"}
 # The tags worth a category of their own (AniList tags, with how sure AniList is, 0-100).
@@ -179,6 +186,25 @@ def first_songs(entries, mal_id):
     return {kind: song for kind, (_, song) in songs.items() if song["title"]}
 
 
+# ---------- Theme audio ----------
+def first_audio(anime):
+    """The first opening and first ending that aren't marked as spoilers or NSFW, with a link to their audio."""
+    out = {}
+    for theme in sorted(anime.get("themes") or [], key=lambda t: t.get("sequence") or 1):
+        kind = {"OP": "op", "ED": "ed"}.get(theme.get("type"))
+        if not kind or kind in out:
+            continue
+        for entry in sorted(theme.get("entries") or [], key=lambda e: e.get("version") or 1):
+            if entry.get("nsfw") or entry.get("spoiler"):
+                continue
+            links = [((v.get("audio") or {}).get("link") or "") for v in (entry.get("videos") or {}).get("nodes") or []]
+            link = next((l for l in links if l.startswith(AUDIO_HOST)), None)
+            if link:
+                out[kind] = {"url": link, "song": tidy(((theme.get("song") or {}).get("title") or {}).get("romaji") or "")}
+                break
+    return out
+
+
 # ---------- Building ----------
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -187,7 +213,7 @@ def main(argv):
     parser.add_argument("--refresh", action="store_true")
     parser.add_argument("--report", type=Path)
     args = parser.parse_args(argv)
-    for sub in ("anilist", "anisongdb"):
+    for sub in ("anilist", "anisongdb", "animethemes"):
         (args.cache / sub).mkdir(parents=True, exist_ok=True)
 
     media = []
@@ -264,15 +290,31 @@ def main(argv):
             found[kind] += 1
         show.pop("mal")
 
+    # Links to the opening's and ending's audio, 50 AniList ids to a request.
+    audio = {}
+    for start in range(0, len(shows), 50):
+        batch = shows[start:start + 50]
+        print(f"AnimeThemes {start + 1}-{start + len(batch)}", file=sys.stderr)
+        data = cached(args.cache / "animethemes" / f"batch-{start:05d}-{batch[0]['id']}.json", args.refresh,
+                      lambda: request(ANIMETHEMES, {"query": THEMES_QUERY, "variables": {"id": [s["id"] for s in batch]}}), 1.0)
+        for anime in (data.get("data") or {}).get("filterAnimeByExternalSite") or []:
+            for resource in anime.get("resourcesV2") or []:
+                if resource.get("site") == "ANILIST" and resource.get("externalId") not in audio:
+                    audio[resource["externalId"]] = first_audio(anime)
+    for show in shows:
+        show["audio"] = audio.get(show["id"]) or {}
+        for kind in show["audio"]:
+            found["audio_" + kind] = found.get("audio_" + kind, 0) + 1
+
     pack = {
-        "source": "AniList (anilist.co) for shows and characters, AnisongDB (anisongdb.com) for song names",
+        "source": "AniList (anilist.co) for shows and characters, AnisongDB (anisongdb.com) for song names, AnimeThemes (animethemes.moe) for links to theme song audio",
         "built": date.today().isoformat(),
         "shows": shows,
     }
     OUT.write_text(json.dumps(pack, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     walls = sum(len(s["characters"]) >= 4 for s in shows)
     described = sum(bool(s["description"]) for s in shows)
-    summary = f"{len(shows)} shows; {walls} with a wall of 4+ faces; openings: {found['op']}; endings: {found['ed']}; descriptions: {described}"
+    summary = f"{len(shows)} shows; {walls} with a wall of 4+ faces; openings: {found['op']}; endings: {found['ed']}; descriptions: {described}; opening audio: {found.get('audio_op', 0)}; ending audio: {found.get('audio_ed', 0)}"
     print(summary, file=sys.stderr)
     if args.report:
         args.report.write_text(summary + "\n" + "\n".join(report) + "\n", encoding="utf-8")
