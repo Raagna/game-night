@@ -271,7 +271,7 @@ select { background-color: var(--well); }
 /* Choices are cells with a row marker: hollow when off, filled when on, so colour is never the only cue. */
 .tabs, .round-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .tabs { margin: 26px 0 16px; }
-.tabs button, .round-tabs button, .mode-switch button, .topic-chips button,
+.tabs button, .round-tabs button, .mode-switch button, .topic-chips button, .jp-levels button,
 .sv-packs button, .ws-packs button, .ws-rounds button, .fib-lengths button, .pc-choices button, .sv-rounds button {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   min-height: 42px; padding: 0 16px;
@@ -282,17 +282,17 @@ select { background-color: var(--well); }
   font: 600 0.98rem/1 var(--flap-font); letter-spacing: 0.1em; text-transform: uppercase;
   transition: background-color 160ms ease-out, color 160ms ease-out, border-color 160ms ease-out;
 }
-.tabs button::before, .round-tabs button::before, .mode-switch button::before, .topic-chips button::before,
+.tabs button::before, .round-tabs button::before, .mode-switch button::before, .topic-chips button::before, .jp-levels button::before,
 .sv-packs button::before, .ws-packs button::before, .ws-rounds button::before, .fib-lengths button::before, .pc-choices button::before, .sv-rounds button::before {
   content: ""; flex-shrink: 0; width: 9px; height: 9px; border: 2px solid currentColor;
 }
-.tabs button:hover, .round-tabs button:hover, .mode-switch button:hover, .topic-chips button:hover,
+.tabs button:hover, .round-tabs button:hover, .mode-switch button:hover, .topic-chips button:hover, .jp-levels button:hover,
 .sv-packs button:hover, .ws-packs button:hover, .ws-rounds button:hover, .fib-lengths button:hover, .pc-choices button:hover, .sv-rounds button:hover { color: var(--paint); border-color: var(--rule-strong); }
-.tabs .active, .round-tabs .active, .mode-switch button[aria-selected="true"], .topic-chips button[aria-pressed="true"],
+.tabs .active, .round-tabs .active, .mode-switch button[aria-selected="true"], .topic-chips button[aria-pressed="true"], .jp-levels button[aria-checked="true"],
 .sv-packs button[aria-checked="true"], .ws-packs button[aria-checked="true"], .ws-rounds button[aria-checked="true"], .fib-lengths button[aria-checked="true"], .pc-choices button[aria-checked="true"], .sv-rounds button[aria-checked="true"] {
   color: var(--table); border-color: var(--table); background: color-mix(in srgb, var(--table) 9%, var(--flap-face));
 }
-.tabs .active::before, .round-tabs .active::before, .mode-switch button[aria-selected="true"]::before, .topic-chips button[aria-pressed="true"]::before,
+.tabs .active::before, .round-tabs .active::before, .mode-switch button[aria-selected="true"]::before, .topic-chips button[aria-pressed="true"]::before, .jp-levels button[aria-checked="true"]::before,
 .sv-packs button[aria-checked="true"]::before, .ws-packs button[aria-checked="true"]::before, .ws-rounds button[aria-checked="true"]::before, .fib-lengths button[aria-checked="true"]::before, .pc-choices button[aria-checked="true"]::before, .sv-rounds button[aria-checked="true"]::before { background: currentColor; }
 .tabs .randomize { margin-left: auto; background: transparent; border: 1px dashed var(--steel-mid); }
 .tabs .randomize::before, .round-tabs .add-round::before { content: none; }
@@ -312,6 +312,10 @@ select { background-color: var(--well); }
 
 .builder { display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px; }
 .builder > * { min-width: 0; }
+/* Jeoparty's Difficulty: three levels in a row, with what each draws on beside them. */
+.jp-difficulty { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 12px; }
+.jp-levels { display: flex; gap: 6px; }
+.jp-difficulty p { margin: 0; flex: 1 1 260px; font-size: 0.9rem; }
 .archive-controls { display: flex; gap: 8px; }
 .archive-controls select { width: 230px; flex-shrink: 0; }
 .category-list {
@@ -760,6 +764,8 @@ body:has(.sv-sound) .back-to-settings.is-tv { left: calc(var(--frame) + 200px); 
   .category-list { grid-template-columns: 1fr; }
   .archive-controls { flex-direction: column; }
   .archive-controls select { width: 100%; }
+  .jp-levels { flex: 1 0 100%; }
+  .jp-levels button { flex: 1; padding: 0 8px; }
   .tabs .randomize { margin-left: 0; }
 
   .display { padding: 12px 10px 30px; }

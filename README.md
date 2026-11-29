@@ -9,6 +9,7 @@ Trivia on clues from the show's archive.
 Up to 6 players buzz in from their phones.
 
 - **Built-in archive**: every season of the show (seasons 1–42) is built in. Pick six categories for each of the Jeoparty and Double Jeoparty rounds, or fill the rest randomly.
+- **Difficulty**: Easy, Classic or Hard, picked above the category list. Classic is the archive one season at a time. Easy draws on the games the show writes easier, from every season: Kids Week, Back to School Week, the Teen Tournament and Celebrity games (including Primetime Celebrity Jeopardy!), about 5,000 categories. Hard draws on its champions events: the Tournament of Champions, Masters, the Invitational, Champions Wildcard, Battle of the Decades and others, about 7,500 categories. Each category in the list says which kind of game it's from, and the Final Jeoparty and Fast Money clues come from the same level. Categories already picked stay when you change level, so a game can mix them.
 - **Topic search**: search categories by name or by topic ("sports" also finds sports categories whose names don't say so), or filter with the topic chips.
 - **Custom boards**: make your own boards (up to 2 rounds, up to 6 categories × 6 rows, with an optional Final Jeoparty clue and Fast Money clues). Boards are saved in the browser and can be exported to and imported from a `.json` file.
 - **JeopardyLabs import**: paste a `jeopardylabs.com/play/...` link to turn a JeopardyLabs game into a custom board.
@@ -260,12 +261,14 @@ server/               game server (Express + Socket.IO)
   text.js             text helpers for matching answers, including Jeopardy responses
 public/
   data/               built-in Jeopardy archive, one file per season (seasons.json is the index),
+                      Jeoparty's Easy and Hard packs (pack-easy.json, pack-hard.json),
                       the Survey Says! packs (surveys-protoqa.json, surveys-sheet.json)
                       the Spin & Solve Fan Database (puzzles-fans.json)
                       and the Price Check prices (prices-openprices.json, prices-openprices-ca.json)
   audio/              sound effects
 scripts/
   build-question-data.py    rebuilds the Jeopardy archive in public/data from a season archive ZIP
+  build-difficulty-packs.py rebuilds Jeoparty's Easy and Hard packs from the same ZIP, by the kind of game
   build-protoqa-surveys.py  rebuilds public/data/surveys-protoqa.json from the ProtoQA data files
   build-sheet-surveys.py    rebuilds public/data/surveys-sheet.json from CSV exports of the sheet's tabs
   check-wheel-puzzles.mjs   checks the Spin & Solve puzzle packs (npm run check:puzzles)
@@ -279,7 +282,7 @@ docs/
 
 ## Credits and licence
 
-- The built-in Jeopardy clues are generated into `public/data/` from a Jeopardy season archive by `scripts/build-question-data.py`.
+- The built-in Jeopardy clues are generated into `public/data/` from a Jeopardy season archive by `scripts/build-question-data.py`, and the Easy and Hard packs from the same archive (its season files plus `extra_matches.tsv`) by `scripts/build-difficulty-packs.py`.
 - The Survey Says! questions in `src/surveys.json` were written for this project, and their answers and points are invented.
 - The Survey Says! sounds and winners tune are synthesized in `src/survey/sounds.js` and are original; no audio from the show is used.
 - The Spin & Solve Game Night puzzles, bonus puzzles and prizes in `src/wheel/puzzles.json` were written for this project, and its sounds are synthesized in `src/wheel/sounds.js`; nothing is taken from the show.
