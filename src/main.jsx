@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { SERVER, JOIN_URL, socket, CloseIcon, tone, useClueMusic, ClueTimer, ConfirmSubmit, ServerWaking, firstContactMs } from "./shared";
 import {
+  DIFFICULTIES,
   fallbackQuestions,
+  loadPack,
   loadSeason,
   loadSeasonIndex,
   parseJeopardyJson,
@@ -147,23 +149,41 @@ function Setup({ onCreate }) {
     [source, setSource] = useState(""),
     [loading, setLoading] = useState(true),
     [topic, setTopic] = useState(null),
+    [difficulty, setDifficulty] = useState("classic"),
     [visibleCount, setVisibleCount] = useState(60);
-  const showSeason = async (season) => {
-    setSource(String(season));
+  // Only the newest load counts, so a slow season or pack that arrives late doesn't replace the one picked after it.
+  const latestLoad = useRef(0), lastSeason = useRef(null);
+  const show = async (key, load) => {
+    const ticket = ++latestLoad.current;
+    setSource(key);
     setLoading(true);
     setNotice("");
     try {
-      setQuestions(await loadSeason(Number(season)));
+      const loaded = await load();
+      if (ticket === latestLoad.current) setQuestions(loaded);
     } catch (err) {
-      setNotice(err.message);
+      if (ticket === latestLoad.current) setNotice(err.message);
     } finally {
-      setLoading(false);
+      if (ticket === latestLoad.current) setLoading(false);
     }
+  };
+  const showSeason = (season) => { lastSeason.current = Number(season); return show(String(season), () => loadSeason(Number(season))); };
+  // Easy and Hard are packs from every season; Classic goes back to the season that was showing. Categories already
+  // picked stay on the board, so a game can mix levels.
+  const chooseDifficulty = (id) => {
+    if (id === difficulty) return;
+    setDifficulty(id);
+    setFinal(null);
+    if (id !== "classic") return show(id, () => loadPack(id));
+    const season = lastSeason.current ?? seasons[0]?.season;
+    if (season != null) return showSeason(season);
+    latestLoad.current++; setSource(""); setQuestions(fallbackQuestions); setLoading(false);
   };
   useEffect(() => {
     loadSeasonIndex()
-      .then((list) => { setSeasons(list); if (list.length) return showSeason(list[0].season); setLoading(false); })
-      .catch((err) => { setLoading(false); setNotice(`${err.message} You can still import a file.`); });
+      // If Easy or Hard was picked while the index loaded, that pack stays; Classic opens on the newest season.
+      .then((list) => { setSeasons(list); if (list.length && !latestLoad.current) return showSeason(list[0].season); if (!latestLoad.current) setLoading(false); })
+      .catch((err) => { if (latestLoad.current) return; setLoading(false); setNotice(`${err.message} You can still import a file.`); });
   }, []);
   const allCategories = useMemo(() => byCategory(questions), [questions]);
   const hasTopics = useMemo(() => questions.some((q) => q.topics?.length), [questions]);
@@ -285,10 +305,13 @@ function Setup({ onCreate }) {
                     : file.name.endsWith(".json")
                       ? parseJeopardyJson(await file.text())
                       : parseKaggleCsv(await file.text());
+                  latestLoad.current++; // a season or pack still loading doesn't replace the file
                   setQuestions(q);
                   setPicked([[], []]);
                   setFinal(null);
+                  setDifficulty("classic");
                   setSource("import");
+                  setLoading(false);
                   setNotice(`${q.length.toLocaleString()} clues loaded from ${file.name}.`);
                 } catch (err) {
                   setNotice(err.message);
@@ -334,6 +357,14 @@ function Setup({ onCreate }) {
         </div>
         <div className="builder">
           <div>
+            <div className="jp-difficulty">
+              <div className="jp-levels" role="radiogroup" aria-label="Difficulty">
+                {DIFFICULTIES.map(({ id, label }) => (
+                  <button key={id} role="radio" aria-checked={difficulty === id} onClick={() => chooseDifficulty(id)}>{label}</button>
+                ))}
+              </div>
+              <p className="muted">{DIFFICULTIES.find((level) => level.id === difficulty).note}</p>
+            </div>
             <div className="archive-controls">
               <input
                 className="search"
@@ -343,7 +374,7 @@ function Setup({ onCreate }) {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search categories or topics, e.g. sports"
               />
-              <select
+              {(difficulty === "classic" || source === "import") && <select
                 aria-label="Question set"
                 value={source}
                 disabled={loading}
@@ -356,7 +387,7 @@ function Setup({ onCreate }) {
                     Season {s.season} ({s.from.slice(0, 4)}–{s.to.slice(2, 4)})
                   </option>
                 ))}
-              </select>
+              </select>}
             </div>
             {hasTopics && (
               <div className="topic-chips" role="group" aria-label="Filter by topic">
@@ -394,6 +425,7 @@ function Setup({ onCreate }) {
                   <span>{categoryTitle(entry)}</span>
                   <small>
                     {entry[1][0].airDate || "Undated"}
+                    {entry[1][0].tag ? ` · ${entry[1][0].tag}` : ""}
                     {entry[1][0].topics?.length ? ` · ${entry[1][0].topics.slice(0, 2).map((id) => TOPIC_LABEL[id]).join(", ")}` : ""}
                   </small>
                 </button>

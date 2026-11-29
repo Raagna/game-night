@@ -66,14 +66,34 @@ export async function loadSeasonIndex() {
   if (!response.ok) throw new Error('Couldn’t load the built-in question archive.')
   return response.json()
 }
-function expandSeason({ season, categories, finals }) {
-  const questions = []
-  categories.forEach(([category, airDate, roundNumber, clues, topics = []], c) => {
+// A season file, or a difficulty pack (scripts/build-difficulty-packs.py), which has the same shape plus each game's
+// tag ("Kids Week", "Tournament of Champions", ...) at the end of every category and final.
+export function expandSeason({ season, pack, categories, finals }) {
+  const questions = [], prefix = pack ? `p${pack}` : `s${season}`
+  categories.forEach(([category, airDate, roundNumber, clues, topics = [], tag], c) => {
     const round = roundNumber === 2 ? 'Double Jeopardy!' : 'Jeopardy!', step = roundNumber === 2 ? 400 : 200
-    clues.forEach(([question, answer], i) => questions.push({ id: `s${season}-${c}-${i}`, category, question, answer, value: (i + 1) * step, round, airDate, season, topics }))
+    clues.forEach(([question, answer], i) => questions.push({ id: `${prefix}-${c}-${i}`, category, question, answer, value: (i + 1) * step, round, airDate, season, topics, tag }))
   })
-  finals.forEach(([category, airDate, question, answer], i) => questions.push({ id: `s${season}-f${i}`, category, question, answer, round: 'Final Jeopardy!', airDate, season }))
+  finals.forEach(([category, airDate, question, answer, tag], i) => questions.push({ id: `${prefix}-f${i}`, category, question, answer, round: 'Final Jeopardy!', airDate, season, tag }))
   return questions
+}
+// Jeoparty's Difficulty setting. Classic is the per-season archive; Easy and Hard are packs drawn from every
+// season, by the kind of game the show wrote the clues for.
+export const DIFFICULTIES = [
+  { id: 'easy', label: 'Easy', note: 'Kids Week, Back to School Week, Teen Tournament and Celebrity games from every season.' },
+  { id: 'classic', label: 'Classic', note: 'Every game of one season, as it aired.' },
+  { id: 'hard', label: 'Hard', note: 'Tournament of Champions, Masters, Invitational and other champions events from every season.' },
+]
+export function loadPack(pack) {
+  const key = `pack-${pack}`
+  if (!seasonCache.has(key)) {
+    const request = fetch(dataUrl(`${key}.json`))
+      .then((response) => { if (!response.ok) throw new Error('Couldn’t load those questions.'); return response.json() })
+      .then(expandSeason)
+      .catch((error) => { seasonCache.delete(key); throw error })
+    seasonCache.set(key, request)
+  }
+  return seasonCache.get(key)
 }
 export function loadSeason(season) {
   if (!seasonCache.has(season)) {
