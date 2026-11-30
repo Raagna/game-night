@@ -11,6 +11,11 @@ Sources (every answer is fetched once and cached in CACHE_DIR, so a rerun only f
   shows in the Ecchi genre are marked "ecchi" so the setup can leave them out (it does by default: a shared TV).
 - AnisongDB (https://anisongdb.com): each show's opening and ending songs (title and artist), by MyAnimeList id.
   Only the names go in the pack (the Theme Songs format shows them as text).
+- MangaDex (https://mangadex.org, REST API): more ways to type a show's title. For each show related on AniList to a
+  manga (its source, an alternative version or an adaptation), the show's title is searched on MangaDex and a result
+  counts only if its AniList link is one of those manga; its title and Latin-script alternative titles join the show's
+  names. About two requests a second, well under MangaDex's limit, with an honest User-Agent. MangaDex's API is free
+  for projects that credit it and don't run ads or paid services (credited in CREDITS.md and the setup).
 - AnimeThemes (https://animethemes.moe, GraphQL API at rs.animethemes.moe, 90 requests a minute): a link to the audio
   of each show's first opening and first ending, by AniList id, 50 shows to a request. The Intros and Outros formats
   play snippets of it on the TV, streamed from AnimeThemes' own server (a.animethemes.moe) while the game is on.
@@ -37,6 +42,7 @@ import re
 import sys
 import time
 import unicodedata
+import urllib.parse
 import urllib.request
 from datetime import date
 from pathlib import Path
@@ -48,6 +54,9 @@ USER_AGENT = "GameNight-AnimeClueDrop-pack/1.0 (https://github.com/Raagna/game-n
 ANILIST = "https://graphql.anilist.co"
 ANISONGDB = "https://anisongdb.com/api/mal_ids_request"
 ANIMETHEMES = "https://rs.animethemes.moe/graphql"
+MANGADEX = "https://api.mangadex.org/manga"
+MANGA_RELATIONS = {"SOURCE", "ALTERNATIVE", "ADAPTATION"}
+MAX_NAMES = 40
 AUDIO_HOST = "https://a.animethemes.moe/"
 THEMES_QUERY = """query($id:[Int!]){ filterAnimeByExternalSite(site: ANILIST, id: $id){ resourcesV2{ site externalId }
  themes{ type sequence song{ title{ romaji } } entries{ version nsfw spoiler videos{ nodes{ audio{ link } } } } } } }"""
@@ -170,6 +179,29 @@ def wall(media):
     return [{k: c[k] for k in ("name", "names", "role", "image")} for c in [*picks, star]][-8:]
 
 
+# ---------- MangaDex titles ----------
+def related_manga(members):
+    """AniList ids of the manga a show's entries are based on, or are another version or adaptation of."""
+    return {e["node"]["id"] for m in members for e in m["relations"]["edges"] if e["node"]["type"] == "MANGA" and e["relationType"] in MANGA_RELATIONS}
+
+
+def mangadex_search(title):
+    query = urllib.parse.urlencode({"title": title, "limit": 10, "contentRating[]": ["safe", "suggestive", "erotica"]}, doseq=True)
+    return request(f"{MANGADEX}?{query}")
+
+
+def mangadex_titles(results, wanted):
+    """The titles of the results whose AniList link is one of the wanted manga."""
+    titles = []
+    for entry in (results or {}).get("data") or []:
+        attrs = entry.get("attributes") or {}
+        al = str((attrs.get("links") or {}).get("al") or "")
+        if al.isdigit() and int(al) in wanted:
+            titles += [*(attrs.get("title") or {}).values(), *(v for alt in attrs.get("altTitles") or [] for v in alt.values())]
+    # "(Fan Colored)", "(Official Colored)" and the like name an edition, not the show.
+    return [re.sub(r"\s*\([^)]*\)\s*$", "", t) for t in titles]
+
+
 # ---------- Songs ----------
 def first_songs(entries, mal_id):
     """The show's first opening and first ending, as AnisongDB lists them for this MAL id."""
@@ -213,7 +245,7 @@ def main(argv):
     parser.add_argument("--refresh", action="store_true")
     parser.add_argument("--report", type=Path)
     args = parser.parse_args(argv)
-    for sub in ("anilist", "anisongdb", "animethemes"):
+    for sub in ("anilist", "anisongdb", "animethemes", "mangadex"):
         (args.cache / sub).mkdir(parents=True, exist_ok=True)
 
     media = []
@@ -263,7 +295,7 @@ def main(argv):
             continue
         studio = next(iter(lead["studios"]["nodes"] or []), {}).get("name", "")
         shows.append({
-            "id": lead["id"], "mal": lead.get("idMal"), "title": title, "names": names[:24],
+            "id": lead["id"], "mal": lead.get("idMal"), "title": title, "names": names, "_manga": related_manga(members),
             "year": lead.get("seasonYear") or (lead.get("startDate") or {}).get("year"), "format": lead.get("format"),
             "studio": studio, "genres": [g for g in lead["genres"] or [] if g != "Ecchi"], "ecchi": "Ecchi" in (lead["genres"] or []),
             "tags": [t["name"] for t in lead.get("tags") or [] if t["name"] in CATEGORY_TAGS and t["rank"] >= 60],
@@ -274,6 +306,25 @@ def main(argv):
     for rank, show in enumerate(shows, 1):
         show["rank"] = rank
 
+    # More names from MangaDex: search the show's titles until a result links to one of its manga on AniList.
+    found = {"mangadex": 0}
+    for i, show in enumerate(shows):
+        wanted, extra = show.pop("_manga"), []
+        if wanted:
+            lead = by_id[show["id"]]
+            for n, query in enumerate(dict.fromkeys(t for t in (lead["title"].get("romaji"), lead["title"].get("english")) if t)):
+                if i % 100 == 0 and n == 0:
+                    print(f"MangaDex {i + 1}-{min(i + 100, len(shows))}", file=sys.stderr)
+                results = cached(args.cache / "mangadex" / f"{show['id']}-{n}.json", args.refresh, lambda: mangadex_search(query), 0.5)
+                extra = mangadex_titles(results, wanted)
+                if extra:
+                    break
+        if extra:
+            found["mangadex"] += 1
+            known = {x.lower() for x in show["names"]}
+            show["names"] += [n for n in title_names({"title": {}, "synonyms": extra}) if n.lower() not in known]
+        show["names"] = show["names"][:MAX_NAMES]
+
     # Opening and ending songs, 40 MAL ids to a request.
     with_mal = [s for s in shows if s["mal"]]
     for start in range(0, len(with_mal), 40):
@@ -283,7 +334,7 @@ def main(argv):
                          lambda: request(ANISONGDB, {"mal_ids": [s["mal"] for s in batch]}), 1.0)
         for show in batch:
             show["_songs"] = first_songs(entries, show["mal"])
-    found = {"op": 0, "ed": 0}
+    found.update({"op": 0, "ed": 0})
     for show in shows:
         show["songs"] = show.pop("_songs", {})
         for kind in show["songs"]:
@@ -307,14 +358,14 @@ def main(argv):
             found["audio_" + kind] = found.get("audio_" + kind, 0) + 1
 
     pack = {
-        "source": "AniList (anilist.co) for shows and characters, AnisongDB (anisongdb.com) for song names, AnimeThemes (animethemes.moe) for links to theme song audio",
+        "source": "AniList (anilist.co) for shows and characters, MangaDex (mangadex.org) for more title names, AnisongDB (anisongdb.com) for song names, AnimeThemes (animethemes.moe) for links to theme song audio",
         "built": date.today().isoformat(),
         "shows": shows,
     }
     OUT.write_text(json.dumps(pack, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     walls = sum(len(s["characters"]) >= 4 for s in shows)
     described = sum(bool(s["description"]) for s in shows)
-    summary = f"{len(shows)} shows; {walls} with a wall of 4+ faces; openings: {found['op']}; endings: {found['ed']}; descriptions: {described}; opening audio: {found.get('audio_op', 0)}; ending audio: {found.get('audio_ed', 0)}"
+    summary = f"{len(shows)} shows; {walls} with a wall of 4+ faces; openings: {found['op']}; endings: {found['ed']}; descriptions: {described}; opening audio: {found.get('audio_op', 0)}; ending audio: {found.get('audio_ed', 0)}; more names from MangaDex: {found['mangadex']}"
     print(summary, file=sys.stderr)
     if args.report:
         args.report.write_text(summary + "\n" + "\n".join(report) + "\n", encoding="utf-8")

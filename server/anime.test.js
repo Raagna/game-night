@@ -99,6 +99,21 @@ describe('answers and points', () => {
     assert.ok(!answerIsRight(show, 'Bleach'))
     assert.ok(!answerIsRight(show, ''))
   })
+  test('name variations: honorifics, long vowels, either name order, season tags, the start of a long title', () => {
+    const show = cleanShow({
+      ...SHOW, names: ['Naruto'],
+      characters: [face('Kakashi Hatake', 1), face('Satoru Gojou', 2), face('Tanjirou Kamado', 3), face('Naruto Uzumaki', 4)],
+    })
+    for (const ok of ['Kakashi-sensei', 'Hatake Kakashi', 'gojo satoru', 'Satoru Gojo', 'Tanjiro', 'Uzumaki Naruto', 'Naruto season 2', 'Naruto: The Movie', 'naruto-kun'])
+      assert.equal(answerIsRight(show, ok), true, ok)
+    for (const no of ['Hatake Satoru', 'Sasuke', 'sensei', '-san'])
+      assert.equal(answerIsRight(show, no), false, no)
+    const long = cleanShow({ ...SHOW, names: ['Campfire Cooking in Another World with my Absurd Skill'] })
+    for (const ok of ['Campfire Cooking', 'campfire cooking in another world'])
+      assert.equal(answerIsRight(long, ok), true, ok)
+    for (const no of ['Campfire', 'in Another World', 'Campfire Cooking in Another World with my Absurd Skill and more'])
+      assert.equal(answerIsRight(long, no), false, no)
+  })
   test('points fall from 1000 to 100 over the clue, then stay at 100', () => {
     assert.equal(pointsAt(0), 1000)
     assert.equal(pointsAt(ANIME_TIMES.fallMs / 2), 550)

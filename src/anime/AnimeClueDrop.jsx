@@ -613,7 +613,7 @@ export function AnimeSetup({ onCreate }) {
           <button className="primary" disabled={busy || !pack} onClick={start}>{busy ? "Creating…" : pack ? "Create lobby" : "Loading shows…"}</button>
         </div>
         {notice && <p className="notice" role="alert">{notice}</p>}
-        <p className="ac-credit">Shows, characters and pictures from <a href="https://anilist.co" target="_blank" rel="noreferrer">AniList</a> (pictures load from AniList while you play); song names from <a href="https://anisongdb.com" target="_blank" rel="noreferrer">AnisongDB</a>; song clips from <a href="https://animethemes.moe" target="_blank" rel="noreferrer">AnimeThemes</a>; food pictures from <a href={FOOD_BLOG.url} target="_blank" rel="noreferrer">{FOOD_BLOG.name}</a> on Tumblr.{pack ? ` Pack built ${pack.built}.` : ""}</p>
+        <p className="ac-credit">Shows, characters and pictures from <a href="https://anilist.co" target="_blank" rel="noreferrer">AniList</a> (pictures load from AniList while you play); more title names from <a href="https://mangadex.org" target="_blank" rel="noreferrer">MangaDex</a>; song names from <a href="https://anisongdb.com" target="_blank" rel="noreferrer">AnisongDB</a>; song clips from <a href="https://animethemes.moe" target="_blank" rel="noreferrer">AnimeThemes</a>; food pictures from <a href={FOOD_BLOG.url} target="_blank" rel="noreferrer">{FOOD_BLOG.name}</a> on Tumblr.{pack ? ` Pack built ${pack.built}.` : ""}</p>
       </section>
     </main>
   );

@@ -24,7 +24,7 @@
 // rules, nothing scoring. The coach text is ANIME_COACH in src/anime/AnimeClueDrop.jsx.
 //
 // Nothing here imports node: modules, because the screens import the constants straight from this file.
-import { answersMatch } from './text.js'
+import { answersMatch, normalizeAnswer, stripAccents } from './text.js'
 import { beginTutorial, setTutorialStep, endTutorial as leaveTutorial, inTutorial, skipCarried } from './tutorial.js'
 
 export const ANIME_TIMES = { pickMs: 15000, spinMs: 4200, countdownMs: 3000, fallMs: 30000, tailMs: 10000, typeMs: 12000, answerMs: 12000 }
@@ -54,6 +54,7 @@ export const AUDIO_HOST = 'https://a.animethemes.moe/'
 const CLIP_FORMATS = { intro: 'op', outro: 'ed' }
 export const MAX_ANSWER_LENGTH = 60
 export const MAX_FACES = 6
+const MAX_NAMES = 40
 const MAX_PLAYERS = 10
 const MAX_ROUNDS = 20
 export const IMAGE_HOST = 'https://s4.anilist.co/'
@@ -77,7 +78,7 @@ function cleanAudio(raw) {
   return url.startsWith(AUDIO_HOST) && /^[\w.-]+\.ogg$/.test(url.slice(AUDIO_HOST.length)) ? { url, song: text(raw?.song, 80) } : null
 }
 export function cleanShow(raw, { clips = true } = {}) {
-  const title = text(raw?.title, 100), names = textList([raw?.title, ...(raw?.names || [])], 30, 100)
+  const title = text(raw?.title, 100), names = textList([raw?.title, ...(raw?.names || [])], MAX_NAMES, 100)
   if (!title || !names.length) return null
   const characters = (Array.isArray(raw?.characters) ? raw.characters : []).slice(0, 8).map((c) => {
     const image = text(c?.image, 300)
@@ -138,11 +139,29 @@ export function pointsAt(ms) {
   const fall = Math.min(1, Math.max(0, ms) / ANIME_TIMES.fallMs)
   return Math.max(POINTS.bottom, Math.round((POINTS.top - (POINTS.top - POINTS.bottom) * fall) / 10) * 10)
 }
-// The show's own titles, and every name of every character in the pack for it ("Luffy" and "One Piece" both count).
+// How a name is compared, on top of answersMatch's own rules (case, accents, punctuation, a typo or two): honorifics
+// don't count ("Kaguya-sama" is "Kaguya"), nor do doubled vowels in romaji ("Gojou", "Gojo"; "Yuuji", "Yuji"), nor a
+// season or movie tag at the end ("Attack on Titan Season 2").
+const HONORIFIC = /[-\s](san|kun|chan|sama|senpai|sensei|tan|dono)\b/g
+const SEASON_TAG = /\s*(\b(season|part|cour)\s*\d+|\b\d+(st|nd|rd|th)\s+season|\b(the\s+)?movie|\(tv\))\s*$/
+export const nameForm = (value) => stripAccents(text(value, 120)).toLowerCase().replace(HONORIFIC, '').replace(SEASON_TAG, '').replace(/ou/g, 'o').replace(/([aeiou])\1+/g, '$1').trim()
+const words = (value) => value.split(/[\s:;,.!?–—-]+/).map(normalizeAnswer).filter(Boolean)
+// The first words of a long title count ("Campfire Cooking" for "Campfire Cooking in Another World with my Absurd
+// Skill"): at least two whole words and ten letters, of a title five words long or more.
+function startsLongTitle(given, title) {
+  const said = words(given), full = words(title)
+  return full.length >= 5 && said.length >= 2 && said.length < full.length && said.join('').length >= 10 && said.every((word, i) => word === full[i])
+}
+// The show's own titles, and every name of every character in the pack for it ("Luffy" and "One Piece" both count),
+// a character's two-part name in either order ("Uzumaki Naruto").
 export function answerIsRight(show, answer) {
-  const given = text(answer, MAX_ANSWER_LENGTH)
-  if (!given) return false
-  return show.names.some((name) => answersMatch(given, name)) || show.characters.some((c) => c.names.some((name) => answersMatch(given, name)))
+  const given = nameForm(text(answer, MAX_ANSWER_LENGTH))
+  if (!normalizeAnswer(given)) return false
+  if (show.names.some((name) => { const form = nameForm(name); return answersMatch(given, form) || startsLongTitle(given, form) })) return true
+  return show.characters.some((c) => c.names.some((name) => {
+    const form = nameForm(name), parts = form.split(/\s+/)
+    return answersMatch(given, form) || (parts.length === 2 && answersMatch(given, `${parts[1]} ${parts[0]}`))
+  }))
 }
 
 // foodFor(show): the Food posts the server has for a show (server/food.js); none without a Tumblr key.
