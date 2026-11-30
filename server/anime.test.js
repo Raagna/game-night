@@ -1,7 +1,7 @@
 import { test, describe, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { encodeRoom } from './snapshot.js'
-import { createAnimeGames, cleanShow, formatsFor, pointsAt, answerIsRight, ANIME_TIMES, POINTS, FORMATS, SNIPPET_MS } from './anime.js'
+import { createAnimeGames, cleanShow, formatsFor, pointsAt, answerIsRight, pickFood, foodKey, ANIME_TIMES, POINTS, FORMATS, SNIPPET_MS } from './anime.js'
 import { registerTutorial, inTutorial } from './tutorial.js'
 
 // Anime Clue Drop without sockets or real timers: scheduled clocks run when a test calls fire(), and the clock is
@@ -12,10 +12,10 @@ Date.now = () => now
 afterEach(() => { now += 1 })
 process.on('exit', () => { Date.now = realNow })
 
-function harness({ random = () => 0 } = {}) {
+function harness({ random = () => 0, foodFor } = {}) {
   const games = new Map(), timers = {}
   const api = createAnimeGames({
-    io: { sockets: { sockets: new Map() } }, games, emitGame: () => {}, cancelLeave: () => {}, random,
+    io: { sockets: { sockets: new Map() } }, games, emitGame: () => {}, cancelLeave: () => {}, random, foodFor,
     schedule: (game, name, ms, fn, kind = name) => { assert.ok(api.TIMERS?.[kind], `the ${name} clock has no TIMERS.${kind}`); encodeRoom(game); timers[name] = { ms, fn, kind } },
     clearGameTimers: () => { for (const name in timers) delete timers[name] },
   })
@@ -42,6 +42,11 @@ const SHOW = {
 const OTHER = { ...SHOW, id: '1535', title: 'Death Note', names: ['Death Note'], characters: ['Light Yagami', 'L Lawliet', 'Ryuk', 'Misa Amane'].map(face), description: '' }
 const clip = (name, song) => ({ url: `https://a.animethemes.moe/${name}.ogg`, song })
 const CLIPS = { ...SHOW, audio: { op: clip('Naruto-OP1', 'R★O★C★K★S'), ed: clip('Naruto-ED1', 'Wind') } }
+const img = (name) => `https://64.media.tumblr.com/abc123/${name}.jpg`
+const FOOD_POSTS = [
+  { images: [img('ramen1'), img('ramen2')], dish: 'Ichiraku Ramen', link: 'https://anime-food-daily-postings.tumblr.com/post/1/anime-naruto-food-ramen' },
+  { images: [img('onigiri')], dish: '', link: 'https://anime-food-daily-postings.tumblr.com/post/2/anime-naruto' },
+]
 const choices = (show = SHOW) => ({ choices: [{ category: 'Shounen', show }, { category: '2000s', show: OTHER }, { category: 'Action', show }] })
 function newGame(h, { players = 3, start = true, rounds = 2, ...config } = {}) {
   const game = h.api.makeGame('ABCDEF', { rounds: Array.from({ length: rounds }, () => choices()), practice: choices(), ...config })
@@ -294,6 +299,46 @@ describe('the host', () => {
     assert.ok(!game.round.wheel.includes('intro') && !game.round.wheel.includes('outro'))
     assert.equal(h.api.publicGame(game).clips, false)
     assert.equal(h.api.clipFor(game), null)
+  })
+  test('a Food round: pictures one by one, the dish last, the blog credited, and no post links before the answer', () => {
+    // Faces, description, songs, food repeat to six wedges; 0.55 lands on the fourth (food).
+    const h = harness({ random: () => 0.55, foodFor: (show) => (show.names.some((n) => foodKey(n) === 'naruto') ? FOOD_POSTS : []) })
+    const game = newGame(h, { rounds: 1 })
+    assert.equal(game.rounds[0][0].show.food.length, 3, 'the server added the pictures when the game was made')
+    assert.equal(game.rounds[0][1].show.food.length, 0, 'Death Note has none')
+    send(h, game, game.round.picker, 'anime:pick', { index: 0 })
+    assert.equal(game.round.format, 'food')
+    h.fire(); h.fire()
+    const seen = []
+    for (let i = 0; i < FORMATS.food.steps.length; i++) {
+      const clue = h.api.publicGame(game).round.clue, json = JSON.stringify(h.api.publicGame(game))
+      for (const word of ['Naruto', 'naruto', '/post/']) assert.ok(!json.includes(word), word)
+      seen.push([clue.pictures.length, clue.dish])
+      assert.equal(clue.credit, 'anime-food-daily-postings')
+      if (i < FORMATS.food.steps.length - 1) h.fire('animeStep')
+    }
+    assert.deepEqual(seen, [[1, null], [2, null], [3, null], [3, 'Ichiraku Ramen']])
+    assert.equal(h.api.publicGame(game).round.clue.extra.year, 2002)
+    h.api.hostAction(game, 'next', {})
+    const food = h.api.publicGame(game).round.answer.food
+    assert.equal(food.length, 3)
+    assert.ok(food.every((p) => p.link.startsWith('https://anime-food-daily-postings.tumblr.com/post/')))
+  })
+  test('Food pictures come from the server only, and the setup can turn them off', () => {
+    const forged = { ...SHOW, food: [{ image: 'https://64.media.tumblr.com/forged.jpg', dish: 'x', link: 'x' }] }
+    const h = harness({ foodFor: () => [] }), game = newGame(h, { rounds: 1, start: false })
+    game.config.rounds[0][0].show.food.length === 0 || assert.fail('a forged picture got in')
+    assert.ok(!formatsFor(h.api.makeGame('ABCDEG', { rounds: [{ choices: [{ category: 'x', show: forged }] }] }).rounds[0][0].show).includes('food'))
+    const off = harness({ foodFor: () => FOOD_POSTS }).api.makeGame('ABCDEH', { rounds: [choices()], food: false })
+    assert.equal(off.rounds[0][0].show.food.length, 0)
+    assert.equal(off.config.food, false)
+  })
+  test('pickFood: one picture from each post before any second ones, Tumblr images only', () => {
+    const posts = [{ images: [img('a1'), img('a2'), img('a3')], dish: 'A', link: 'https://anime-food-daily-postings.tumblr.com/post/1' }, { images: [img('b1')], dish: '', link: '' }, { images: ['https://evil.example/c.jpg'], dish: 'C' }]
+    const out = pickFood(posts, () => 0)
+    assert.deepEqual(out.map((p) => p.image.match(/(\w+)\.jpg$/)[1]), ['a1', 'b1', 'a2'])
+    assert.equal(out[1].link, 'https://anime-food-daily-postings.tumblr.com/', 'a post without a link credits the blog')
+    assert.deepEqual(pickFood([], () => 0), [])
   })
   test('every format has steps', () => {
     for (const format of Object.values(FORMATS)) assert.equal(format.steps[0], 0)

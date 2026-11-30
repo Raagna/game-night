@@ -16,6 +16,7 @@ body:has(.ac), body:has(.ac-setup), .ac, .ac-setup {
   --ac-cyan: #4fd6e8;
   --ac-sun: #ffd34d;
   --ac-dim: #a9a2cf;
+  --ac-tangerine: #ff9a3c;
   --ac-font: "Barlow Condensed", "Arial Narrow", sans-serif;
   --ac-body: "Barlow Semi Condensed", "Barlow Condensed", "Arial Narrow", sans-serif;
   --board: var(--ac-night);
@@ -136,6 +137,7 @@ body:has(.ac), body:has(.ac-setup) {
 .ac-wedge.is-songs { fill: var(--ac-cyan); }
 .ac-wedge.is-intro { fill: var(--ac-sun); }
 .ac-wedge.is-outro { fill: var(--ac-dim); }
+.ac-wedge.is-food { fill: var(--ac-tangerine); }
 .ac-wedge-text { font: 800 11px var(--ac-font); letter-spacing: 0.06em; fill: var(--ac-ink); }
 .ac-peg { fill: var(--ac-sun); }
 .ac-pointer { fill: var(--ac-sun); stroke: var(--ac-ink); stroke-width: 2.5; }
@@ -183,6 +185,23 @@ body:has(.ac), body:has(.ac-setup) {
 .ac-now-playing { grid-column: 1 / -1; margin: 18px 0 0; display: grid; gap: 2px; }
 .ac-now-playing small { font: 800 0.95rem var(--ac-font); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ac-red); }
 .ac-now-playing b { font: 800 clamp(1.4rem, 2.6vw, 2.2rem)/1.05 var(--ac-font); }
+/* Food: up to three screenshots side by side, each slammed in like a face, then the dish's name on an ink tab. */
+.ac-food { display: grid; gap: 16px; justify-items: center; width: 100%; }
+.ac-food-pics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 16px; width: 100%; }
+.ac-food-pics.is-1 { --n: 1; max-width: 62%; }
+.ac-food-pics.is-2 { --n: 2; max-width: 84%; }
+.ac-food-pics li { aspect-ratio: 16 / 9; border: 3px solid var(--ac-ink); background: var(--ac-cream-2); overflow: hidden; display: grid; place-items: center; position: relative; }
+.ac-food-pics li img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ac-food-pics li span { font: 800 3rem var(--ac-font); color: rgb(14 12 28 / 0.25); }
+.ac-food-pics li small { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 8px; background: var(--ac-ink); color: var(--ac-cream); font: 700 0.95rem/1.15 var(--ac-body); }
+@media (prefers-reduced-motion: no-preference) { .ac-food-pics li.is-in img { animation: ac-slam 380ms cubic-bezier(0.2, 1.5, 0.4, 1) both; } }
+.ac-dish { margin: 0; display: grid; gap: 2px; }
+.ac-dish small { font: 800 0.95rem var(--ac-font); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ac-red); }
+.ac-dish b { font: 800 clamp(1.8rem, 3.4vw, 3rem)/1 var(--ac-font); }
+.ac-food-credit { margin: 0; font: 600 0.95rem var(--ac-body); color: rgb(14 12 28 / 0.65); }
+.ac-food-credit a, .ac-food-credit b { color: var(--ac-ink); font-weight: 700; }
+.ac-reveal .ac-food { grid-column: 1 / -1; margin-top: 18px; }
+.ac-reveal .ac-food-pics { gap: 10px; }
 .ac-meter { position: relative; width: min(100%, 1000px); height: 46px; border: 3px solid var(--ac-ink); background: var(--ac-night-3); display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 14px; overflow: hidden; }
 .ac-meter-bar { position: absolute; inset: 0 auto 0 0; width: calc(var(--left) * 100%); background: var(--ac-red); transition: width 100ms linear; }
 .ac-meter b, .ac-meter small { position: relative; }

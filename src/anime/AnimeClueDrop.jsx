@@ -9,7 +9,7 @@ import { useSound, useEventSounds, playWinnersTune, playDing, playBuzz, playTick
 import { playPegs, pegTimes, SPIN_EASE, playBuzzIn, useClockTicks } from "../wheel/sounds";
 import { Coach } from "../Tutorial";
 import HostControls from "../HostControls";
-import { ANIME_TIMES, ANIME_PRACTICE_TIMES, FORMATS, POINTS, ROUND_COUNTS, MAX_ANSWER_LENGTH, SNIPPET_MS, cleanShow, formatsFor, pointsAt } from "../../server/anime.js";
+import { ANIME_TIMES, ANIME_PRACTICE_TIMES, FORMATS, FOOD_BLOG, POINTS, ROUND_COUNTS, MAX_ANSWER_LENGTH, SNIPPET_MS, cleanShow, foodKey, formatsFor, pointsAt } from "../../server/anime.js";
 import "./anime.css";
 
 // ---------- The pack and dealing ----------
@@ -28,6 +28,11 @@ function loadPack() {
     .catch((error) => { packRequest = null; throw error; });
   return packRequest;
 }
+// The anime the server has Food pictures for (names only; a game gets the pictures from the server when it's made).
+// None when the server has no Tumblr key or can't be reached.
+const loadFoodNames = () => fetch(`${SERVER}/anime/food`).then((r) => (r.ok ? r.json() : { names: [] })).then((body) => new Set(body.names || []), () => new Set());
+// How often a pick prefers a show with Food pictures when its category has one, so Food comes up now and then.
+const FOOD_SHARE = 0.35;
 // Easy: the 150 best-known shows. Medium: the top 500. Hard: everything past the top 150.
 export const DIFFICULTIES = {
   easy: { name: "Easy", test: (s) => s.rank <= 150, note: "The 150 best-known shows." },
@@ -54,9 +59,11 @@ function categoriesFor(pool) {
 }
 // What goes to the server for one show: only what the clues and the answer need. Without song clips, no audio links.
 const forGame = (s, clips = true) => ({ id: String(s.id), title: s.title, names: s.names, year: s.year, studio: s.studio, characters: s.characters.map(({ name, names, image }) => ({ name, names, image })), description: s.description?.text || "", songs: s.songs || {}, audio: clips ? s.audio || {} : {} });
-// Three categories a round, none from the round before, each with a show this screen hasn't played if it can.
-export function dealRounds(pool, count, played = new Set(), clips = true) {
+// Three categories a round, none from the round before, each with a show this screen hasn't played if it can (and
+// now and then one with Food pictures).
+export function dealRounds(pool, count, played = new Set(), clips = true, foodNames = new Set(), random = Math.random) {
   const usable = pool.filter((s) => formatsFor(cleanShow(forGame(s, clips))).length);
+  const hasFood = new Map(usable.map((s) => [s.id, [s.title, ...(s.names || [])].some((n) => foodNames.has(foodKey(n)))]));
   const categories = categoriesFor(usable), used = new Set(), rounds = [];
   let last = [];
   for (let r = 0; r < count; r++) {
@@ -64,7 +71,8 @@ export function dealRounds(pool, count, played = new Set(), clips = true) {
     for (const category of shuffle(categories)) {
       if (choices.length === 3) break;
       if (last.includes(category.name)) continue;
-      const candidates = shuffle(usable.filter((s) => category.test(s) && !used.has(s.id))).sort((a, b) => played.has(String(a.id)) - played.has(String(b.id)));
+      const preferFood = foodNames.size > 0 && random() < FOOD_SHARE;
+      const candidates = shuffle(usable.filter((s) => category.test(s) && !used.has(s.id))).sort((a, b) => played.has(String(a.id)) - played.has(String(b.id)) || (preferFood ? hasFood.get(b.id) - hasFood.get(a.id) : 0));
       if (!candidates.length) continue;
       used.add(candidates[0].id);
       choices.push({ category: category.name, show: forGame(candidates[0], clips) });
@@ -77,8 +85,8 @@ export function dealRounds(pool, count, played = new Set(), clips = true) {
 const poolFor = (pack, difficulty, ecchi) => pack.shows.filter((s) => DIFFICULTIES[difficulty].test(s) && (ecchi || !s.ecchi));
 // The practice round: easy shows that have a wall of faces.
 const dealPractice = (pack) => dealRounds(pack.shows.filter((s) => s.rank <= 150 && !s.ecchi && s.characters.length >= 4), 1)[0];
-function dealGame({ pack, difficulty, ecchi, rounds, clips = true }) {
-  const dealt = dealRounds(poolFor(pack, difficulty, ecchi), rounds, readPlayed(), clips);
+function dealGame({ pack, difficulty, ecchi, rounds, clips = true, foodNames = new Set() }) {
+  const dealt = dealRounds(poolFor(pack, difficulty, ecchi), rounds, readPlayed(), clips, foodNames);
   rememberPlayed(dealt.flatMap((r) => r.choices.map((c) => c.show.id)));
   return dealt;
 }
@@ -321,6 +329,31 @@ function Clip({ round, playing }) {
     </div>
   );
 }
+// Food: the pictures so far (empty frames for the ones still to come), then the dish's name. The blog is credited the
+// whole time; its posts are linked with the answer.
+function Food({ clue, answer = null }) {
+  const pictures = answer ? answer.food : clue.pictures.map((image) => ({ image })), total = answer ? answer.food.length : clue.total;
+  return (
+    <div className="ac-food">
+      <ol className={`ac-food-pics is-${total}`} aria-label="Food pictures">
+        {Array.from({ length: total }, (_, i) => {
+          const pic = pictures[i];
+          return (
+            <li key={i} className={pic ? "is-in" : "is-waiting"}>
+              {pic ? <img src={pic.image} alt={answer && pic.dish ? pic.dish : `Food picture ${i + 1}`} referrerPolicy="no-referrer" loading="eager" /> : <span aria-hidden="true">?</span>}
+              {answer && pic.dish && <small>{pic.dish}</small>}
+            </li>
+          );
+        })}
+      </ol>
+      {!answer && clue.dish && <p className="ac-dish"><small>The dish</small><b>{clue.dish}</b></p>}
+      {!answer && clue.extra && <p className="ac-extra">{[clue.extra.year, clue.extra.studio].filter(Boolean).join(" · ")}</p>}
+      {answer
+        ? <p className="ac-food-credit">Pictures via <a href={FOOD_BLOG.url} target="_blank" rel="noreferrer">{FOOD_BLOG.name}</a> on Tumblr{answer.food.map((pic, i) => <React.Fragment key={i}>{i === 0 ? ": " : ", "}<a href={pic.link} target="_blank" rel="noreferrer">post {i + 1}</a></React.Fragment>)}</p>
+        : <p className="ac-food-credit">Pictures via <b>{FOOD_BLOG.name}</b> on Tumblr</p>}
+    </div>
+  );
+}
 function ClueStage({ game, playing }) {
   const round = game.round, clue = round.clue || {};
   return (
@@ -330,6 +363,7 @@ function ClueStage({ game, playing }) {
       {round.format === "description" && <p className="ac-description">{clue.description}</p>}
       {round.format === "songs" && <Songs clue={clue} />}
       {(round.format === "intro" || round.format === "outro") && <Clip round={round} playing={playing} />}
+      {round.format === "food" && clue.pictures && <Food clue={clue} />}
     </div>
   );
 }
@@ -369,6 +403,7 @@ function AnswerStage({ game, onAction }) {
         {round.format === "faces" && <Faces answer={answer} />}
         {round.format === "songs" && <Songs clue={{ songs: [answer.songs.op, answer.songs.ed].filter(Boolean) }} />}
         {round.format === "description" && <p className="ac-description is-small">{answer.description}</p>}
+        {round.format === "food" && answer.food?.length > 0 && <Food answer={answer} />}
         {answer.clip && <p className="ac-now-playing"><small>{answer.clip.kind === "op" ? "Opening" : "Ending"}</small><b>“{answer.clip.song || answer.songs?.[answer.clip.kind]?.title}”</b></p>}
       </div>
       <div className="ac-results">
@@ -510,19 +545,23 @@ export function AnimeSetup({ onCreate }) {
     [rounds, setRounds] = useState(ROUND_COUNTS.includes(saved.rounds) ? saved.rounds : 10),
     [ecchi, setEcchi] = useState(!!saved.ecchi),
     [clips, setClips] = useState(saved.clips !== false),
+    [food, setFood] = useState(saved.food !== false),
+    [foodNames, setFoodNames] = useState(null),
     [hostless, setHostless] = useState(false),
     [practice, setPractice] = useState(true),
     [pack, setPack] = useState(null),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false);
-  useEffect(() => { loadPack().then(setPack, (e) => setNotice(e.message)); }, []);
-  useEffect(() => saveSettings({ difficulty, rounds, ecchi, clips }), [difficulty, rounds, ecchi, clips]);
+  useEffect(() => { loadPack().then(setPack, (e) => setNotice(e.message)); loadFoodNames().then(setFoodNames); }, []);
+  useEffect(() => saveSettings({ difficulty, rounds, ecchi, clips, food }), [difficulty, rounds, ecchi, clips, food]);
+  const foodReady = foodNames?.size > 0, foodOn = food && foodReady;
   const pool = pack ? poolFor(pack, difficulty, ecchi) : [];
+  const foodShows = foodReady ? pool.filter((s) => [s.title, ...(s.names || [])].some((n) => foodNames.has(foodKey(n)))).length : 0;
   const start = () => {
     if (!pack) return;
     setNotice(""); setBusy(true);
-    const dealt = dealGame({ pack, difficulty, ecchi, rounds, clips });
-    onCreate({ game: "anime", rounds: dealt, practice: practice ? dealPractice(pack) : null, difficulty, hostless, tutorial: practice, clips }, (e) => { setBusy(false); setNotice(e); });
+    const dealt = dealGame({ pack, difficulty, ecchi, rounds, clips, foodNames: foodOn ? foodNames : new Set() });
+    onCreate({ game: "anime", rounds: dealt, practice: practice ? dealPractice(pack) : null, difficulty, hostless, tutorial: practice, clips, food: foodOn }, (e) => { setBusy(false); setNotice(e); });
   };
   return (
     <main className="setup ac-setup">
@@ -563,14 +602,18 @@ export function AnimeSetup({ onCreate }) {
             <input type="checkbox" checked={clips} onChange={(e) => setClips(e.target.checked)} />
             <span><b>Song clips</b><small>Adds Intros and Outros to the wheel: the TV plays a show’s opening or ending, a longer bit each time. The songs stream from AnimeThemes, so the TV needs the internet and its sound on.</small></span>
           </label>
+          <label className="game-mode">
+            <input type="checkbox" checked={foodOn} disabled={!foodReady} onChange={(e) => setFood(e.target.checked)} />
+            <span><b>Food pictures</b><small>{foodReady ? `Adds Food to the wheel for shows that ${FOOD_BLOG.name} on Tumblr has posted food from (${foodShows} of the shows in play): a screenshot of the food, one more each step, then the dish’s name.` : foodNames ? "Not available right now: the game server has no Food pictures (it needs a Tumblr API key)." : "Checking for Food pictures…"}</small></span>
+          </label>
         </section>
-        <p className="ac-formats">Formats on the wheel: <b>Faces</b> (a wall of characters, least known first), <b>Descriptions</b> (one vague line) and <b>Theme Songs</b> (the opening and ending song names). Song clips, Food and Scenes are still to come.</p>
+        <p className="ac-formats">Formats on the wheel: <b>Faces</b> (a wall of characters, least known first), <b>Descriptions</b> (one vague line), <b>Theme Songs</b> (the opening and ending song names), and with the options above <b>Intros</b>, <b>Outros</b> and <b>Food</b>. Scenes are still to come.</p>
         <div className="ac-final-row">
           <p className="ac-summary">{rounds} rounds · {DIFFICULTIES[difficulty].name} · 1 to 10 players</p>
           <button className="primary" disabled={busy || !pack} onClick={start}>{busy ? "Creating…" : pack ? "Create lobby" : "Loading shows…"}</button>
         </div>
         {notice && <p className="notice" role="alert">{notice}</p>}
-        <p className="ac-credit">Shows, characters and pictures from <a href="https://anilist.co" target="_blank" rel="noreferrer">AniList</a> (pictures load from AniList while you play); song names from <a href="https://anisongdb.com" target="_blank" rel="noreferrer">AnisongDB</a>.{pack ? ` Pack built ${pack.built}.` : ""}</p>
+        <p className="ac-credit">Shows, characters and pictures from <a href="https://anilist.co" target="_blank" rel="noreferrer">AniList</a> (pictures load from AniList while you play); song names from <a href="https://anisongdb.com" target="_blank" rel="noreferrer">AnisongDB</a>; song clips from <a href="https://animethemes.moe" target="_blank" rel="noreferrer">AnimeThemes</a>; food pictures from <a href={FOOD_BLOG.url} target="_blank" rel="noreferrer">{FOOD_BLOG.name}</a> on Tumblr.{pack ? ` Pack built ${pack.built}.` : ""}</p>
       </section>
     </main>
   );

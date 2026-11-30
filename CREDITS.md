@@ -158,7 +158,7 @@ Its rounded type is **Fredoka**, copyright 2016 The Fredoka Project Authors (htt
 bundled from the `@fontsource/fredoka` npm package and licensed under the
 [SIL Open Font License 1.1](https://openfontlicense.org/).
 
-## Anime Clue Drop shows, characters and songs
+## Anime Clue Drop shows, characters, songs and food
 
 The shows, their other titles, genres, tags and popularity, and their characters (names, roles and picture links)
 come from the [AniList](https://anilist.co) API, used for free and non-commercially under its terms. The character
@@ -167,7 +167,12 @@ pictures belong to their studios and rights holders: the pack only links to them
 [AnisongDB](https://anisongdb.com). The song clips (Intros and Outros) play the openings' and endings' audio from
 [AnimeThemes](https://animethemes.moe), found through its GraphQL API: the songs belong to their artists, labels and
 studios, the pack only links to them on AnimeThemes' audio server (`a.animethemes.moe`), and the TV streams them during
-a game. Anime Clue Drop is not affiliated with AniList, AnisongDB or AnimeThemes.
+a game. The Food pictures are screenshots collected by the Tumblr blog
+[anime-food-daily-postings](https://anime-food-daily-postings.tumblr.com), read through the Tumblr API under its
+[API License Agreement](https://www.tumblr.com/docs/en/api_agreement): the screenshots belong to their studios, the TV
+loads them from Tumblr's image server (`64.media.tumblr.com`) and credits the blog, the answer links each post, and
+nothing is kept for more than two days. Anime Clue Drop is not affiliated with AniList, AnisongDB, AnimeThemes, Tumblr
+or that blog.
 
 The one-line descriptions in `scripts/anime-descriptions.json` were written for this project. The logo is drawn in SVG,
 and the sounds are the house sounds synthesized in the browser.

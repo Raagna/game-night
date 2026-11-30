@@ -14,7 +14,8 @@ import { createBudgetGames } from './budget.js'
 import { createHerringGames } from './herring.js'
 import { createPinDropGames } from './pindrop.js'
 import { createMindsGames } from './greatminds.js'
-import { createAnimeGames } from './anime.js'
+import { createAnimeGames, FOOD_BLOG } from './anime.js'
+import { createFoodSource } from './food.js'
 import { createPopulousGames } from './populous.js'
 import { createDeepCutGames } from './deepcut.js'
 import { repeatHostTap } from './taps.js'
@@ -127,7 +128,9 @@ const budget = createBudgetGames({ io, games, emitGame, schedule, clearGameTimer
 const herring = createHerringGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
 const pindrop = createPinDropGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
 const minds = createMindsGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
-const anime = createAnimeGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
+// Anime Clue Drop's Food pictures, read from Tumblr when there's a key (server/food.js).
+const food = createFoodSource({ apiKey: process.env.TUMBLR_API_KEY })
+const anime = createAnimeGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave, foodFor: food.postsFor })
 const populous = createPopulousGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
 const deepcut = createDeepCutGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
 // Each module provides { MAX_PLAYERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, register },
@@ -679,6 +682,13 @@ app.get('/anime/clip/:code/:seq', (req, res) => {
   if (!url || String(game.round.spinSeq) !== req.params.seq) return res.status(404).end()
   res.redirect(302, url)
 })
+// The anime names that have Food pictures, so the setup can deal some of those shows. No pictures or links here:
+// a game gets those from the server when it's made.
+app.get('/anime/food', (_, res) => {
+  res.set('Access-Control-Allow-Origin', '*')
+  res.set('Cache-Control', 'no-store')
+  res.json({ names: food.names(), blog: FOOD_BLOG.name })
+})
 // When the host screen runs on localhost, phones can't reach "localhost". The host page asks for this
 // computer's Wi-Fi/LAN address so the join QR code points somewhere a phone on the same network can open.
 // Only for a server on the home network: on the hosted server (Render sets RENDER; NODE_ENV=production elsewhere)
@@ -702,3 +712,4 @@ app.get('/import/jeopardylabs', async (req, res) => {
 // PORT=0 takes any free port (the tests do this); the line below says which.
 const PORT = process.env.PORT ? Number(process.env.PORT) : 3001
 httpServer.listen(PORT, () => console.log(`Game Night server listening on http://localhost:${httpServer.address().port}`))
+food.start()
