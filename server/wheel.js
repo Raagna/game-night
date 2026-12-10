@@ -373,7 +373,7 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
       // landed: the wedge the last spin stopped on; wildChance: the value a Wild Card would call a second consonant at.
       landed: null, wildChance: null, express: false, gift: null, prizePuzzle: null, mysteryTenK: null, mysteryFlipped: false,
     }
-    event(game, 'round', { segment: game.segmentIndex, type: segment.type })
+    event(game, 'round', { segment: game.segmentIndex, kind: segment.type })
     if (segment.type === 'tossup' || segment.type === 'tiebreak') startTossup(game, segment)
     else startMainRound(game, segment)
     sendSecret(game)
@@ -884,7 +884,7 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
       landed: null, wildChance: null, express: false, gift: null, prizePuzzle: null, mysteryTenK: null, mysteryFlipped: false,
       practice: { stage: 'spin', bad: null },
     }
-    event(game, 'round', { segment: -1, type: 'practice' })
+    event(game, 'round', { segment: -1, kind: 'practice' })
     giveControl(game, firstPresent(game, 0))
     sendSecret(game)
   }

@@ -319,6 +319,13 @@ test('a wrong toss-up solve locks that contestant out and the tiles keep coming'
   assert.ok(game.contestants.every((c) => c.total === 0))
 })
 
+test('every segment, toss-ups included, starts with a round event, so the screens drop the last one’s news', () => {
+  const h = harness(), game = newGame(h, { tutorial: true, hostless: true, segments: [{ type: 'tossup', text: 'Go fish', value: 1000 }, { type: 'round', text: 'Hello world' }] })
+  assert.deepEqual([game.lastEvent.type, game.lastEvent.kind], ['round', 'practice'])
+  h.api.endTutorial(game)
+  assert.deepEqual([game.lastEvent.type, game.lastEvent.kind], ['round', 'tossup'])
+})
+
 test('a toss-up nobody buzzes on ends with one letter left', () => {
   const h = harness(), game = newGame(h, { segments: [tossup('Bob ate'), round('Paper clip')] })
   for (let i = 0; i < 5; i++) h.fire()
