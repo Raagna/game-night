@@ -123,6 +123,15 @@ describe('answers and points', () => {
 })
 
 describe('a round', () => {
+  test('the game can end while a category is being picked, before there is a show', () => {
+    for (const action of ['endGame', 'skip']) {
+      const h = harness(), game = newGame(h, { rounds: 1 })
+      assert.equal(game.round.phase, 'pick')
+      h.api.hostAction(game, action, {})
+      assert.equal(game.status, 'complete')
+      assert.equal(h.api.publicGame(game).round.answer, null, action)
+    }
+  })
   test('kicking a player doesn’t skip the next picker', () => {
     const h = harness(), game = newGame(h, { players: 4, rounds: 6 }), pickers = [game.round.picker]
     const next = () => { h.api.hostAction(game, 'skip', {}); pickers.push(game.round.picker) }

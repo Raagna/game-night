@@ -216,7 +216,8 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
     return round.phase === 'answer' ? answerClip(round)?.url || null : null
   }
   function publicRound(game) {
-    const round = game.round, revealed = round.phase === 'answer' || game.status === 'complete'
+    // A game ended early may have stopped at the pick, before the round had a show to reveal.
+    const round = game.round, revealed = !!round.show && (round.phase === 'answer' || game.status === 'complete')
     const statuses = Object.fromEntries(Object.entries(round.players).map(([id, p]) => [id, { state: p.state, ms: p.ms ?? null, points: p.points ?? null, ...(revealed ? { guess: p.guess ?? null } : {}), ...(p.state === 'typing' ? { until: p.until } : {}) }]))
     return {
       phase: round.phase, deadline: round.deadline, picker: round.picker, category: round.category,
