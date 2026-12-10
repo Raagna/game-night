@@ -343,7 +343,8 @@ const SPIN_AIM = "Teams of two, a three when odd";
 const teamTag = (game) => (team) => <span className="tt-team-num" aria-hidden="true">{teamNumber(game, team)}</span>;
 function Lobby({ game, onAction }) {
   const ready = game.teams.some((team) => teamReady(game, team));
-  const nextTeam = (team) => { const i = game.teams.indexOf(team); return game.teams[i + 1]?.id || "new"; };
+  // From the last team: a new one, or back to the first for someone already on their own.
+  const nextTeam = (team) => { const i = game.teams.indexOf(team); return game.teams[i + 1]?.id || (team.members.length > 1 ? "new" : game.teams[0].id); };
   const solo = game.teams.find((team) => team.members.length < 2);
   return (
     <div className="lobby tt-lobby">
