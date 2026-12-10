@@ -107,7 +107,7 @@ const JEOPARTY_COACH = {
   answer: {
     tv: ({ game, name }) => game.hostless ? `${name(game.answeringPlayerId || game.buzzedPlayer)} buzzed in and has 10 seconds to type a response. “What is…” is optional.` : `${name(game.answeringPlayerId || game.buzzedPlayer)} buzzed in and answers out loud. The host rules on it.`,
     controller: ({ game, name }) => `${name(game.answeringPlayerId || game.buzzedPlayer)} buzzed in. Tap Correct or Incorrect: in a real round that adds or takes away the clue’s value.`,
-    phone: ({ game, me, name }) => (game.answeringPlayerId || game.buzzedPlayer) === me ? (game.hostless ? "Type your response. You don’t need “What is…”, and a small typo is fine." : "Say your response out loud. The host rules Correct or Incorrect.") : `${name(game.answeringPlayerId || game.buzzedPlayer)} is answering. If they miss, the buzzers open again for everyone else.`,
+    phone: ({ game, me, name }) => (game.answeringPlayerId || game.buzzedPlayer) === me ? (game.hostless ? "Type your response. You don’t need “What is…”, and a small typo is fine." : "Say your response out loud. The host rules Correct or Incorrect.") : `${name(game.answeringPlayerId || game.buzzedPlayer)} is answering. ${game.activeQuestion?.dailyDouble ? "On a Daily Double, nobody else gets a turn." : "If they miss, the buzzers open again for everyone else."}`,
   },
   wager: {
     tv: ({ game, name }) => `A Daily Double! Only ${name(game.activeQuestion?.dailyPlayerId)} plays it, and first they wager: $5 up to their score, or up to $${dailyMax(game)} if that’s more.`,
