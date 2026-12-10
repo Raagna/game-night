@@ -212,6 +212,44 @@ describe('players who drop out of a hostless game', { concurrency: true }, () =>
     await buzzAndAnswer(game, third, `answer${index}`)
     assert.equal(scoreOf(host.state, third), THREE.clues[index].value)
   })
+  const kick = (game, playerId) => game.host.emit('host:action', { code: game.code, action: 'kickPlayer', payload: { playerId } })
+  test('the player who picked a clue drops for good: its buzzers stay open for the others', async () => {
+    const game = await setup(THREE), { host, turn } = game
+    await openClue(game); game.players[turn].close()
+    await until(host, (s) => s.turnPlayerId !== turn, 25000)
+    assert.equal(host.state.buzzerOpen, true)
+    assert.equal(host.state.answeringPlayerId, null, 'nobody is made to answer')
+  })
+  test('the answering player is kicked: the buzzers open again', async () => {
+    const game = await setup(THREE), { host, turn } = game
+    await openClue(game); await until(host, (s) => s.buzzerOpen)
+    say(game, turn, 'player:buzz'); await until(host, (s) => s.answeringPlayerId === turn)
+    kick(game, turn); await until(host, (s) => s.players.length === 2)
+    assert.equal(host.state.answeringPlayerId, null)
+    assert.equal(host.state.buzzerOpen, true)
+    assert.ok(host.state.clueDeadline > Date.now(), 'the clue’s clock runs again')
+  })
+  test('the only player is kicked while answering: the clue closes by itself', async () => {
+    const game = await setup({ ...THREE, names: ['Ana'] }), { host, turn } = game
+    await openClue(game); await until(host, (s) => s.buzzerOpen)
+    say(game, turn, 'player:buzz'); await until(host, (s) => s.answeringPlayerId === turn)
+    kick(game, turn); await until(host, (s) => !s.activeQuestion, 8000)
+  })
+  test('the Daily Double player is gone before the answer comes down: the game goes back to the board', async () => {
+    const game = await setup(THREE), { host, turn } = game
+    await dailyDouble(game, 500); await answerDailyDouble(game, 'nope'); await until(host, (s) => s.reveal)
+    kick(game, turn); await until(host, (s) => s.players.length === 2)
+    await until(host, (s) => !s.activeQuestion, 8000)
+    assert.ok(game.players[host.state.turnPlayerId] && host.state.turnPlayerId !== turn, 'someone still here has the pick')
+  })
+  test('the Daily Double player is gone after wagering: the next one wagers before any buzzer opens', async () => {
+    const game = await setup(THREE), { host, turn } = game
+    await dailyDouble(game, 500); kick(game, turn)
+    const state = await until(host, (s) => s.activeQuestion.dailyPlayerId !== turn)
+    assert.equal(state.activeQuestion.dailyReady, false)
+    await sleep(11000)
+    assert.equal(host.state.buzzerOpen, false)
+  })
 })
 
 test('a submit to a clue that isn’t open changes nothing', async () => {

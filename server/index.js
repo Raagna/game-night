@@ -57,6 +57,7 @@ const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const roomCode = () => Array.from({ length: 6 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('')
 const clone = (x) => JSON.parse(JSON.stringify(x))
 const connectedPlayers = (game) => [...game.players.values()].filter((player) => player.socketId)
+// The next pick goes to the lowest score in the room. It never touches a clue that's still being played.
 function assignLowestConnected(game) {
   const players = connectedPlayers(game)
   if (!players.length) return null
@@ -64,10 +65,6 @@ function assignLowestConnected(game) {
   const choices = players.filter((player) => player.score === low)
   const player = choices[Math.floor(Math.random() * choices.length)]
   game.turnPlayerId = player.id
-  game.answeringPlayerId = game.activeQuestion ? player.id : null
-  game.buzzedPlayer = null
-  game.buzzerOpen = false
-  if (game.activeQuestion) game.activeQuestion.canPass = true
   return player
 }
 
@@ -308,22 +305,26 @@ function checkSkip(game) {
   game.answeringPlayerId=null; game.buzzedPlayer=null
   revealThenReturn(game,'reveal',true); return true
 }
-// Runs once a disconnected player has stayed away past the grace period: hand off anything the game is waiting on them for.
+// Runs once a disconnected player has stayed away past the grace period.
 function playerLeft(game, pid) {
   const player=game.players.get(pid)
   if (!player || player.socketId) return
-  const active=game.activeQuestion
-  const wasAnswering=game.answeringPlayerId===pid || game.buzzedPlayer===pid
-  const wasDailyOwner=active?.dailyDouble && active.dailyPlayerId===pid
-  if (wasDailyOwner) {
-    const replacement=assignLowestConnected(game)
-    if (replacement) { active.dailyPlayerId=replacement.id; active.dailyReady=false; active.dailyWager=null; game.answeringPlayerId=null; game.buzzedPlayer=null; game.buzzerOpen=false; game.clueDeadline=null; game.answerDeadline=null; clearGameTimers(game) }
-  } else if (wasAnswering && active) {
-    cancelTimer(game,'answer')
-    game.answeringPlayerId=null; game.buzzedPlayer=null; game.answerDeadline=null
-    if (connectedPlayers(game).length) resumeBuzzersAfterIncorrect(game)
-  } else if (game.turnPlayerId === pid) assignLowestConnected(game)
+  handOff(game, pid)
   if (!checkSkip(game)) emitGame(game)
+}
+// Hands on anything the game is waiting on this player for (they stayed away, or were kicked): a Daily Double goes to
+// the lowest score, as does the next pick, and an open answer goes back to the buzzers. While an answer is up there's
+// only the pick to hand on, since the reveal's own clock takes the game back to the board.
+function handOff(game, pid) {
+  const active=game.reveal ? null : game.activeQuestion
+  if (active?.dailyDouble && active.dailyPlayerId===pid) {
+    const replacement=assignLowestConnected(game)
+    if (replacement) { clearGameTimers(game); clearHolds(game, true); active.dailyPlayerId=replacement.id; active.dailyReady=false; active.dailyWager=null; game.answeringPlayerId=null; game.buzzedPlayer=null; game.buzzerOpen=false; game.preBuzzDeadline=null; game.clueDeadline=null; game.answerDeadline=null }
+  } else if (active && (game.answeringPlayerId===pid || game.buzzedPlayer===pid)) {
+    cancelTimer(game,'answer'); clearHolds(game)
+    game.answeringPlayerId=null; game.buzzedPlayer=null; game.answerDeadline=null
+    if (everyoneOut(game)) revealThenReturn(game,'reveal',true); else resumeBuzzersAfterIncorrect(game)
+  } else if (game.turnPlayerId===pid) assignLowestConnected(game)
 }
 const text = (value, max = 500) => String(value ?? '').trim().slice(0, max)
 // Custom boards come from the browser, so keep only well-formed rounds of 1–6 categories with 1–6 clues each.
@@ -587,7 +588,7 @@ io.on('connection', (socket) => {
     if (action === 'timeoutClue' && game.activeQuestion && !game.activeQuestion.final) { revealThenReturn(game,'reveal',true); return }
     if (action === 'adjustScore') { const p=game.players.get(payload.playerId), amount=Math.trunc(Number(payload.amount)); if(p && Number.isFinite(amount) && amount) p.score+=amount }
     if (action === 'renamePlayer') { const p=game.players.get(payload.playerId), name=String(payload.name || '').trim().slice(0,20); if(p && name) p.name=name }
-    if (action === 'kickPlayer') { const p=game.players.get(payload.playerId); if(p) { cancelLeave(game.code, p.id); const playerSocket=io.sockets.sockets.get(p.socketId); playerSocket?.leave(game.code); playerSocket?.emit('player:kicked'); const wasControlling=game.turnPlayerId===p.id || game.answeringPlayerId===p.id || game.buzzedPlayer===p.id; const dailyOwner=game.activeQuestion?.dailyPlayerId===p.id; game.players.delete(p.id); if(game.fm?.phase==='playing' && game.fm.playerIds[game.fm.turn]===p.id) endFastMoneyTurn(game); const replacement=(wasControlling || dailyOwner) ? assignLowestConnected(game) : null; if(dailyOwner && replacement) { game.activeQuestion.dailyPlayerId=replacement.id; game.activeQuestion.dailyReady=false; game.activeQuestion.dailyWager=null; game.buzzerOpen=false }; if(checkSkip(game)) return; if(skipCarried(game)) return leaveTutorial(game) } }
+    if (action === 'kickPlayer') { const p=game.players.get(payload.playerId); if(p) { cancelLeave(game.code, p.id); const playerSocket=io.sockets.sockets.get(p.socketId); playerSocket?.leave(game.code); playerSocket?.emit('player:kicked'); game.players.delete(p.id); if(game.fm?.phase==='playing' && game.fm.playerIds[game.fm.turn]===p.id) endFastMoneyTurn(game); handOff(game, p.id); if(checkSkip(game)) return; if(skipCarried(game)) return leaveTutorial(game) } }
     if (action === 'final') { endRounds(game); return }
     if (action === 'finalStop' && game.status === 'final' && !game.finalTimeUp) { revealFinal(game); return }
     if (action === 'reveal' && game.status === 'final') { if(game.reveal) game.reveal=false; else if(game.finalTimeUp && allFinalResponsesRevealed(game)) game.reveal=true }
