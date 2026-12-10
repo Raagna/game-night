@@ -128,7 +128,9 @@ const points = (value) => (value || 0).toLocaleString("en-US");
 const price = (game, cents) => formatPrice(cents, game.country);
 // "$4.99", "4,99", "1234" → cents.
 export function parseMoney(value) {
-  const clean = String(value || "").replace(/[$\s,]|[A-Z]{2}\$/gi, "");
+  const typed = String(value || "").replace(/[A-Z]{2}\$|[$\s]/gi, "");
+  // A comma before the last one or two digits is a decimal comma; any other separates thousands.
+  const clean = /,\d{1,2}$/.test(typed) ? typed.replace(/[.,](?=.*,)/g, "").replace(",", ".") : typed.replace(/,/g, "");
   if (!/^\d*\.?\d{0,2}$/.test(clean) || !/\d/.test(clean)) return null;
   return Math.round(parseFloat(clean) * 100);
 }
