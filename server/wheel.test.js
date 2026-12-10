@@ -247,6 +247,15 @@ test('a player leaving on their turn passes control; kicking in the lobby remove
   assert.equal(lobby.players.get('p3').contestant, 1)
 })
 
+test('Play again leaves out the podium of a player kicked during the game', () => {
+  const h = harness(), game = newGame(h, { players: 3 })
+  h.api.hostAction(game, 'kickPlayer', { playerId: 'p2' })
+  assert.deepEqual(game.contestants.map((c) => c.name), ['Ann', 'Bo', 'Cy'], 'mid-game, their score stays on the board')
+  h.api.hostAction(game, 'replay', {})
+  assert.deepEqual(game.contestants.map((c) => c.name), ['Ann', 'Cy'])
+  assert.equal(game.players.get('p3').contestant, 1)
+})
+
 test('every phone away: the turn waits, and goes to whoever comes back', () => {
   const h = harness(), game = newGame(h, { hostless: true, puzzles: [{ text: 'Hello world' }, { text: 'Blue moon' }] })
   const here = (id, on) => { game.players.get(id).socketId = on ? `s-${id}` : null }

@@ -980,10 +980,12 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
     game.players.delete(player.id)
     // Before a solo game starts their podium goes too; once it's running, their score stays on the board.
     // Team podiums stay put.
-    if (game.status === 'lobby' && !isTeams(game) && !members(game, player.contestant).length) {
-      game.contestants.splice(player.contestant, 1)
-      for (const other of game.players.values()) if (other.contestant > player.contestant) other.contestant--
-    } else handOff(game, player.id)
+    if (game.status === 'lobby' && !isTeams(game) && !members(game, player.contestant).length) dropPodium(game, player.contestant)
+    else handOff(game, player.id)
+  }
+  const dropPodium = (game, contestant) => {
+    game.contestants.splice(contestant, 1)
+    for (const other of game.players.values()) if (other.contestant > contestant) other.contestant--
   }
 
   // ---------- Undo (host) ----------
@@ -1074,6 +1076,8 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
       leaveTutorial(game); game.config.tutorial = false
       Object.assign(game, freshPlay(game.config), { status: 'lobby', lastEvent: null })
       game.contestants.forEach((contestant, i) => { game.contestants[i] = freshContestant(contestant.name) })
+      // Back in the lobby, so the podium of anyone kicked during the game goes, as it would have before the start.
+      if (!isTeams(game)) for (let i = game.contestants.length - 1; i >= 0; i--) if (!members(game, i).length) dropPodium(game, i)
     }
     emitGame(game)
   }
