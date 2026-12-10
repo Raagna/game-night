@@ -172,9 +172,8 @@ function MonitorWall({ words, label }) {
         <li key={i} className={`tt-monitor is-${word.status}`} style={{ "--n": Math.max(5, ...String(word.text || "").split(" ").map((w) => w.length)) }}>
           <span className="tt-screen">
             {word.text ? <span className="tt-screen-word" key={word.text}>{word.text}</span> : <span className="tt-screen-idle">?</span>}
-            {word.status === "got" ? <span className="tt-screen-mark"><Check /></span> : word.status === "foul" ? <span className="tt-screen-mark"><XIcon /></span> : null}
           </span>
-          <span className="tt-monitor-foot"><span className="tt-monitor-num">{i + 1}</span>{STATUS[word.status] ? <em>{STATUS[word.status]}</em> : <em className="sr-only">Not yet</em>}</span>
+          <span className="tt-monitor-foot"><span className="tt-monitor-num">{i + 1}</span>{word.status === "got" ? <span className="tt-screen-mark"><Check /></span> : word.status === "foul" ? <span className="tt-screen-mark"><XIcon /></span> : null}{STATUS[word.status] ? <em>{STATUS[word.status]}</em> : <em className="sr-only">Not yet</em>}</span>
         </li>
       ))}
     </ol>

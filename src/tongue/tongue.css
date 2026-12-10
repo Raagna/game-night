@@ -465,8 +465,8 @@ body:has(main.tt) .back-to-settings.is-controller { color: var(--steel); }
   color: var(--tt-amber); text-shadow: 0 0 0.3em rgb(255 178 46 / 0.55);
   animation: tt-power 420ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
-.tt-screen-mark { position: absolute; z-index: 1; top: 8px; right: 10px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--tt-amber); color: #1a1000; }
-.tt-screen-mark svg { width: 17px; height: 17px; }
+.tt-screen-mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--tt-amber); color: #1a1000; }
+.tt-screen-mark svg { width: 15px; height: 15px; }
 .tt-monitor-foot { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 26px; }
 .tt-monitor-num { display: grid; place-items: center; min-width: 26px; height: 22px; padding: 0 6px; border-radius: 4px; background: linear-gradient(180deg, #c9d3e8, #8292b5); color: #0a1640; font: 700 0.95rem/1 var(--flap-font); }
 .tt-monitor-foot em { font: 700 0.92rem var(--flap-font); font-style: normal; letter-spacing: 0.16em; text-transform: uppercase; color: var(--steel); }
