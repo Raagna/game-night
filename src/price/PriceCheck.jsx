@@ -696,10 +696,12 @@ export function PriceSetup({ onCreate }) {
   useEffect(() => {
     let live = true;
     setPack(null); setDeal(null); setError("");
-    loadPack(country).then((loaded) => { if (!live) return; setPack(loaded); setDeal(dealGame(length, loaded.items, country)); }, (e) => live && setError(e.message));
+    loadPack(country).then((loaded) => { if (!live) return; setPack(loaded); }, (e) => live && setError(e.message));
     return () => { live = false; };
   }, [country]);
-  const chooseLength = (id) => { setLength(id); saveSetting(LENGTH_KEY, id); if (pack) setDeal(dealGame(id, pack.items, country)); };
+  // Dealt from the length showing now, which may have been chosen while the pack was still loading.
+  useEffect(() => { if (pack) setDeal(dealGame(length, pack.items, country)); }, [pack, length]);
+  const chooseLength = (id) => { setLength(id); saveSetting(LENGTH_KEY, id); };
   const chooseCountry = (id) => { if (id === country) return; setCountry(id); saveSetting(COUNTRY_KEY, id); };
   const start = () => {
     setNotice(""); setBusy(true);
