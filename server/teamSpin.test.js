@@ -170,6 +170,21 @@ test('someone joining mid-spin goes on the wheel; closing the spinner places any
   assert.ok(game.teams.every((t) => t.members.length))
 })
 
+test('more players joining mid-spin get more teams of two, not one ever bigger team', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const h = harness('tongue', seed), game = newGame(h, 'tongue', { players: 2 })
+    h.host(game, 'spinStart')
+    assert.equal(game.teams.length, 1)
+    const late = (id) => { const player = { id, name: id, score: 0, socketId: id }; game.players.set(id, player); h.api.playerJoined(game, player) }
+    late('l0'); late('l1'); h.host(game, 'spinNext'); h.tick(SPIN_MS); h.host(game, 'spinNext'); h.tick(SPIN_MS)
+    late('l2'); h.host(game, 'addName', { name: 'Grandma' })
+    h.host(game, 'spinAll')
+    assert.deepEqual(game.teams.map((team) => team.members.length), [2, 2, 2])
+    assert.ok(game.teams.every((team) => phones(game, team).length >= 1), `seed ${seed}`)
+    assert.equal(everyone(game).length, 6)
+  }
+})
+
 test('teams lock when the game starts', () => {
   for (const kind of ['tongue', 'budget']) {
     const h = harness(kind), game = newGame(h, kind, { players: 4, hostless: true })

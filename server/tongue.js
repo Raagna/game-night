@@ -83,7 +83,7 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
   const spinner = createTeamSpin({
     teamCount: (game, players, phones) => Math.max(1, Math.min(Math.floor(players / 2), phones)),
     resetTeams: (game, count) => { game.teams = []; game.teamSeq = 0; return Array.from({ length: count }, () => newTeam(game)) },
-    join: pairUp, maxPlayers: MAX_PLAYERS, random, now,
+    addTeam: newTeam, join: pairUp, maxPlayers: MAX_PLAYERS, random, now,
   })
   const playerJoined = (game, player) => spinner.playerJoined(game, player)
 
