@@ -216,7 +216,8 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
     return round.phase === 'answer' ? answerClip(round)?.url || null : null
   }
   function publicRound(game) {
-    const round = game.round, revealed = round.phase === 'answer' || game.status === 'complete'
+    // A game ended early may have stopped at the pick, before the round had a show to reveal.
+    const round = game.round, revealed = !!round.show && (round.phase === 'answer' || game.status === 'complete')
     const statuses = Object.fromEntries(Object.entries(round.players).map(([id, p]) => [id, { state: p.state, ms: p.ms ?? null, points: p.points ?? null, ...(revealed ? { guess: p.guess ?? null } : {}), ...(p.state === 'typing' ? { until: p.until } : {}) }]))
     return {
       phase: round.phase, deadline: round.deadline, picker: round.picker, category: round.category,
@@ -487,6 +488,8 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
         cancelLeave(game.code, player.id)
         const socket = io.sockets.sockets.get(player.socketId)
         socket?.leave(game.code); socket?.emit('player:kicked')
+        // Everyone after them moves up a place, and so does the turn to pick.
+        if ([...game.players.keys()].indexOf(player.id) < game.pickTurn) game.pickTurn--
         game.players.delete(player.id)
         if (game.status === 'playing') checkDone(game)
         if (skipCarried(game)) return endTutorial(game)
@@ -504,7 +507,8 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
   }
 
   function register(socket) {
-    const on = (name, handle) => socket.on(name, ({ code, playerId, ...payload } = {}, ack) => {
+    const on = (name, handle) => socket.on(name, (data, ack) => {
+      const { code, playerId, ...payload } = data ?? {} // a null payload mustn't throw
       const game = animeGame(code)
       if (!isLive(game, playerId, socket)) return ack?.({ ok: false, error: 'You’re not in this game.' })
       const result = handle(game, playerId, payload)

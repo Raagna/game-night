@@ -1,5 +1,5 @@
 // Fib or Fact screens: host setup, the shared TV display, players' phones, the host controller and the final scores.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { socket, ClueTimer } from "../shared";
 import { LobbyJoin, JoinCorner, Departures } from "../JoinQR";
 import { BackToHub } from "../Hub";
@@ -99,6 +99,8 @@ const names = (game, ids) => {
 };
 const points = (value) => (value || 0).toLocaleString();
 const ranked = (game) => [...game.players].sort((a, b) => b.score - a.score);
+// Players on the same score share a place.
+const placeOf = (game, player) => 1 + game.players.filter((other) => other.score > player.score).length;
 const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || "th"}`;
 const clearPlayerSession = () => ["playerId", "rejoinKey", "gameCode", "playerName"].forEach((key) => sessionStorage.removeItem(key));
 // Each choice on the board has a letter, like a gate.
@@ -573,7 +575,10 @@ function FibForm({ game, playerId }) {
 }
 
 function VoteList({ game, playerId }) {
-  const round = game.round, mine = readMine(game), vote = (optionId) => socket.emit("fib:vote", { code: game.code, playerId, optionId });
+  const round = game.round, mine = readMine(game), opened = useRef(Date.now());
+  // The last fib in brings up the choices right under the writer's thumb, so taps are ignored for a moment: a double tap
+  // on "Lock in my fib" mustn't cast their vote.
+  const vote = (optionId) => { if (Date.now() - opened.current > 700) socket.emit("fib:vote", { code: game.code, playerId, optionId }); };
   if (round.voted.includes(playerId)) return <p className="player-status">Vote locked in. Eyes on the TV!</p>;
   return (
     <div className="fib-vote">
@@ -597,7 +602,8 @@ function VoteList({ game, playerId }) {
 
 // How this clue went for this player, once the scores are up.
 function MyResult({ game, playerId }) {
-  const award = game.round.awards?.[playerId], place = ranked(game).findIndex((player) => player.id === playerId) + 1;
+  const award = game.round.awards?.[playerId], me = game.players.find((player) => player.id === playerId);
+  const tied = game.players.some((player) => player !== me && player.score === me?.score);
   // In the practice these are the points they would have won: nothing scores.
   const lines = [], real = game.tutorial ? " in a real game" : "";
   if (award?.fact) lines.push(`You found the fact: +${points(award.fact)}${real}`);
@@ -606,7 +612,7 @@ function MyResult({ game, playerId }) {
   return (
     <div className="fib-my-result">
       {lines.map((line) => <p key={line} className="player-status">{line}</p>)}
-      {!game.tutorial && <p className="muted">You’re in {ordinal(place)} place.</p>}
+      {!game.tutorial && me && <p className="muted">You’re {tied ? "tied for" : "in"} {ordinal(placeOf(game, me))} place.</p>}
     </div>
   );
 }
@@ -742,8 +748,8 @@ export function FibEnd({ game, host, display, onAction }) {
       {display && <SoundToggle />}
       <FibLogo />
       <h1 className="fib-winner">{!standings.length ? "Game over" : tie ? "It’s a tie!" : <><span>{standings[0].name}</span> wins!</>}</h1>
-      <ol className="podium">{top.map((p, i) => <li className={`place place-${i + 1}`} key={p.id}><span className="rank">{i + 1}</span><b>{p.name}</b><Flap className="money" text={points(p.score)} intro /></li>)}</ol>
-      {rest.length > 0 && <ol className="remaining-players" start="4">{rest.map((p) => <li key={p.id}><span>{p.name}</span><Money value={points(p.score)} /></li>)}</ol>}
+      <ol className="podium">{top.map((p) => <li className={`place place-${placeOf(game, p)}`} key={p.id}><span className="rank">{placeOf(game, p)}</span><b>{p.name}</b><Flap className="money" text={points(p.score)} intro /></li>)}</ol>
+      {rest.length > 0 && <ol className="remaining-players" start="4">{rest.map((p) => <li key={p.id} style={{ counterSet: `rank ${placeOf(game, p)}` }}><span>{p.name}</span><Money value={points(p.score)} /></li>)}</ol>}
       {host ? (
         <div className="sv-end-buttons">
           <button className="primary" disabled={busy} onClick={playAgain}>{busy ? "Dealing clues…" : "Play again with new clues"}</button>

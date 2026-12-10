@@ -123,6 +123,23 @@ describe('answers and points', () => {
 })
 
 describe('a round', () => {
+  test('the game can end while a category is being picked, before there is a show', () => {
+    for (const action of ['endGame', 'skip']) {
+      const h = harness(), game = newGame(h, { rounds: 1 })
+      assert.equal(game.round.phase, 'pick')
+      h.api.hostAction(game, action, {})
+      assert.equal(game.status, 'complete')
+      assert.equal(h.api.publicGame(game).round.answer, null, action)
+    }
+  })
+  test('kicking a player doesn’t skip the next picker', () => {
+    const h = harness(), game = newGame(h, { players: 4, rounds: 6 }), pickers = [game.round.picker]
+    const next = () => { h.api.hostAction(game, 'skip', {}); pickers.push(game.round.picker) }
+    next()
+    h.api.hostAction(game, 'kickPlayer', { playerId: 'p0' })
+    next(); next(); next()
+    assert.deepEqual(pickers, ['p0', 'p1', 'p2', 'p3', 'p1'])
+  })
   test('the pickers take turns, and a pick that runs out goes to chance', () => {
     const h = harness(), game = newGame(h)
     assert.equal(game.round.picker, 'p0')
@@ -358,4 +375,11 @@ describe('the host', () => {
   test('every format has steps', () => {
     for (const format of Object.values(FORMATS)) assert.equal(format.steps[0], 0)
   })
+})
+
+test('a phone event with a null or missing payload is ignored, not thrown', () => {
+  const h = harness(), game = newGame(h), handlers = new Map()
+  h.api.register({ id: 's0', data: {}, emit() {}, on: (event, fn) => handlers.set(event, fn) })
+  assert.ok(handlers.size > 0)
+  for (const [event, fn] of handlers) for (const payload of [null, undefined, 'text']) assert.doesNotThrow(() => fn(payload, () => {}), `${event} ${payload}`)
 })

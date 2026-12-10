@@ -532,7 +532,9 @@ function MergePicker({ game, playerId }) {
   );
 }
 function MyRound({ game, playerId }) {
-  const round = game.round, mine = groupOf(round, playerId), sent = (() => { try { return sessionStorage.getItem(answerKey(game)); } catch { return null; } })();
+  const round = game.round, mine = groupOf(round, playerId), 
+    // Only this round's: the saved text may be from an earlier game in the same room.
+    sent = round.answered.includes(playerId) ? (() => { try { return sessionStorage.getItem(answerKey(game)); } catch { return null; } })() : null;
   if (round.phase === "answer") {
     if (!round.answered.includes(playerId)) return <AnswerForm key={answerKey(game)} game={game} playerId={playerId} />;
     return <div className="gm-locked"><Check /><p>Locked in{sent ? <>: <b>{sent}</b></> : ""}</p><small>{round.answered.length} of {game.players.filter((p) => p.connected).length} in. Waiting for the others…</small></div>;

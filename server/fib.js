@@ -157,12 +157,21 @@ export function createFibGames({ io, games, emitGame, schedule, clearGameTimers,
     else if (round.phase === 'scores') nextClue(game)
   }
 
+  // Players take turns choosing, in the order they joined, skipping phones that are away. The turn is a place among all
+  // the players, not just the connected ones, so someone dropping out or coming back doesn't shuffle whose turn is next.
+  function nextChooser(game) {
+    const players = [...game.players.values()]
+    for (let i = 0; i < players.length; i++) {
+      const at = (game.pickTurn + i) % players.length
+      if (players[at].socketId) { game.pickTurn = (at + 1) % players.length; return players[at] }
+    }
+    return null
+  }
   function startClue(game) {
     const choices = inTutorial(game) ? PRACTICE_CHOICES : game.prompts[game.index]
     game.round = { phase: 'pick', deadline: null, chooserId: null, choices, clue: null, fibs: {}, removed: {}, options: [], votes: {}, reveal: [], step: -1, awards: null }
     event(game, 'clue', { index: game.index })
-    // Players take turns choosing, in the order they joined.
-    const live = connected(game), chooser = choices.length > 1 && live.length ? live[game.pickTurn++ % live.length] : null
+    const chooser = choices.length > 1 ? nextChooser(game) : null
     if (!chooser) return pick(game, 0)
     game.round.chooserId = chooser.id
     setPhase(game, 'pick')
@@ -316,6 +325,8 @@ export function createFibGames({ io, games, emitGame, schedule, clearGameTimers,
         cancelLeave(game.code, player.id)
         const socket = io.sockets.sockets.get(player.socketId)
         socket?.leave(game.code); socket?.emit('player:kicked')
+        // Everyone after them moves up a place, and so does the turn to choose.
+        if ([...game.players.keys()].indexOf(player.id) < game.pickTurn) game.pickTurn--
         game.players.delete(player.id)
         handOff(game, player.id)
         // One fewer player can carry a vote to skip the practice.
@@ -346,19 +357,22 @@ export function createFibGames({ io, games, emitGame, schedule, clearGameTimers,
   }
 
   function register(socket) {
-    socket.on('fib:pick', ({ code, playerId, choice } = {}) => {
+    socket.on('fib:pick', (data) => {
+      const { code, playerId, choice } = data ?? {} // a null payload mustn't throw
       const game = fibGame(code)
       if (!isLive(game, playerId, socket) || game.status !== 'playing' || game.round?.phase !== 'pick' || game.round.chooserId !== playerId) return
       pick(game, Math.trunc(Number(choice)) || 0); emitGame(game)
     })
-    socket.on('fib:write', ({ code, playerId, fib } = {}, ack) => {
+    socket.on('fib:write', (data, ack) => {
+      const { code, playerId, fib } = data ?? {} // a null payload mustn't throw
       const game = fibGame(code)
       if (!isLive(game, playerId, socket)) return ack?.({ ok: false, error: 'You’re not in this game.' })
       const result = submitFib(game, playerId, fib)
       ack?.(result)
       if (result.ok) emitGame(game)
     })
-    socket.on('fib:vote', ({ code, playerId, optionId } = {}) => {
+    socket.on('fib:vote', (data) => {
+      const { code, playerId, optionId } = data ?? {} // a null payload mustn't throw
       const game = fibGame(code)
       if (!isLive(game, playerId, socket) || !game.round) return
       castVote(game, playerId, String(optionId)); emitGame(game)

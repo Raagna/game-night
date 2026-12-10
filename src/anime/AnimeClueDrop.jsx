@@ -201,14 +201,14 @@ function JoinCorner({ code }) {
 // last step and the answer let it play on. The sound switch mutes it like every other sound.
 function useClip(game) {
   const round = game.round, seq = game.status === "playing" ? round?.clipSeq ?? null : null, [muted] = useSound();
-  const audio = useRef(null), [playing, setPlaying] = useState(false);
+  const audio = useRef(null), [playing, setPlaying] = useState(false), [failed, setFailed] = useState(false);
   useEffect(() => {
     if (seq == null) return;
     const a = new Audio(`${SERVER}/anime/clip/${game.code}/${seq}`);
     a.preload = "auto"; a.volume = 0.85; a.muted = muted; audio.current = a;
-    const on = () => setPlaying(true), off = () => setPlaying(false);
-    a.addEventListener("playing", on); a.addEventListener("pause", off); a.addEventListener("ended", off);
-    return () => { a.pause(); a.removeAttribute("src"); a.load(); audio.current = null; setPlaying(false); };
+    const on = () => setPlaying(true), off = () => setPlaying(false), fail = () => setFailed(true);
+    a.addEventListener("playing", on); a.addEventListener("pause", off); a.addEventListener("ended", off); a.addEventListener("error", fail);
+    return () => { a.removeEventListener("error", fail); setFailed(false); a.pause(); a.removeAttribute("src"); a.load(); audio.current = null; setPlaying(false); };
   }, [game.code, seq]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (audio.current) audio.current.muted = muted; }, [muted, seq]);
   const phase = round?.phase, step = round?.step, snippetMs = round?.clue?.snippetMs ?? null;
@@ -225,7 +225,7 @@ function useClip(game) {
     }
     return () => { clearTimeout(stop); a.removeEventListener("playing", startTimer); };
   }, [seq, phase, step, snippetMs]);
-  return playing;
+  return { playing, failed };
 }
 function useTvSounds(game) {
   useEventSounds(game, (e) => {
@@ -291,6 +291,12 @@ function PointsMeter({ game }) {
     </div>
   );
 }
+// A picture from another site: if it doesn't load, its frame says so instead of showing the browser's broken image.
+function Picture({ src, alt }) {
+  const [failed, setFailed] = useState(null);
+  if (failed === src) return <em className="ac-no-picture">Didn’t load</em>;
+  return <img src={src} alt={alt} referrerPolicy="no-referrer" loading="eager" onError={() => setFailed(src)} />;
+}
 function Faces({ clue, answer = null }) {
   const faces = answer ? answer.faces : clue.faces.map((image) => ({ image })), total = answer ? answer.faces.length : clue.total;
   return (
@@ -299,7 +305,7 @@ function Faces({ clue, answer = null }) {
         const face = faces[i];
         return (
           <li key={i} className={face ? "is-in" : "is-waiting"}>
-            {face ? <img src={face.image} alt={answer ? face.name : `Face ${i + 1}`} referrerPolicy="no-referrer" loading="eager" /> : <span aria-hidden="true">?</span>}
+            {face ? <Picture src={face.image} alt={answer ? face.name : `Face ${i + 1}`} /> : <span aria-hidden="true">?</span>}
             {answer && <small>{face.name}</small>}
           </li>
         );
@@ -316,7 +322,7 @@ function Songs({ clue }) {
     </div>
   );
 }
-function Clip({ round, playing }) {
+function Clip({ round, playing, failed }) {
   const steps = FORMATS[round.format].steps.length, clue = round.clue || {};
   return (
     <div className={`ac-clip${playing ? " is-playing" : ""}`}>
@@ -325,6 +331,7 @@ function Clip({ round, playing }) {
       <ol className="ac-clip-steps" aria-label="Snippets">
         {SNIPPET_MS.slice(0, steps).map((ms, i) => <li key={i} className={i < round.step ? "is-done" : i === round.step ? "is-now" : ""}>{ms ? `${ms / 1000} s` : "Full song"}</li>)}
       </ol>
+      {failed && <p className="ac-clip-failed" role="status">This song didn’t load. Press Skip on your phones to move on.</p>}
       {clue.extra && <p className="ac-extra">{[clue.extra.year, clue.extra.studio].filter(Boolean).join(" · ")}</p>}
     </div>
   );
@@ -340,7 +347,7 @@ function Food({ clue, answer = null }) {
           const pic = pictures[i];
           return (
             <li key={i} className={pic ? "is-in" : "is-waiting"}>
-              {pic ? <img src={pic.image} alt={answer && pic.dish ? pic.dish : `Food picture ${i + 1}`} referrerPolicy="no-referrer" loading="eager" /> : <span aria-hidden="true">?</span>}
+              {pic ? <Picture src={pic.image} alt={answer && pic.dish ? pic.dish : `Food picture ${i + 1}`} /> : <span aria-hidden="true">?</span>}
               {answer && pic.dish && <small>{pic.dish}</small>}
             </li>
           );
@@ -354,7 +361,7 @@ function Food({ clue, answer = null }) {
     </div>
   );
 }
-function ClueStage({ game, playing }) {
+function ClueStage({ game, clip }) {
   const round = game.round, clue = round.clue || {};
   return (
     <div className={`ac-panel ac-clue is-${round.format}`}>
@@ -362,7 +369,7 @@ function ClueStage({ game, playing }) {
       {round.format === "faces" && <Faces clue={clue} />}
       {round.format === "description" && <p className="ac-description">{clue.description}</p>}
       {round.format === "songs" && <Songs clue={clue} />}
-      {(round.format === "intro" || round.format === "outro") && <Clip round={round} playing={playing} />}
+      {(round.format === "intro" || round.format === "outro") && <Clip round={round} {...clip} />}
       {round.format === "food" && clue.pictures && <Food clue={clue} />}
     </div>
   );
@@ -399,7 +406,7 @@ function AnswerStage({ game, onAction }) {
         <p className="ac-panel-tag"><span>{round.category}</span><span>{formatName(round.format)}</span></p>
         <h2 className="ac-title">{answer.title}</h2>
         <p className="ac-meta">{[answer.year, answer.studio].filter(Boolean).join(" · ")}</p>
-        {answer.star && <figure className="ac-star"><img src={answer.star.image} alt="" referrerPolicy="no-referrer" /><figcaption>{answer.star.name}</figcaption></figure>}
+        {answer.star && <figure className="ac-star"><Picture src={answer.star.image} alt="" /><figcaption>{answer.star.name}</figcaption></figure>}
         {round.format === "faces" && <Faces answer={answer} />}
         {round.format === "songs" && <Songs clue={{ songs: [answer.songs.op, answer.songs.ed].filter(Boolean) }} />}
         {round.format === "description" && <p className="ac-description is-small">{answer.description}</p>}
@@ -502,7 +509,7 @@ const TV_TITLES = { pick: "Pick a category", spin: "Spin the format", countdown:
 export function AnimeDisplay({ game, onAction }) {
   const round = game.round, playing = game.status !== "lobby" && round;
   useTvSounds(game);
-  const clipPlaying = useClip(game);
+  const clip = useClip(game);
   useClockTicks(round?.phase === "pick" ? round.deadline : null, game.serverNow);
   return (
     <main className={`display ac ac-tv is-${round?.phase || "lobby"}`}>
@@ -520,7 +527,7 @@ export function AnimeDisplay({ game, onAction }) {
             {round.phase === "pick" && <PickStage game={game} />}
             {round.phase === "spin" && <div className="ac-spin"><p className="ac-callout">Category: <b>{round.category}</b></p><FormatWheel round={round} onTv /></div>}
             {round.phase === "countdown" && <div className="ac-spin"><p className="ac-callout"><b>{round.category}</b> · {formatName(round.format)}</p><Countdown game={game} /></div>}
-            {round.phase === "clue" && <><ClueStage game={game} playing={clipPlaying} /><PointsMeter game={game} /><Statuses game={game} /></>}
+            {round.phase === "clue" && <><ClueStage game={game} clip={clip} /><PointsMeter game={game} /><Statuses game={game} /></>}
             {round.phase === "answer" && <AnswerStage game={game} onAction={onAction} />}
           </div>
           <Scoreboard game={game} />
@@ -748,7 +755,7 @@ function Breakdown({ game, only }) {
           <tbody>
             {history.map((round, i) => (
               <tr key={i}>
-                <th scope="row"><b>{round.title}</b><small>{round.category} · {formatName(round.format)}{round.skipped ? " · skipped" : ""}</small></th>
+                <th scope="row"><b>{round.title}</b><small>{round.category} · {formatName(round.format)}{round.skipped && !Object.values(round.players).some((p) => p.state === "right") ? " · skipped" : ""}</small></th>
                 {players.map((p) => { const mine = round.players[p.id]; return <td key={p.id} className={`is-${mine?.state || "none"}`}>{mine?.points != null ? signed(mine.points) : "–"}{round.picker === p.id && <small> picked</small>}</td>; })}
               </tr>
             ))}
@@ -761,17 +768,17 @@ function Breakdown({ game, only }) {
 export function AnimeEnd({ game, host, display, onAction, playerId }) {
   const standings = ranked(game), best = standings[0]?.score, winners = standings.filter((p) => p.score === best && standings.length);
   const title = !standings.length ? "Game over" : winners.length > 1 ? "It’s a tie!" : `${winners[0].name} wins!`;
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
   useEffect(() => {
     const finished = game.events?.findLast((e) => e.type === "complete");
     if (display && finished && game.serverNow - finished.at < 15000) return playWinnersTune();
   }, [display]);
   const replay = () => {
-    setBusy(true);
-    loadPack().then((pack) => {
+    setBusy(true); setError("");
+    Promise.all([loadPack(), game.food ? loadFoodNames() : new Set()]).then(([pack, foodNames]) => {
       const saved = readSettings();
-      onAction("replay", { rounds: dealGame({ pack, difficulty: game.difficulty, ecchi: !!saved.ecchi, rounds: game.roundCount, clips: game.clips !== false }), difficulty: game.difficulty, clips: game.clips !== false });
-    }).finally(() => setBusy(false));
+      onAction("replay", { rounds: dealGame({ pack, difficulty: game.difficulty, ecchi: !!saved.ecchi, rounds: game.roundCount, clips: game.clips !== false, foodNames }), difficulty: game.difficulty, clips: game.clips !== false });
+    }, (e) => setError(e.message)).finally(() => setBusy(false));
   };
   return (
     <main className={`end ac ac-end${display ? " ac-tv" : " ac-phone"}`}>
@@ -785,6 +792,7 @@ export function AnimeEnd({ game, host, display, onAction, playerId }) {
       {host ? (
         <div className="ac-end-buttons">
           <button className="primary" disabled={busy} onClick={replay}>Play again with new shows</button>
+          {error && <p className="notice" role="alert">{error}</p>}
           <a href="./" onClick={() => sessionStorage.removeItem("displayCode")}>Back to Game Night</a>
         </div>
       ) : (
