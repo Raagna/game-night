@@ -755,7 +755,7 @@ function Breakdown({ game, only }) {
           <tbody>
             {history.map((round, i) => (
               <tr key={i}>
-                <th scope="row"><b>{round.title}</b><small>{round.category} · {formatName(round.format)}{round.skipped ? " · skipped" : ""}</small></th>
+                <th scope="row"><b>{round.title}</b><small>{round.category} · {formatName(round.format)}{round.skipped && !Object.values(round.players).some((p) => p.state === "right") ? " · skipped" : ""}</small></th>
                 {players.map((p) => { const mine = round.players[p.id]; return <td key={p.id} className={`is-${mine?.state || "none"}`}>{mine?.points != null ? signed(mine.points) : "–"}{round.picker === p.id && <small> picked</small>}</td>; })}
               </tr>
             ))}
