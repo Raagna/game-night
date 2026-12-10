@@ -38,20 +38,20 @@ async function until(socket, check, ms = 15000) {
 }
 const scoreOf = (state, playerId) => state.players.find((player) => player.id === playerId).score
 
-// A started game with two players, Ana and Ben. `clues` is one category; on the first board one clue is always a
+// A started game with two players, Ana and Ben (or `names`). `clues` is one category; on the first board one clue is always a
 // Daily Double. Returns the host socket, each player's socket by id, and whose turn it is.
-async function setup({ hostless = true, clues = [{ question: 'Capital of France?', answer: 'Paris', value: 2000 }], final = null } = {}) {
+async function setup({ hostless = true, clues = [{ question: 'Capital of France?', answer: 'Paris', value: 2000 }], final = null, names = ['Ana', 'Ben'], ...config } = {}) {
   const host = await connect()
-  const created = await ask(host, 'host:create', { boards: [[{ name: 'Test', questions: clues }]], hostless, final })
-  const code = created.code, players = {}
-  for (const name of ['Ana', 'Ben']) {
+  const created = await ask(host, 'host:create', { boards: [[{ name: 'Test', questions: clues }]], hostless, final, ...config })
+  const code = created.code, players = {}, keys = {}
+  for (const name of names) {
     const socket = await connect(), joined = await ask(socket, 'player:join', { code, name })
-    players[joined.playerId] = socket
+    players[joined.playerId] = socket; keys[joined.playerId] = joined.rejoinKey
   }
   host.emit('host:action', { code, action: 'start' })
   const state = await until(host, (s) => s.status === 'playing' && s.turnPlayerId)
   const turn = state.turnPlayerId, other = Object.keys(players).find((id) => id !== turn)
-  return { host, code, players, turn, other, me: players[turn] }
+  return { host, code, players, keys, turn, other, me: players[turn] }
 }
 // The Daily Double is picked (by the player whose turn it is, or by the host in a hosted game) and they lock in a wager.
 async function dailyDouble(game, wager) {
@@ -184,6 +184,33 @@ describe('the host’s Correct / Incorrect counts once', { concurrency: true }, 
     for (let i = 0; i < 50; i++) host.emit('host:action', { code, action: 'score', payload: { playerId: turn, amount: 1 } })
     await sleep(500)
     assert.equal(scoreOf(host.state, turn), 4000)
+  })
+})
+
+// Three players, and four clues (one of them the Daily Double).
+const THREE = { names: ['Ana', 'Ben', 'Cal'], clues: Array.from({ length: 4 }, (_, i) => ({ question: `Q${i}?`, answer: `answer${i}`, value: 200 * (i + 1) })) }
+async function openClue(game, dailyDouble = false) {
+  const { host, code, turn, me } = game, index = (await until(host, (s) => s.board)).board[0].questions.findIndex((q) => q.dailyDouble === dailyDouble)
+  me.emit('player:select', { code, playerId: turn, categoryIndex: 0, questionIndex: index })
+  await until(host, (s) => s.activeQuestion)
+  return index
+}
+const say = (game, playerId, event, more = {}) => game.players[playerId].emit(event, { code: game.code, playerId, ...more })
+async function buzzAndAnswer(game, playerId, response) {
+  say(game, playerId, 'player:buzz'); await until(game.host, (s) => s.answeringPlayerId === playerId)
+  say(game, playerId, 'player:answer', { response }); await until(game.host, (s) => s.answeringPlayerId === null)
+}
+describe('players who drop out of a hostless game', { concurrency: true }, () => {
+  test('a player who missed the clue and dropped doesn’t use up somebody else’s chance at it', async () => {
+    const game = await setup(THREE), { host } = game, [first, second, third] = Object.keys(game.players)
+    const index = await openClue(game); await until(host, (s) => s.buzzerOpen)
+    await buzzAndAnswer(game, first, 'nope')
+    game.players[first].close(); await until(host, (s) => !s.players.find((p) => p.id === first).connected)
+    await buzzAndAnswer(game, second, 'nope')
+    await until(host, (s) => s.incorrectPlayerIds.length === 2)
+    assert.equal(host.state.reveal, false, 'the third player can still answer')
+    await buzzAndAnswer(game, third, `answer${index}`)
+    assert.equal(scoreOf(host.state, third), THREE.clues[index].value)
   })
 })
 
