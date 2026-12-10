@@ -270,6 +270,9 @@ body:has(.rh) .confirm h2 { font: 400 1.7rem var(--rh-display); letter-spacing: 
 .rh-lab-count { font-size: 1.4rem; min-width: 4.2em; text-align: right; }
 .rh-lab-count b { font: 700 1rem var(--rh-typed); letter-spacing: 0.08em; text-transform: uppercase; color: var(--table); }
 .rh-lab-count b::before { content: "✓ "; }
+/* On a narrow bar the note drops to a line of its own. */
+.rh-lab:has(.rh-lab-spoiled) { flex-wrap: wrap; row-gap: 6px; }
+.rh-lab-spoiled { order: 1; flex: none; padding: 3px 8px; background: var(--crimson); color: #fff; font: 700 0.8rem var(--rh-typed); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
 .rh-lab.is-small .rh-lab-cells { height: 26px; min-width: 0; }
 .rh-lab.is-small .rh-lab-count { font-size: 1.05rem; }
 

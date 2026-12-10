@@ -228,6 +228,7 @@ function LabBar({ lab, small = false }) {
       <span className="rh-lab-cells" style={{ "--n": lab.target }}>
         {Array.from({ length: lab.target }, (_, i) => <i key={i} className={i < lab.count ? (i === lab.count - 1 ? "on is-new" : "on") : ""} />)}
       </span>
+      {lab.spoiled > 0 && <span className="rh-lab-spoiled">{lab.spoiled > 1 ? `Contaminated ×${lab.spoiled}` : "Contaminated"}</span>}
       <span className="rh-lab-count">{lab.solved ? <b>Clue tomorrow</b> : <Flap text={`${lab.count}/${lab.target}`} align="right" cells={5} />}</span>
     </div>
   );

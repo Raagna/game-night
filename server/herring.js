@@ -124,7 +124,7 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
       clues: (game.clues || []).map(publicClue),
       morning: game.morning ? { ...game.morning, clue: game.morning.clue && publicClue(game.morning.clue) } : null,
       hunches: game.hunchBoard || null,
-      lab: game.lab ? { count: game.lab.count, target: game.lab.target, solved: game.lab.solved } : null,
+      lab: game.lab ? { count: game.lab.count, target: game.lab.target, solved: game.lab.solved, spoiled: Object.keys(game.lab.tainted).length } : null,
       // How many have finished tonight: a count, never who.
       night: game.phase === 'night' && game.night ? { done: liveFree(game).filter((id) => game.night.actions[id]?.hunch).length, of: liveFree(game).length } : null,
       accusations: game.accusations || {},

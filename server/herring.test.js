@@ -218,7 +218,10 @@ test('the lab: right answers fill the bar, quick or wrong ones don’t, and a fu
   assert.equal(game.lab.count, 3)
   // The killer can contaminate once a day.
   assert.equal(h.act(game, guest, 'contaminate').ok, false)
+  assert.equal(h.api.publicGame(game).lab.spoiled, 0)
   assert.equal(h.act(game, killer, 'contaminate').ok, true)
+  assert.equal(h.api.publicGame(game).lab.spoiled, 1, 'the TV says it happened, not who did it')
+  assert.ok(!JSON.stringify(h.api.publicGame(game).lab).includes(killer))
   assert.equal(game.lab.count, 0)
   assert.equal(h.act(game, killer, 'contaminate').ok, false)
   while (game.lab.count < game.lab.target) work(ids(game)[game.lab.count % 6])
