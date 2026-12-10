@@ -404,6 +404,8 @@ html:has(.wb-tv) { font-size: clamp(16px, 1.05vw, 26px); }
 .wb-mini > p span { font: 700 0.8rem var(--wb-font); letter-spacing: 0.12em; text-transform: uppercase; }
 .wb-row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; }
 .wb-row2 > .wb-btn { padding: 0 14px; }
+/* The no-no question spans the row, which would otherwise keep all of auto-fit's columns and crush Undo into one. */
+.wb-row2:has(> .wb-nono-confirm) { grid-template-columns: minmax(0, 1fr); }
 .wb-award { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 .wb-wide { width: 100%; margin-top: 18px; }
 .controller .wb-tools-row { margin-top: 14px; }
