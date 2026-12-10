@@ -626,6 +626,8 @@ export function TongueController({ game, onAction }) {
 export function TongueEnd({ game, host, display, onAction }) {
   const standings = ranked(game), top = standings.slice(0, 3), rest = standings.slice(3);
   const tie = standings.length > 1 && standings[0].score === standings[1].score;
+  // Teams on the same score share a place.
+  const place = (i) => (i > 0 && standings[i].score === standings[i - 1].score ? place(i - 1) : i + 1);
   useEffect(() => {
     const finished = game.events?.findLast((e) => e.type === "complete");
     if (display && finished && game.serverNow - finished.at < 15000) return playWinnersTune();
@@ -637,8 +639,8 @@ export function TongueEnd({ game, host, display, onAction }) {
       <h1 className="tt-winner">{!standings.length ? "Game over" : tie ? "It’s a tie!" : <><span>{standings[0].name}</span> wins!</>}</h1>
       <ol className="podium">
         {top.map((t, i) => (
-          <li className={`place place-${i + 1}`} key={t.id}>
-            <span className="rank">{i + 1}</span>
+          <li className={`place place-${place(i)}`} key={t.id}>
+            <span className="rank">{place(i)}</span>
             <span className="tt-place-name"><b>{t.name}</b><small>{pairNames(game, t)}</small></span>
             <Segments className="tt-place-score" value={t.score} digits={2} label={`${t.score} points`} />
           </li>
