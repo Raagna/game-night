@@ -84,7 +84,8 @@ body:has(.dc), body:has(.dc-setup) {
 .dc-join-corner b { font: 700 1.7rem/1 var(--dc-font); letter-spacing: 0.12em; color: var(--dc-mustard); }
 
 /* ---------- TV ---------- */
-.dc-tv { min-height: calc(100vh - 32px); padding: 22px 30px 34px; display: flex; flex-direction: column; gap: 18px; }
+/* The bottom padding keeps the source line above the rail (Sound, Back to settings) fixed along the TV's bottom edge. */
+.dc-tv { min-height: calc(100vh - 32px); padding: 22px 30px 60px; display: flex; flex-direction: column; gap: 18px; }
 .dc-tv-bar { display: flex; align-items: center; gap: 22px; }
 .dc-tv-title { flex: 1; margin: 0; font: 700 2.4rem/1.05 var(--dc-font); letter-spacing: 0.02em; }
 .dc-stage { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 26px; align-items: start; flex: 1; }
@@ -172,8 +173,9 @@ body:has(.dc), body:has(.dc-setup) {
 .dc-note { margin: 0; font-size: 1.15rem; color: var(--dc-dim); text-align: center; }
 .dc-scores { padding: 16px 18px; border-radius: 8px; background: rgb(13 10 16 / 0.55); border: 1px solid rgb(246 236 220 / 0.1); }
 .dc-scores h2 { margin: 0 0 8px; font: 700 1rem/1 var(--dc-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dc-dim); }
-.dc-scores ol { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.dc-scores ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .dc-scores li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid rgb(246 236 220 / 0.08); font-size: 1.15rem; }
+.dc-scores li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dc-scores li b { font: 700 1.3rem/1 var(--dc-font); font-variant-numeric: tabular-nums; color: var(--dc-mustard); }
 .dc-scores .is-away { opacity: 0.5; }
 .dc-source { margin: auto 0 0; font-size: 0.85rem; color: rgb(179 163 189 / 0.75); text-align: center; }
