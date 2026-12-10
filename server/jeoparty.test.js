@@ -103,6 +103,8 @@ describe('a Daily Double scores once, however often a phone submits', { concurre
     spam(game, 'Paris')
     await sleep(800)
     assert.equal(scoreOf(game.me.state, game.turn), 1000)
+    assert.equal(game.me.state.lastEvent.type, 'correct')
+    assert.equal(game.me.state.lastEvent.playerId, game.turn, 'their own phone shows the right-answer signal')
   })
   test('submits from the other player, or sent under the answering player’s id from another phone, are ignored', async () => {
     const game = await setup()
