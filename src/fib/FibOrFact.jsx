@@ -1,5 +1,5 @@
 // Fib or Fact screens: host setup, the shared TV display, players' phones, the host controller and the final scores.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { socket, ClueTimer } from "../shared";
 import { LobbyJoin, JoinCorner, Departures } from "../JoinQR";
 import { BackToHub } from "../Hub";
@@ -575,7 +575,10 @@ function FibForm({ game, playerId }) {
 }
 
 function VoteList({ game, playerId }) {
-  const round = game.round, mine = readMine(game), vote = (optionId) => socket.emit("fib:vote", { code: game.code, playerId, optionId });
+  const round = game.round, mine = readMine(game), opened = useRef(Date.now());
+  // The last fib in brings up the choices right under the writer's thumb, so taps are ignored for a moment: a double tap
+  // on "Lock in my fib" mustn't cast their vote.
+  const vote = (optionId) => { if (Date.now() - opened.current > 700) socket.emit("fib:vote", { code: game.code, playerId, optionId }); };
   if (round.voted.includes(playerId)) return <p className="player-status">Vote locked in. Eyes on the TV!</p>;
   return (
     <div className="fib-vote">
@@ -746,7 +749,7 @@ export function FibEnd({ game, host, display, onAction }) {
       <FibLogo />
       <h1 className="fib-winner">{!standings.length ? "Game over" : tie ? "It’s a tie!" : <><span>{standings[0].name}</span> wins!</>}</h1>
       <ol className="podium">{top.map((p) => <li className={`place place-${placeOf(game, p)}`} key={p.id}><span className="rank">{placeOf(game, p)}</span><b>{p.name}</b><Flap className="money" text={points(p.score)} intro /></li>)}</ol>
-      {rest.length > 0 && <ol className="remaining-players" start="4">{rest.map((p) => <li key={p.id} value={placeOf(game, p)}><span>{p.name}</span><Money value={points(p.score)} /></li>)}</ol>}
+      {rest.length > 0 && <ol className="remaining-players" start="4">{rest.map((p) => <li key={p.id} style={{ counterSet: `rank ${placeOf(game, p)}` }}><span>{p.name}</span><Money value={points(p.score)} /></li>)}</ol>}
       {host ? (
         <div className="sv-end-buttons">
           <button className="primary" disabled={busy} onClick={playAgain}>{busy ? "Dealing clues…" : "Play again with new clues"}</button>
