@@ -12,7 +12,7 @@ import "./tongue.css";
 import { Money } from "../Flap";
 import { Coach } from "../Tutorial";
 import HostControls from "../HostControls";
-import { TeamSpinner, SpinLobbyTools, RemoveName, teamReady } from "../TeamSpinner";
+import { TeamSpinner, SpinLobbyTools, RemoveName, teamReady, useLanded } from "../TeamSpinner";
 
 // ---------- Dealing the words ----------
 const WORDS_PER_TURN = 7;
@@ -536,7 +536,8 @@ function PlayerAction({ game, playerId }) {
     </div>
   );
 }
-export function TonguePlayer({ game, playerId }) {
+export function TonguePlayer({ game: current, playerId }) {
+  const game = useLanded(current);
   const player = game.players.find((p) => p.id === playerId), turn = game.turn, team = teamOfPlayer(game, playerId);
   const myMove = turn && ((turn.phase === "ready" || turn.phase === "play") && turn.clueGiverId === playerId || (turn.phase === "choose" && team?.id === turn.teamId));
   useEffect(() => { if (myMove) { try { navigator.vibrate?.(150); } catch {} } }, [myMove, turn?.phase]);

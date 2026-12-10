@@ -18,7 +18,7 @@ import { Coach } from "../Tutorial";
 import WORDS from "../tongue/words.json";
 import "./budget.css";
 import HostControls from "../HostControls";
-import { TeamSpinner, SpinLobbyTools, RemoveName, teamReady } from "../TeamSpinner";
+import { TeamSpinner, SpinLobbyTools, RemoveName, teamReady, useLanded } from "../TeamSpinner";
 
 // ---------- Dealing the words ----------
 const CARD_SIZE = 5, START_BID = 25;
@@ -698,7 +698,8 @@ function PlayerAction({ game, playerId }) {
   const { head, sub } = resultLine(game, turn);
   return <div className="wb-pad"><ResultTags turn={turn} /><p className="wb-status">{head}</p>{sub && <p className="wb-note">{sub}</p>}<WordCard marks={turn.marks} words={turn.slots} size="phone" /></div>;
 }
-export function BudgetPlayer({ game, playerId }) {
+export function BudgetPlayer({ game: current, playerId }) {
+  const game = useLanded(current);
   const player = game.players.find((p) => p.id === playerId), turn = game.turn, team = teamOfPlayer(game, playerId);
   const giver = turn && Object.values(turn.givers).includes(playerId);
   const myMove = turn && ((["peek", "bid"].includes(turn.phase) && giver) || (turn.phase === "play" && (turn.clueGiverId === playerId || (game.hostless && turn.judgeId === playerId))) || (turn.phase === "steal" && game.hostless && turn.clueGiverId === playerId));

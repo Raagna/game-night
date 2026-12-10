@@ -53,6 +53,13 @@ function useSpinView(spin) {
   return { ...view, hidden };
 }
 
+// The game as a phone should show it during a spin: a name isn't on its team until the wheel on the TV has landed on it,
+// so nobody reads the result off their own phone first.
+export function useLanded(game) {
+  const { hidden } = useSpinView(game.spin);
+  return hidden.size ? { ...game, teams: game.teams.map((team) => ({ ...team, members: team.members.filter((id) => !hidden.has(id)) })) } : game;
+}
+
 const point = (angle, radius) => [radius * Math.sin((angle * Math.PI) / 180), -radius * Math.cos((angle * Math.PI) / 180)];
 // The wheel: one wedge per name, wedge i centred i × (360 / names) degrees clockwise from the pointer at the top.
 // A spin turns it a few times round and stops with the landing name under the pointer.
