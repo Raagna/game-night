@@ -214,6 +214,20 @@ test('nobody is left on a team of their own: not the first team at the start, no
   assert.deepEqual(game.teams.map((t) => t.members), [['p2', 'p0', 'p1', 'late']], 'nobody did, so they’re on a team for the next round')
 })
 
+test('two names added by hand don’t end up as a team with no phone, which would never play', () => {
+  const h = harness(), game = newGame(h, { players: 2, start: false, hostless: true })
+  h.api.hostAction(game, 'addName', { name: 'Grandma' }); h.api.hostAction(game, 'addName', { name: 'Grandpa' })
+  h.api.hostAction(game, 'start', {})
+  const phones = (team) => team.members.filter((id) => !game.players.get(id).noPhone).length
+  assert.deepEqual(game.teams.map((team) => [team.members.length, phones(team)]), [[2, 1], [2, 1]])
+  assert.deepEqual(game.order, ['t1', 't2'], 'both teams play')
+  // With no phone to spare, they join the teams that have one.
+  const short = newGame(h, { players: 1, start: false, hostless: true })
+  for (const name of ['A', 'B', 'C']) h.api.hostAction(short, 'addName', { name })
+  h.api.hostAction(short, 'start', {})
+  assert.deepEqual(short.teams.map((team) => team.members.length), [4])
+})
+
 test('in the lobby the host can move players between teams', () => {
   const h = harness(), game = newGame(h, { start: false })
   h.api.hostAction(game, 'movePlayer', { playerId: 'p1', teamId: 't2' })

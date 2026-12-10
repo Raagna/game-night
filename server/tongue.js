@@ -157,6 +157,24 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
       game.teams = others
     }
   }
+  // At the start, a team that's all names added by hand has nobody to show the words to, and would never get a turn. It
+  // trades one of them for a phone from a team with two, or if there's none to spare, its names join the other teams.
+  function shareOutPhones(game) {
+    const isPhone = (id) => !game.players.get(id)?.noPhone, phones = (team) => team.members.filter(isPhone).length
+    for (const team of game.teams.filter((t) => !phones(t))) {
+      const donor = game.teams.findLast((t) => phones(t) > 1)
+      if (donor) {
+        const phone = donor.members.findLast(isPhone), name = team.members.at(-1)
+        donor.members[donor.members.indexOf(phone)] = name
+        team.members[team.members.indexOf(name)] = phone
+        continue
+      }
+      const others = game.teams.filter((t) => phones(t))
+      if (!others.length) return
+      for (const id of team.members) others.reduce((small, t) => (t.members.length < small.members.length ? t : small)).members.push(id)
+      game.teams = game.teams.filter((t) => t !== team)
+    }
+  }
   function startRound(game) {
     joinUpSolos(game)
     game.order = game.teams.filter((team) => playable(game, team)).map((team) => team.id)
@@ -290,6 +308,7 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
       spinner.close(game)
       tidyTeams(game)
       joinUpSolos(game)
+      shareOutPhones(game)
       if (game.teams.some((team) => playable(game, team))) {
         game.status = 'playing'; game.roundIndex = 0
         if (game.config.tutorial) { beginTutorial(game, PRACTICE_STEPS); startPractice(game) } else startRound(game)
