@@ -45,6 +45,43 @@ import { DeepCutSetup, DeepCutDisplay, DeepCutPlayer, DeepCutController, DeepCut
 // rejoinKey: this phone's private key back into its seat (the player ID alone is public; see player:join on the server).
 const PLAYER_KEYS = ["playerId", "rejoinKey", "gameCode", "playerName"];
 const clearPlayerSession = () => PLAYER_KEYS.forEach((key) => sessionStorage.removeItem(key));
+// The room is gone but the player isn't: the join screen keeps their name, so they only type the new code.
+const leaveRoomKeepName = () => { const name = sessionStorage.playerName; clearPlayerSession(); if (name) sessionStorage.playerName = name; };
+// While a game is on, ask the phone (or TV) not to lock: a locked phone drops off the game, and players who are out
+// of a round put their phones down. The lock lapses whenever the page is hidden, so it's asked for again on return.
+function useWakeLock(on) {
+  useEffect(() => {
+    if (!on || !navigator.wakeLock) return;
+    let lock = null, done = false;
+    const ask = () => {
+      if (done || lock || document.visibilityState !== "visible") return;
+      navigator.wakeLock.request("screen").then((got) => {
+        if (done) return got.release().catch(() => {});
+        lock = got; got.addEventListener("release", () => { lock = null; });
+      }).catch(() => {});
+    };
+    ask();
+    document.addEventListener("visibilitychange", ask);
+    return () => { done = true; document.removeEventListener("visibilitychange", ask); lock?.release().catch(() => {}); };
+  }, [on]);
+}
+// A screen that hits a bug while drawing shows this instead of going blank for the rest of the game. Reloading puts
+// a phone back in its seat and a TV back on its game (both are kept in sessionStorage).
+class ScreenGuard extends React.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error) { console.error(error); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <main className="join">
+        <Brand text="GAME NIGHT" />
+        <p className="player-status" role="alert">Something went wrong on this screen. Reload it to get back to the game.</p>
+        <button className="primary" onClick={() => location.reload()}>Reload</button>
+      </main>
+    );
+  }
+}
 let dailyDoubleAudio, dailyDoubleStop;
 function playDailyDouble() { try { dailyDoubleAudio ||= new Audio(`${import.meta.env.BASE_URL}audio/daily-double.mp3`); clearTimeout(dailyDoubleStop); dailyDoubleAudio.pause(); dailyDoubleAudio.currentTime=0; dailyDoubleAudio.play().catch(()=>{}); dailyDoubleStop=setTimeout(()=>{ dailyDoubleAudio.pause(); dailyDoubleAudio.currentTime=0 },4000) } catch {} }
 const byCategory = (questions) =>
@@ -1075,7 +1112,8 @@ function EndGame({ game, host, display = false }) {
   );
 }
 // ---------- Back to settings ----------
-const CLOSED_MESSAGE = "The host closed that game to change the settings. Scan the new QR code, or enter the new code to join again.";
+const CLOSED_MESSAGE = "That game was closed to change the settings. Scan the new QR code, or enter the new code to join again.";
+const KICKED_MESSAGE = "You were removed from that game. To play again, enter its code with a new name.";
 // The server closes a room nobody has played in for hours (reason "idle"; ROOM_IDLE_MS in server/index.js).
 const IDLE_MESSAGE = "That game was closed after hours without play. Ask the host to start a new one, then enter its code.";
 const closedMessage = (reason) => (reason === "idle" ? IDLE_MESSAGE : CLOSED_MESSAGE);
@@ -1180,6 +1218,7 @@ function App() {
   const gameCode = useRef(null), gameKind = useRef(null), lastFail = useRef(null), hostTaps = useRef({});
   gameCode.current = game?.code;
   gameKind.current = game ? game.kind || "jeopardy" : gameKind.current;
+  useWakeLock(!!game && game.status !== "complete");
   // The host closed the room (from this screen or the other host screen).
   const roomClosed = useRef(null);
   roomClosed.current = (reason) => {
@@ -1193,7 +1232,7 @@ function App() {
       setControllerNote(controllerClosedNote(reason));
       setGame(null);
     } else {
-      clearPlayerSession(); setPlayerId(undefined); setGame(null);
+      leaveRoomKeepName(); setPlayerId(undefined); setGame(null);
       setJoinError(closedMessage(reason));
       history.replaceState({}, "", location.pathname);
     }
@@ -1235,7 +1274,7 @@ function App() {
         if (err) return socket.disconnect().connect();
         if (r.ok && r.rejoined) { setPlayerId(r.playerId); setGame(r.game); }
         else {
-          clearPlayerSession(); setPlayerId(undefined); setGame(null);
+          leaveRoomKeepName(); setPlayerId(undefined); setGame(null);
           setJoinError(r.closed ? closedMessage(r.reason) : RESTART_MESSAGE);
         }
         setRestoring(false);
@@ -1247,7 +1286,12 @@ function App() {
       if (document.visibilityState === "hidden") return;
       if (!socket.connected) socket.connect(); else resync();
     };
-    const kicked = () => { clearPlayerSession(); location.assign("./"); };
+    // Removed from the room (Host tools' Kick or Remove): say so on the join screen, rather than going quietly home.
+    const kicked = () => {
+      clearPlayerSession(); setPlayerId(undefined); setGame(null);
+      setJoinError(KICKED_MESSAGE);
+      history.replaceState({}, "", location.pathname);
+    };
     const closed = (info) => roomClosed.current(info?.reason);
     socket.on("game:update", setGame);
     socket.on("player:kicked", kicked);
@@ -1295,7 +1339,7 @@ function App() {
   const note = host && !game && !restoring && tvNote && (
     <div className="connection-banner server-note" role="status">{tvNote}<button type="button" onClick={() => setTvNote("")}>OK</button></div>
   );
-  return <>{!game && <ServerWaking />}{note}{setupSlot}{dock}{renderScreen()}</>;
+  return <>{!game && <ServerWaking />}{note}{setupSlot}{dock}<ScreenGuard>{renderScreen()}</ScreenGuard></>;
 
   function renderScreen() {
   if (!game) {

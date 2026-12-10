@@ -62,7 +62,7 @@ export default function MyBoards({ boards, selectedId, storageOk, onSelect, onNe
                 <button type="button" className="board-pick" aria-pressed={selected} onClick={() => onSelect(selected ? null : board.id)}>
                   <span className="board-name">{board.title || "Untitled board"}</span>
                   <small>
-                    {board.rounds.length} round{board.rounds.length === 1 ? "" : "s"} ({board.rounds.map(roundShape).join(", ")}) · {stats.filled} clues
+                    {board.rounds.length} round{board.rounds.length === 1 ? "" : "s"} ({board.rounds.map(roundShape).join(", ")}) · {stats.filled} clue{stats.filled === 1 ? "" : "s"}
                     {hasFinal(board) ? " · Final" : ""}{fm ? ` · ${fm} Fast Money` : ""}
                     {board.updatedAt ? ` · saved ${formatDate(board.updatedAt)}` : ""}
                   </small>
