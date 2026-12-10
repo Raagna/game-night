@@ -1054,13 +1054,15 @@ function Join({ onJoined, initialError, presetCode = "" }) {
 }
 function EndGame({ game, host, display = false }) {
   const ranked=[...game.players].sort((a,b)=>b.score-a.score), top=ranked.slice(0,3), rest=ranked.slice(3);
+  const place=(p)=>1+ranked.filter((q)=>q.score>p.score).length; // tied scores share a place
+  const title=!ranked.length ? "Final standings" : ranked[1]?.score===ranked[0].score ? "It’s a tie!" : `${ranked[0].name} wins!`;
   return (
     <main className="end table-jeopardy">
       {display && <SoundToggle />}
       <Brand text="JEOPARTY!" />
-      <h1><Flap text={game.players.length ? `${[...game.players].sort((a, b) => b.score - a.score)[0].name} wins!` : "Final standings"} wrap intro /></h1>
-      <ol className="podium">{top.map((p,i)=><li className={`place place-${i+1}`} key={p.id}><span className="rank">{i+1}</span><b>{p.name}</b><Flap className="money" text={dollars(p.score)} intro /></li>)}</ol>
-      {rest.length>0&&<ol className="remaining-players" start="4">{rest.map((p)=><li key={p.id}><span>{p.name}</span><Money value={dollars(p.score)} /></li>)}</ol>}
+      <h1><Flap text={title} wrap intro /></h1>
+      <ol className="podium">{top.map((p)=><li className={`place place-${place(p)}`} key={p.id}><span className="rank">{place(p)}</span><b>{p.name}</b><Flap className="money" text={dollars(p.score)} intro /></li>)}</ol>
+      {rest.length>0&&<ol className="remaining-players" start="4">{rest.map((p)=><li key={p.id} style={{ counterSet: `rank ${place(p)}` }}><span>{p.name}</span><Money value={dollars(p.score)} /></li>)}</ol>}
       {host ? (
         <button className="primary" onClick={() => { sessionStorage.removeItem("displayCode"); location.assign("./"); }}>
           New game
