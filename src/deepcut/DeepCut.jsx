@@ -128,7 +128,7 @@ function Answered({ game }) {
 function Judging({ game }) {
   const items = game.round.judging || [];
   return (
-    <section className="dc-judging" aria-label="Answers not on the list">
+    <section className={`dc-judging${items.length > 4 ? " is-many" : ""}`} aria-label="Answers not on the list">
       <h3>Not on the list. Does it count?</h3>
       <ul>
         {items.map((item) => (
@@ -146,7 +146,7 @@ function Chart({ game, compact = false }) {
   if (!result) return null;
   const rows = result.rows, n = rows.length;
   return (
-    <section className={`dc-chart${compact ? " is-compact" : ""}`} aria-label="The answers, from most read to least">
+    <section className={`dc-chart${compact ? " is-compact" : n + result.wrong.length > 4 ? " is-many" : ""}`} aria-label="The answers, from most read to least">
       <ol>
         {rows.map((row, i) => (
           <li key={row.name + i} className={`${i === n - 1 && n > 1 ? "is-deepest" : ""}${row.offList ? " is-off" : ""}`} style={{ "--i": i, "--bar": barShare(row.views, result.top) }}>
