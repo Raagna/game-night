@@ -342,7 +342,10 @@ test('a frame swaps the next fact clue for one of the framed guest’s facts', (
   assert.equal(clue.framed, true)
   assert.equal(clue.value, game.case.cards[framed][clue.category])
   assert.notEqual(clue.value, game.case.crime[clue.category])
-  assert.equal(h.api.publicGame(game).clues[0].framed, undefined, 'the TV can’t tell')
+  const seen = h.api.publicGame(game)
+  assert.equal(seen.clues[0].framed, undefined, 'the TV can’t tell')
+  assert.equal(seen.morning.clue.value, clue.value)
+  assert.ok(!('framed' in seen.morning.clue), 'nor from the morning report')
 })
 
 test('a hosted game waits for the storyteller at the morning and the verdict, and the grimoire is controller-only', () => {

@@ -97,6 +97,8 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
   const rulingTurn = (game) => (game.status === 'playing' ? `${game.day}:${game.phase}${game.tutorial ? `:${game.practice?.stage || ''}` : ''}` : null)
 
   // ---------- Public view (the TV and everyone's Board tab) ----------
+  // A clue as everyone sees it: never whether the killer planted it.
+  const publicClue = ({ framed, ...clue }) => clue
   function publicGame(game) {
     if (game.tutorial) setTutorialStep(game, practiceStep(game))
     const c = game.case, done = game.status === 'complete'
@@ -119,8 +121,8 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
       statements: game.statements || {},
       // A ghost's real card is pinned up next to their statement.
       pinned: c ? Object.fromEntries((done ? Object.keys(c.cards) : out).map((id) => [id, c.cards[id]])) : {},
-      clues: (game.clues || []).map(({ framed, ...clue }) => clue),
-      morning: game.morning || null,
+      clues: (game.clues || []).map(publicClue),
+      morning: game.morning ? { ...game.morning, clue: game.morning.clue && publicClue(game.morning.clue) } : null,
       hunches: game.hunchBoard || null,
       lab: game.lab ? { count: game.lab.count, target: game.lab.target, solved: game.lab.solved } : null,
       // How many have finished tonight: a count, never who.
