@@ -96,7 +96,7 @@ body:has(.ac), body:has(.ac-setup) {
 .ac-panel-tag span + span { background: var(--ac-red); }
 
 /* ---------- TV ---------- */
-.ac-tv { display: flex; flex-direction: column; min-height: 100vh; padding: 18px 26px 78px; text-align: center; overflow: hidden; }
+.ac-tv { display: flex; flex-direction: column; padding: 18px 26px 78px; text-align: center; overflow: hidden; }
 .ac-tv-bar { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 22px; margin-bottom: 16px; }
 .ac-tv-title { margin: 0; font: 800 clamp(1.6rem, 3vw, 2.8rem)/1 var(--ac-font); text-transform: uppercase; letter-spacing: 0.03em; text-shadow: 3px 3px 0 var(--ac-ink); }
 .ac-tv-title small { display: block; font-size: 0.42em; color: var(--ac-dim); letter-spacing: 0.12em; text-shadow: none; margin-bottom: 4px; }
@@ -276,7 +276,7 @@ body:has(.ac), body:has(.ac-setup) {
 .ac-credit a { color: var(--ac-cream); }
 
 /* ---------- Phones and the controller ---------- */
-.ac-phone { max-width: 520px; margin: 0 auto; min-height: 100vh; padding: 14px 16px 30px; text-align: center; }
+.ac-phone { max-width: 520px; margin: 0 auto; padding: 14px 16px 30px; text-align: center; }
 .ac-phone-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
 .ac-phone-name { display: inline-flex; align-items: center; gap: 10px; font: 700 1.1rem var(--ac-body); }
 .ac-phone-name b { padding: 4px 10px; background: var(--ac-cream); color: var(--ac-ink); font: 800 1.15rem var(--ac-font); border-radius: 3px; }
@@ -327,7 +327,6 @@ body:has(.ac), body:has(.ac-setup) {
 
 /* ---------- End ---------- */
 .ac-end { padding: 22px 24px 40px; text-align: center; }
-.ac-end.ac-tv { min-height: 100vh; }
 .ac-winner { margin: 14px 0 18px; font: 800 clamp(2.4rem, 6vw, 5rem)/0.95 var(--ac-font); text-transform: uppercase; color: var(--ac-sun); text-shadow: 5px 5px 0 var(--ac-ink); }
 .ac-standings { list-style: none; margin: 0 auto 24px; padding: 0; display: grid; gap: 8px; max-width: 560px; }
 .ac-standings li { display: grid; grid-template-columns: 2.4em 1fr auto; align-items: center; gap: 12px; padding: 10px 16px; background: rgb(14 12 28 / 0.5); border: 2px solid var(--rule-strong); border-radius: 4px; text-align: left; }
