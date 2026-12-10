@@ -1120,7 +1120,7 @@ body:has(> #root > main.table-jeopardy) .back-to-settings.is-controller:hover { 
 .hub-board { margin-top: clamp(14px, 2.6vh, 26px); }
 /* Two columns, filled top to bottom (--half rows in the first), so the list still reads in order. */
 .hub-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px clamp(12px, 1.6vw, 24px); }
-@media (min-width: 900px) {
+@media (min-width: 960px) {
   .hub-rows { grid-auto-flow: column; grid-template-rows: repeat(var(--half), auto); grid-auto-columns: minmax(0, 1fr); }
 }
 .hub-row {
@@ -1190,6 +1190,11 @@ body:has(> #root > main.table-jeopardy) .back-to-settings.is-controller:hover { 
   .instruction-card { grid-template-columns: 1fr; }
   .hub-row { grid-template-columns: 2rem minmax(0, 1fr) auto; }
 }
+/* Two narrow columns: the Set up cell is just its arrow, so the names keep their cells. */
+@media (min-width: 960px) and (max-width: 1240px) {
+  .hub-go { padding: 0 12px; }
+  .hub-go .hub-go-text { display: none; }
+}
 @media (max-width: 760px) {
   .hub { padding: 18px 12px 40px; }
   .hub-head { align-items: flex-start; flex-direction: column; gap: 8px; padding-bottom: 14px; }
@@ -1202,7 +1207,7 @@ body:has(> #root > main.table-jeopardy) .back-to-settings.is-controller:hover { 
   .hub-join .primary { flex: 1; min-width: 0; }
   .hub-row { grid-template-columns: 1.4rem minmax(0, 1fr) auto; column-gap: 12px; padding: 10px 8px 10px 10px; }
   .hub-motif { width: 20px; height: 20px; }
-  .hub-row .hub-name { font-size: min(1.2rem, 4.7vw); }
+  .hub-row .hub-name { font-size: min(1.2rem, 4.2vw); }
   .hub-count { font-size: 0.82rem; letter-spacing: 0.06em; }
   .hub-go { min-height: 44px; padding: 0 12px; }
   .hub-go .hub-go-text { display: none; }
