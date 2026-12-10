@@ -208,15 +208,17 @@ body:has(.pp), body:has(.pp-setup) {
 .pp-end { display: flex; flex-direction: column; align-items: center; gap: 18px; }
 .pp-end.pp-tv { justify-content: center; }
 .pp-winner { margin: 0; font: 700 clamp(2.4rem, 5vw, 4.4rem)/1 var(--pp-font); color: var(--pp-sand); text-align: center; }
-.pp-standings { display: grid; gap: 8px; width: min(640px, 100%); margin: 0; padding: 0; list-style: none; counter-reset: pp-rank; }
-.pp-standings li { counter-increment: pp-rank; display: grid; grid-template-columns: 2.2em 1fr auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 10px 16px; border-radius: 10px; background: rgb(233 220 192 / 0.08); }
-.pp-standings li::before { content: counter(pp-rank); grid-row: span 2; font: 700 1.5rem/1 var(--pp-font); color: var(--pp-dim); }
+.pp-standings { display: grid; gap: 8px; width: min(640px, 100%); margin: 0; padding: 0; list-style: none; }
+.pp-standings li { display: grid; grid-template-columns: 2.2em 1fr auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 10px 16px; border-radius: 10px; background: rgb(233 220 192 / 0.08); }
+.pp-standings li::before { content: attr(data-place); grid-row: span 2; font: 700 1.5rem/1 var(--pp-font); color: var(--pp-dim); }
 .pp-standings b { font: 700 1.4rem/1.1 var(--pp-font); }
 .pp-standings small { grid-column: 2; color: var(--pp-dim); }
 .pp-standings em { grid-column: 3; grid-row: 1 / span 2; font: 700 1.8rem/1 var(--pp-font); font-style: normal; font-variant-numeric: tabular-nums; color: var(--pp-sand); }
 .pp-standings .is-winner { background: linear-gradient(170deg, var(--pp-paper), var(--pp-sand)); color: var(--pp-ink); }
 .pp-standings .is-winner small, .pp-standings .is-winner::before { color: #3d5b62; }
 .pp-standings .is-winner em { color: var(--pp-sea); }
+/* A bigger room goes in two columns on the TV, so Play again stays on screen. */
+.pp-tv .pp-standings.is-many { grid-template-rows: repeat(6, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 560px); justify-content: center; width: 100%; }
 .pp-standings .is-me { outline: 2px solid var(--pp-gold); }
 .pp-end-buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; }
 .pp-end-buttons a { color: var(--pp-sand); }

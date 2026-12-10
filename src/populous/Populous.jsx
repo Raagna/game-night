@@ -330,6 +330,7 @@ export function PopulousController({ game, onAction }) {
 // ---------- End ----------
 export function PopulousEnd({ game, host, display, onAction, playerId }) {
   const standings = ranked(game), best = standings[0]?.score;
+  const place = (p) => 1 + standings.filter((q) => q.score > p.score).length; // tied scores share a place
   const title = !standings.length ? "Game over" : standings.filter((p) => p.score === best).length > 1 ? "It’s a tie!" : `${standings[0].name} wins!`;
   useEffect(() => { const done = game.events?.findLast((e) => e.type === "complete"); if (display && done && game.serverNow - done.at < 15000) return playWinnersTune(); }, [display]);
   const longest = Object.fromEntries(game.players.map((p) => [p.id, Math.max(0, ...(game.history || []).map((h) => h.streaks[p.id] || 0))]));
@@ -338,7 +339,7 @@ export function PopulousEnd({ game, host, display, onAction, playerId }) {
       {display && <SoundToggle />}
       <Logo small={!display} />
       <h1 className="pp-winner">{title}</h1>
-      <ol className="pp-standings">{standings.map((p) => <li key={p.id} className={`${p.score === best ? "is-winner" : ""}${p.id === playerId ? " is-me" : ""}`}><b>{p.name}</b><small>longest streak {longest[p.id]} · rounds won {(game.history || []).filter((h) => h.winners.includes(p.id)).length}</small><em>{p.score}</em></li>)}</ol>
+      <ol className={`pp-standings${standings.length > 5 ? " is-many" : ""}`}>{standings.map((p) => <li key={p.id} data-place={place(p)} className={`${p.score === best ? "is-winner" : ""}${p.id === playerId ? " is-me" : ""}`}><b>{p.name}</b><small>longest streak {longest[p.id]} · rounds won {(game.history || []).filter((h) => h.winners.includes(p.id)).length}</small><em>{p.score}</em></li>)}</ol>
       {host ? (
         <div className="pp-end-buttons">
           <button className="primary" onClick={() => loadPack().then((pack) => onAction("replay", { rounds: dealGame(pack, game.pack, game.roundCount), pack: game.pack }))}>Play again with new places</button>
