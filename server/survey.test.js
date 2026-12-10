@@ -559,6 +559,29 @@ describe('without a host', () => {
     h.fire()
     assert.equal(game.round.lastGuess.result, 'timeout'); assert.notEqual(game.round.faceoff.answeringId, first)
   })
+  test('every phone away when a round starts: it waits, then picks the face-off from whoever is back', () => {
+    const h = harness(), game = newGame(h, TEAMS, { hostless: true }), here = (id, on) => { game.players.get(id).socketId = on ? `s-${id}` : null }
+    const everyone = [...TEAMS.a, ...TEAMS.b]
+    host(h, game, 'skipRound'); everyone.forEach((id) => here(id, false))
+    h.fire() // on to round two, with nobody here
+    assert.equal(game.roundIndex, 1); assert.deepEqual(game.round.faceoff.playerIds, [null, null])
+    h.fire(); h.fire()
+    assert.equal(game.round.phase, 'faceoffRead', 'still waiting')
+    everyone.forEach((id) => here(id, true)); h.fire()
+    assert.deepEqual(game.round.faceoff.playerIds, ['a1', 'b1'])
+    h.fire()
+    assert.equal(game.round.phase, 'faceoff')
+  })
+  test('both face-off players gone with the rest of the room: teammates who come back take their places', () => {
+    const h = harness(), game = newGame(h, TEAMS, { hostless: true })
+    h.fire()
+    for (const player of game.players.values()) player.socketId = null
+    for (const id of game.players.keys()) h.api.playerLeft(game, id)
+    h.fire()
+    for (const id of ['a2', 'b1']) game.players.get(id).socketId = `s-${id}`
+    h.fire()
+    assert.deepEqual(game.round.faceoff.playerIds, ['a2', 'b1']); assert.equal(game.round.phase, 'faceoffRead')
+  })
   test('teams can only be switched in the lobby', () => {
     const h = harness(), game = h.api.makeGame('ABCDEF', { surveys: [SURVEY], hostless: true }), send = phones(h)
     h.games.set(game.code, game)

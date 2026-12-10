@@ -189,12 +189,12 @@ export function createSurveyGames({ io, games, emitGame, schedule, clearGameTime
   }
   function timedOut(game, round) {
     if (game.round !== round || game.status !== 'playing') return
-    const { phase, faceoff } = round
-    if (phase === 'faceoffRead') setPhase(game, 'faceoff')
+    const { phase, faceoff } = round, present = faceoff.playerIds.filter((id) => isLive(game, id))
+    // Neither face-off player is here (every phone was away): pick from whoever is back, or keep waiting.
+    if (['faceoffRead', 'faceoff'].includes(phase) && !present.length) { startFaceoff(game); if (faceoff.playerIds.every((id) => id == null)) return }
+    else if (phase === 'faceoffRead') setPhase(game, 'faceoff')
     else if (phase === 'faceoff') {
       // Nobody buzzed: one of the two face-off players is picked to answer.
-      const present = faceoff.playerIds.filter((id) => isLive(game, id))
-      if (!present.length) { setPhase(game, 'faceoff'); return }
       faceoff.answeringId = present[Math.floor(Math.random() * present.length)]
       setPhase(game, 'faceoffAnswer')
     } else if (phase === 'faceoffAnswer') { ruleMiss(game, faceoff.answeringId, '', 'timeout'); return }
@@ -209,13 +209,18 @@ export function createSurveyGames({ io, games, emitGame, schedule, clearGameTime
     clearGameTimers(game)
     game.undo = null
     const survey = current(game)
-    const first = nextFrom(game, 'faceoff', 0), second = nextFrom(game, 'faceoff', 1)
     game.round = {
       phase: 'faceoffRead', revealed: survey.answers.map(() => false), revealedBy: survey.answers.map(() => null), strikes: 0, bank: 0, control: null,
-      faceoff: { playerIds: [first?.id || null, second?.id || null], answeringId: null, firstHit: null, misses: 0 },
+      faceoff: { playerIds: [null, null], answeringId: null, firstHit: null, misses: 0 },
       chooserId: null, guesserId: null, stealTeam: null, winner: null, awarded: 0, lastGuess: null, deadline: null,
     }
     event(game, 'round', { roundIndex: game.roundIndex })
+    startFaceoff(game)
+  }
+  // The next player from each team steps up. With only one team here there's no face-off: it plays the question.
+  function startFaceoff(game) {
+    const first = nextFrom(game, 'faceoff', 0), second = nextFrom(game, 'faceoff', 1)
+    game.round.faceoff.playerIds = [first?.id || null, second?.id || null]
     if (first && second) setPhase(game, 'faceoffRead')
     else if (first || second) { game.round.control = first ? 0 : 1; startGuessing(game, { faceoffHappened: false }) }
     else setPhase(game, 'faceoffRead')
