@@ -18,7 +18,7 @@ import { Coach } from "../Tutorial";
 import WORDS from "../tongue/words.json";
 import "./budget.css";
 import HostControls from "../HostControls";
-import { TeamSpinner, SpinLobbyTools, RemoveName, teamReady } from "../TeamSpinner";
+import { TeamSpinner, SpinLobbyTools, RemoveName, teamReady, useLanded } from "../TeamSpinner";
 
 // ---------- Dealing the words ----------
 const CARD_SIZE = 5, START_BID = 25;
@@ -698,7 +698,8 @@ function PlayerAction({ game, playerId }) {
   const { head, sub } = resultLine(game, turn);
   return <div className="wb-pad"><ResultTags turn={turn} /><p className="wb-status">{head}</p>{sub && <p className="wb-note">{sub}</p>}<WordCard marks={turn.marks} words={turn.slots} size="phone" /></div>;
 }
-export function BudgetPlayer({ game, playerId }) {
+export function BudgetPlayer({ game: current, playerId }) {
+  const game = useLanded(current);
   const player = game.players.find((p) => p.id === playerId), turn = game.turn, team = teamOfPlayer(game, playerId);
   const giver = turn && Object.values(turn.givers).includes(playerId);
   const myMove = turn && ((["peek", "bid"].includes(turn.phase) && giver) || (turn.phase === "play" && (turn.clueGiverId === playerId || (game.hostless && turn.judgeId === playerId))) || (turn.phase === "steal" && game.hostless && turn.clueGiverId === playerId));
@@ -820,7 +821,10 @@ export function BudgetController({ game, onAction }) {
 export function BudgetEnd({ game, host, display, onAction }) {
   const ranked = standings(game.teams, game.scoring);
   const tie = ranked.length > 1 && progress(game, ranked[0]) === progress(game, ranked[1]) && ranked[0].bonus === ranked[1].bonus;
-  const byBonus = !tie && ranked.length > 1 && progress(game, ranked[0]) === progress(game, ranked[1]);
+  // Teams level on everything share a place.
+  const level = (a, b) => progress(game, a) === progress(game, b) && a.bonus === b.bonus;
+  const place = (i) => (i > 0 && level(ranked[i], ranked[i - 1]) ? place(i - 1) : i + 1);
+  const tiebreak = !tie && ranked.length > 1 && progress(game, ranked[0]) === progress(game, ranked[1]);
   useEffect(() => {
     const finished = game.events?.findLast((e) => e.type === "complete");
     if (display && finished && game.serverNow - finished.at < 15000) return playWinnersTune();
@@ -830,11 +834,11 @@ export function BudgetEnd({ game, host, display, onAction }) {
       {display && <SoundToggle />}
       <Logo />
       <h1 className={"wb-winner" + (tie ? "" : ` ${teamClass(game, ranked[0].id)}`)}>{tie ? "It’s a tie!" : <><span className="wb-teamname">{ranked[0].name}</span> wins!</>}</h1>
-      {byBonus && <p className="wb-note">Level on {game.scoring === "points" ? "points" : "cards"}, so saved words decide it.</p>}
+      {tiebreak && <p className="wb-note">{game.scoring === "points" ? "Level on points, so cards decide it." : "Level on cards, so saved words decide it."}</p>}
       <ol className="wb-podium">
         {ranked.map((t, i) => (
-          <li className={`wb-place is-${i + 1} ${teamClass(game, t.id)}`} key={t.id}>
-            <span className="wb-place-rank">{i + 1}</span>
+          <li className={`wb-place is-${place(i)} ${teamClass(game, t.id)}`} key={t.id}>
+            <span className="wb-place-rank">{place(i)}</span>
             <span className="wb-place-name"><b><TeamDot game={game} team={t} />{t.name}</b><small>{names(game, t.members)} · {plural(t.bonus, "word")} saved</small></span>
             <span className="wb-place-score"><b>{game.scoring === "points" ? t.points : t.cards}</b><small>{game.scoring === "points" ? "points" : t.cards === 1 ? "card" : "cards"}</small></span>
           </li>

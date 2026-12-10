@@ -55,6 +55,60 @@ function toPlay(h, game, bids = []) {
 }
 const giverOf = (game, teamId) => game.turn.givers[teamId]
 
+test('the screens are told why a steal started: out of time or over budget', () => {
+  const h = harness(), game = newGame(h)
+  toPlay(h, game, [[T1, 5]])
+  assert.equal(h.api.publicGame(game).turn.failReason, null)
+  h.fire()
+  assert.equal(h.api.publicGame(game).turn.phase, 'steal')
+  assert.equal(h.api.publicGame(game).turn.failReason, 'time')
+  const over = newGame(h)
+  toPlay(h, over, [[T1, 1]])
+  h.phone(over, over.turn.judgeId, 'countWord'); h.tick(); h.phone(over, over.turn.judgeId, 'countWord')
+  assert.equal(h.api.publicGame(over).turn.failReason, 'budget')
+})
+
+test('a judge who leaves during the steal isn’t replaced: their teammate hasn’t seen the card and can still say the words', () => {
+  const h = harness(), game = newGame(h)
+  toPlay(h, game, [[T1, 5]])
+  h.fire()
+  assert.equal(game.turn.phase, 'steal')
+  const judge = game.turn.judgeId
+  game.players.get(judge).socketId = null; h.api.playerLeft(game, judge)
+  assert.equal(game.turn.judgeId, judge)
+})
+
+test('a team whose phones were all away gets its clue-giver and judge as soon as one is back', () => {
+  const h = harness(), game = newGame(h), away = (id) => { game.players.get(id).socketId = null }, back = (id) => { game.players.get(id).socketId = `s${id.slice(1)}`; h.api.publicGame(game) }
+  // Team 2's phones are locked as card two is dealt.
+  toPlay(h, game); h.phone(game, 'p1', 'nono'); away('p1'); away('p3')
+  h.fire()
+  assert.equal(game.turn.number, 2)
+  assert.equal(giverOf(game, T2), null)
+  back('p3')
+  assert.equal(giverOf(game, T2), 'p3')
+  h.fire()
+  h.phone(game, 'p3', 'bid', { amount: 9 })
+  assert.deepEqual(game.turn.bid, { teamId: T2, amount: 9 })
+  // The only phone left on the team goes past the grace in play, then comes back to the same job.
+  h.fire()
+  assert.equal(game.turn.clueGiverId, 'p3')
+  away('p3'); h.api.playerLeft(game, 'p3')
+  assert.equal(game.turn.clueGiverId, null)
+  back('p3')
+  assert.equal(game.turn.clueGiverId, 'p3')
+  assert.ok(h.card(game, 'p3').ok)
+  // The same for the judge.
+  const judge = game.turn.judgeId
+  for (const id of ['p0', 'p2']) away(id)
+  h.api.playerLeft(game, judge)
+  assert.equal(game.turn.judgeId, null)
+  back('p0')
+  assert.equal(game.turn.judgeId, 'p0')
+  h.phone(game, 'p0', 'countWord')
+  assert.equal(game.turn.used, 1)
+})
+
 describe('setting up', () => {
   test('a game needs two cards of words, and repeats are dropped', () => {
     const h = harness()
