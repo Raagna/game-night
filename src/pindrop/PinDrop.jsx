@@ -508,11 +508,13 @@ function PinStatus({ game }) {
 // The reveal's breakdown: every player, closest first, with distance and points.
 function Breakdown({ game }) {
   const rows = resultRows(game), practice = !!game.tutorial;
+  // Pins the same distance off share a place.
+  const rank = (pin) => 1 + rows.filter((row) => row.pin && row.pin.km < pin.km).length;
   return (
     <ol className="pd-breakdown" aria-label="This round">
-      {rows.map(({ player, pin, closest }, i) => (
+      {rows.map(({ player, pin, closest }) => (
         <li key={player.id} className={`is-${tier(pin)}${closest ? " is-closest" : ""}`}>
-          <span className="pd-rank">{pin ? i + 1 : "–"}</span>
+          <span className="pd-rank">{pin ? rank(pin) : "–"}</span>
           <PinGlyph color={pinHex(player)} />
           <span className="pd-bd-name">{player.name}{pin && !pin.locked && <small> · not locked, still counted</small>}</span>
           <span className="pd-bd-km">{pin ? distance(game, pin.km) : "No pin"}</span>
@@ -565,6 +567,26 @@ function RoundControls({ game, onAction }) {
     </div>
   );
 }
+// Nobody scrolls a TV. When the side panel is taller than the screen (a small TV, or a lot of players), it turns over
+// between its top and its bottom every few seconds, until someone scrolls it themselves.
+const TURN_OVER_MS = 5000;
+function useTurnOver(ref, key) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    let down = false;
+    el.scrollTop = 0;
+    const timer = setInterval(() => {
+      if (el.scrollHeight - el.clientHeight < 8) return;
+      down = !down;
+      el.scrollTo({ top: down ? el.scrollHeight : 0, behavior: reduced ? "auto" : "smooth" });
+    }, TURN_OVER_MS);
+    const stop = () => clearInterval(timer);
+    el.addEventListener("wheel", stop, { passive: true }); el.addEventListener("pointerdown", stop);
+    return () => { stop(); el.removeEventListener("wheel", stop); el.removeEventListener("pointerdown", stop); };
+  }, [key]);
+}
 const lastRound = (game) => !game.tutorial && game.index >= game.roundCount - 1;
 function nextLabel(game) {
   const round = game.round, step = game.tutorial?.step;
@@ -578,7 +600,8 @@ export function PinDropDisplay({ game, onAction }) {
   useTvSounds(game);
   useClockTicks(round?.phase === "answer" ? round.deadline : null, game.serverNow);
   const revealed = useMemo(() => revealFor(game), [game.round?.phase, game.round?.clue?.id, game.index, !!game.tutorial, game.round?.results]);
-  const lobby = game.status === "lobby" || !round;
+  const lobby = game.status === "lobby" || !round, side = useRef(null);
+  useTurnOver(side, lobby ? "lobby" : `${roundKey(game)}:${round.phase}`);
   return (
     <main className={`display pd pd-tv${reveal ? " is-reveal" : ""}${lobby ? " is-lobby" : ""}`}>
       <SoundToggle />
@@ -597,7 +620,7 @@ export function PinDropDisplay({ game, onAction }) {
             {/* While pins go in, the TV's map is blank, so the photo is a big print pinned to it. */}
             {!reveal && <PhotoClue key={round.clue.photo?.url} photo={round.clue.photo} className="is-print" sizes="(max-width: 900px) 70vw, 40vw" />}
           </div>
-          <aside className="pd-side">
+          <aside className="pd-side" ref={side}>
             <ClueCard game={game} reveal={reveal} />
             {reveal ? <Breakdown game={game} /> : <PinStatus game={game} />}
             {!game.hostless && step !== "done" && <button className={`${reveal ? "primary" : "secondary"} pd-next`} onClick={() => onAction("next")}>{nextLabel(game)}</button>}

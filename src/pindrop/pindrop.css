@@ -250,10 +250,18 @@ body:has(.pd), body:has(.pd-setup) {
 .pd-bd-name small { font: 500 0.78rem var(--set); letter-spacing: 0; text-transform: none; color: var(--pd-ink-soft); }
 .pd-bd-km { font: 700 1.05rem/1 var(--pd-typed); white-space: nowrap; }
 .pd-breakdown .pd-stamp { font-size: 0.95rem; }
+/* Six players or more: one line a player, so they all fit beside the map. */
+.pd-status:has(li:nth-child(6)), .pd-breakdown:has(li:nth-child(6)) { gap: 4px; }
+.pd-status:has(li:nth-child(6)) li { min-height: 34px; padding-block: 2px; }
+.pd-breakdown:has(li:nth-child(6)) li { min-height: 32px; padding-block: 2px; }
+.pd-breakdown:has(li:nth-child(6)) .pd-stamp { display: inline-flex; align-items: center; justify-content: flex-end; gap: 7px; min-width: 0; padding: 0; border: 0; background: none; transform: none; }
+.pd-breakdown:has(li:nth-child(6)) .pd-stamp i { order: -1; margin: 0; }
+.pd-clue:has(+ .pd-breakdown li:nth-child(6)) .pd-photo { display: none; }
 
 .pd-next { align-self: stretch; min-height: 54px; font-size: 1.15rem; }
 .pd-tv .secondary.pd-next { background: var(--pd-card); }
-/* The side panel scrolls on a short screen; the host's Next button stays in view at its foot. */
+/* The side panel scrolls on a short screen (by itself: useTurnOver in PinDrop.jsx); the host's Next button stays in
+   view at its foot. */
 .pd-side > * { flex-shrink: 0; }
 .pd-side .pd-next { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -8px 12px -6px rgb(60 35 10 / 0.25); }
 
