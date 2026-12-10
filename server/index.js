@@ -326,6 +326,14 @@ function handOff(game, pid) {
     if (everyoneOut(game)) revealThenReturn(game,'reveal',true); else resumeBuzzersAfterIncorrect(game)
   } else if (game.turnPlayerId===pid) assignLowestConnected(game)
 }
+// Runs when someone joins or comes back: if the game is waiting on a player who's gone for good (everyone dropped, or
+// the last player was kicked, or it started with nobody in), hand that on to someone who's here.
+function handToSomeoneHere(game) {
+  if (game.status!=='playing') return
+  const gone=(pid)=>!game.players.get(pid)?.socketId && !leaveTimers.has(leaveKey(game.code,pid)), active=game.activeQuestion
+  if (active?.dailyDouble && gone(active.dailyPlayerId)) handOff(game, active.dailyPlayerId)
+  if (gone(game.turnPlayerId)) assignLowestConnected(game)
+}
 const text = (value, max = 500) => String(value ?? '').trim().slice(0, max)
 // Custom boards come from the browser, so keep only well-formed rounds of 1–6 categories with 1–6 clues each.
 function cleanConfig(config) {
@@ -530,6 +538,7 @@ io.on('connection', (socket) => {
       cancelLeave(game.code, returning.id)
       returning.socketId = socket.id
       socket.join(game.code); socket.data.game = game.code; socket.data.player = returning.id
+      if (!game.kind) handToSomeoneHere(game)
       ack?.({ ok: true, playerId: returning.id, rejoinKey, game: publicGame(game), rejoined: true }); emitGame(game)
       return
     }
@@ -539,6 +548,7 @@ io.on('connection', (socket) => {
     const clean = String(name || '').trim().slice(0, 20); if (!clean) return ack?.({ ok: false, error: 'Enter a name' })
     const player = { id: randomUUID(), name: clean, score: 0, socketId: socket.id }
     game.players.set(player.id, player); mode?.playerJoined(game, player); socket.join(game.code); socket.data.game = game.code; socket.data.player = player.id
+    if (!mode) handToSomeoneHere(game)
     ack?.({ ok: true, playerId: player.id, rejoinKey: giveRejoinKey(game, player.id), game: publicGame(game) }); emitGame(game)
   })
   socket.on('host:action', ({ code, action, payload }) => {

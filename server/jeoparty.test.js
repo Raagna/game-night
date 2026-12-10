@@ -250,6 +250,27 @@ describe('players who drop out of a hostless game', { concurrency: true }, () =>
     await sleep(11000)
     assert.equal(host.state.buzzerOpen, false)
   })
+  test('everyone drops for good, then the one without the pick comes back: they get it', async () => {
+    const game = await setup(), { host, code, turn, other } = game
+    game.players[turn].close(); game.players[other].close()
+    await sleep(21000)
+    const back = await connect(), reply = await ask(back, 'player:join', { code, returningPlayerId: other, rejoinKey: game.keys[other] })
+    assert.equal(reply.rejoined, true)
+    assert.equal(reply.game.turnPlayerId, other)
+  })
+  test('a player back within the grace period keeps the pick, whoever is back first', async () => {
+    const game = await setup(), { host, code, turn, other } = game
+    game.players[turn].close(); game.players[other].close()
+    await until(host, (s) => s.players.every((p) => !p.connected))
+    const reply = await ask(await connect(), 'player:join', { code, returningPlayerId: other, rejoinKey: game.keys[other] })
+    assert.equal(reply.game.turnPlayerId, turn)
+  })
+  test('a game started with nobody in gives the first to join the pick', async () => {
+    const host = await connect(), { code } = await ask(host, 'host:create', { boards: [[{ name: 'Test', questions: THREE.clues }]], hostless: true })
+    host.emit('host:action', { code, action: 'start' }); await until(host, (s) => s.status === 'playing')
+    const reply = await ask(await connect(), 'player:join', { code, name: 'Ana' })
+    assert.equal(reply.game.turnPlayerId, reply.playerId)
+  })
 })
 
 test('a submit to a clue that isn’t open changes nothing', async () => {
