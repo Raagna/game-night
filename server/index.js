@@ -258,9 +258,10 @@ function scoreFastMoney(game) {
     fm.applied[id]=earned
   }
 }
-function answerFastMoney(game, playerId, response, pass) {
+// `at` is the clue the phone was showing: the second half of a double tap is for a clue that has already gone.
+function answerFastMoney(game, playerId, response, pass, at) {
   const fm=game.fm
-  if(!fm || game.status!=='fastmoney' || fm.phase!=='playing' || fm.playerIds[fm.turn]!==playerId || !fm.queue.length) return
+  if(!fm || game.status!=='fastmoney' || fm.phase!=='playing' || fm.playerIds[fm.turn]!==playerId || !fm.queue.length || (at!=null && at!==fm.queue[0])) return
   const index=fm.queue[0], entry=fm.answers[playerId][index], text=String(response || '').trim().slice(0,200)
   if(pass || !text) { entry.status='passed'; fm.queue.push(fm.queue.shift()) }
   else { entry.response=text; entry.correct=answersMatch(text,game.fastMoneyClues[index].answer); entry.status='answered'; fm.queue.shift() }
@@ -687,9 +688,9 @@ io.on('connection', (socket) => {
     if(game.answerDeadline && Date.now() > game.answerDeadline + 250) return
     resolveHostlessAnswer(game,playerId,String(response || '').slice(0,500))
   })
-  socket.on('player:fastMoney', ({ code, playerId, response, pass }) => {
+  socket.on('player:fastMoney', ({ code, playerId, response, pass, index }) => {
     const game=jGame(code); if(!game || !own(game, playerId)) return
-    answerFastMoney(game, playerId, response, pass)
+    answerFastMoney(game, playerId, response, pass, index)
   })
   socket.on('player:skip', ({ code, playerId }) => {
     const game=jGame(code); if(!game || !canSkip(game) || !own(game, playerId)) return

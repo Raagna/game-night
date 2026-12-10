@@ -300,6 +300,18 @@ describe('players who drop out of a hostless game, or do nothing', { concurrency
   })
 })
 
+test('a double tap on Answer in Fast Money doesn’t pass the next clue', async () => {
+  const clues = ['a', 'b', 'c'].map((x) => ({ category: 'Fast', question: `${x}?`, answer: `answer ${x}` }))
+  const game = await setup({ names: ['Ana'], fastMoney: { clues } }), { host, code, turn } = game
+  host.emit('host:action', { code, action: 'final' })
+  await until(host, (s) => s.fastMoney?.phase === 'playing')
+  say(game, turn, 'player:fastMoney', { response: 'answer a', index: 0 })
+  say(game, turn, 'player:fastMoney', { response: '', index: 0 })
+  await sleep(300)
+  assert.deepEqual(host.state.fastMoney.progress[turn], ['answered', 'pending', 'pending'])
+  assert.equal(host.state.fastMoney.current.index, 1)
+})
+
 test('a submit to a clue that isn’t open changes nothing', async () => {
   const game = await setup()
   const { code, turn, me } = game
