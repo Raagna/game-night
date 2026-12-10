@@ -123,7 +123,7 @@ function phaseText(game) {
     case "guessing":
       return { title: `Up: ${teamName(game, round.control)}`, detail: `${nameOf(game, round.guesserId)}’s turn to guess` };
     case "steal":
-      return { title: `${teamName(game, round.stealTeam)} can steal!`, detail: `One answer takes all ${points(round.bank)} points` };
+      return { title: `${teamName(game, round.stealTeam)} can steal!`, detail: round.bank ? `One answer takes all ${points(round.bank)} points` : "One answer on the board wins the round" };
     case "roundEnd":
       if (round.winner == null) return { title: "Question skipped", detail: "No points this round" };
       if (game.tutorial) return { title: `${teamName(game, round.winner)} ${round.winner === round.stealTeam ? "stole" : "won"} the practice round`, detail: `${points(round.awarded)} points in a real round. Practice scores stay at 0.` };
