@@ -50,6 +50,8 @@ const RELAXED = new Set(['decideMs', 'letterMs', 'solveMs', 'quickSolveMs', 'pic
 // Up to 6 contestants on their own, or 2 to 4 teams sharing up to 12 phones.
 const MAX_SOLO = 6, MAX_TEAM_PLAYERS = 12, TEAM_COUNTS = [2, 3, 4]
 const MAX_SEGMENTS = 12
+// With nobody connected to take the turn, how often to look for someone.
+const WAIT_MS = 2000
 export const VOWEL_COST = 250
 // Solving a round for less than this is raised to it, as on the show.
 export const SOLVE_MINIMUM = 1000
@@ -312,6 +314,8 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
   }
   // Phases waiting on the contestant in control: the host can pause these clocks.
   const ACTOR_PHASES = ['turn', 'consonant', 'solving', 'tossupSolve', 'finalSpin', 'speedLetter', 'speedSolve', 'mystery', 'expressChoice', 'express']
+  // The turn is nobody's: every phone was away, or the player who spun left before the wheel stopped.
+  const nobodyActing = (round) => ACTOR_PHASES.includes(round.phase) && !round.actorId
   function phaseMs(game, phase) {
     const key = PHASE_TIME[phase]
     // With a host, the host moves on from a finished round.
@@ -326,7 +330,8 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
     round.phase = phase; round.deadline = null; round.pausedMs = null
     clearGameTimers(game)
     if (phase === 'tossupReveal') { if (!game.clocksPaused) scheduleReveal(game); return }
-    if (!ms || (ACTOR_PHASES.includes(phase) && !round.actorId)) return
+    if (!ms) return
+    if (nobodyActing(round)) { TIMERS.phase(game, WAIT_MS); return }
     if (game.clocksPaused && ACTOR_PHASES.includes(phase)) { round.pausedMs = ms; return }
     runClock(game, ms)
   }
@@ -343,7 +348,10 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
   }
   function timedOut(game, round, phase) {
     if (game.round !== round || round.phase !== phase || game.status !== 'playing') return
-    if (phase === 'spinning') land(game)
+    if (nobodyActing(round)) {
+      if (nextPresent(game, -1) == null) { TIMERS.phase(game, WAIT_MS); return }
+      passControl(game)
+    } else if (phase === 'spinning') land(game)
     else if (phase === 'roundEnd') { nextSegment(game); return }
     // Nobody spun for the speed-up: the wheel gets spun for them.
     else if (phase === 'finalSpin') spinWheel(game, 0.6)
@@ -945,7 +953,7 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
     if (teammate) { round.actorId = teammate.id; return }
     if (round.phase === 'tossupSolve') lockOut(game, 'timeout')
     else if (ACTOR_PHASES.includes(round.phase)) passControl(game)
-    // Mid-spin, the wheel still lands; the next phase finds nobody to act and the clock moves things on.
+    // Mid-spin, the wheel still lands; the next phase finds nobody to act and passes the turn on.
     else round.actorId = null
   }
   function playerLeft(game, playerId) {

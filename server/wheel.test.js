@@ -247,6 +247,32 @@ test('a player leaving on their turn passes control; kicking in the lobby remove
   assert.equal(lobby.players.get('p3').contestant, 1)
 })
 
+test('every phone away: the turn waits, and goes to whoever comes back', () => {
+  const h = harness(), game = newGame(h, { hostless: true, puzzles: [{ text: 'Hello world' }, { text: 'Blue moon' }] })
+  const here = (id, on) => { game.players.get(id).socketId = on ? `s-${id}` : null }
+  here('p1', false); here('p2', false)
+  h.fire()
+  assert.equal(game.round.control, null)
+  h.fire(); h.fire()
+  assert.equal(game.round.phase, 'turn', 'still waiting')
+  here('p2', true); h.fire()
+  assert.equal(game.round.actorId, 'p2'); assert.ok(game.round.deadline, 'with the clock running')
+  // The same when the next round starts with nobody here.
+  h.api.hostAction(game, 'revealPuzzle', {}); here('p2', false); h.fire()
+  assert.equal(game.round.type, 'final'); assert.equal(game.round.actorId, null)
+  here('p1', true); h.fire()
+  assert.equal(game.round.actorId, 'p1')
+})
+
+test('the player who spun leaving before the wheel stops passes the turn on', () => {
+  const h = harness(), game = newGame(h, { hostless: true, players: 3 })
+  h.randoms([(CASH_600 * SLOTS_PER_WEDGE + 1) / (24 * SLOTS_PER_WEDGE), 0.5])
+  h.act(game, 'p1', 'spin', {}); h.api.hostAction(game, 'kickPlayer', { playerId: 'p1' })
+  h.fire() // it lands on $600, with nobody to call a letter
+  h.fire()
+  assert.equal(game.round.phase, 'turn'); assert.equal(game.round.actorId, 'p2')
+})
+
 test('only host controllers get the answer, never the TV, and never without a host', () => {
   const h = harness(), game = newGame(h, { start: false })
   const got = []
