@@ -423,7 +423,7 @@ body:has(.rh) .confirm h2 { font: 400 1.7rem var(--rh-display); letter-spacing: 
 }
 .rh-room::after { content: ""; position: absolute; bottom: -2px; left: 22%; width: 28px; height: 3px; background: var(--paper-lo); }
 .rh-room > .pictogram { grid-row: span 2; color: var(--ink-soft); }
-.rh-room-name { font: 700 1.12rem/1.1 var(--rh-typed); letter-spacing: 0.02em; text-transform: uppercase; overflow-wrap: anywhere; }
+.rh-room-name { font: 700 1rem/1.1 var(--rh-typed); letter-spacing: 0; text-transform: uppercase; overflow-wrap: anywhere; }
 .rh-room-count { grid-row: span 2; display: grid; justify-items: center; font-size: 2.1rem; }
 .rh-room-count .flap-c { color: var(--ink); }
 .rh-room-count small { font: 700 0.7rem var(--rh-typed); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); margin-top: 3px; }
@@ -822,7 +822,7 @@ body:has(.rh) .confirm h2 { font: 400 1.7rem var(--rh-display); letter-spacing: 
   .rh-plan > h2, .rh-ledger > h2, .rh-guests > h2 { margin-bottom: 4px; padding-bottom: 4px; }
   .rh-room { min-height: 62px; padding: 6px 10px; column-gap: 8px; }
   .rh-room > .pictogram { width: 30px; height: 30px; }
-  .rh-room-name { font-size: 1rem; }
+  .rh-room-name { font-size: 0.86rem; }
   .rh-room-count { font-size: 1.6rem; }
   .rh-room-count small { font-size: 0.6rem; letter-spacing: 0.06em; }
   .rh-ledger li { min-height: 40px; padding: 3px 4px; }
