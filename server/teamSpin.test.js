@@ -185,6 +185,17 @@ test('more players joining mid-spin get more teams of two, not one ever bigger t
   }
 })
 
+test('a Switch team tap that lands just after the wheel came up doesn’t put a player on a team and the wheel', () => {
+  for (const kind of ['budget', 'tongue']) {
+    const h = harness(kind), game = newGame(h, kind)
+    h.host(game, 'spinStart')
+    h.event(game, 'p0', `${kind}:team`, { teamId: 't2' })
+    h.host(game, 'movePlayer', { playerId: 'p1', teamId: 't1' })
+    h.host(game, 'spinAll')
+    assert.deepEqual(everyone(game), ['p0', 'p1', 'p2', 'p3'], kind)
+  }
+})
+
 test('teams lock when the game starts', () => {
   for (const kind of ['tongue', 'budget']) {
     const h = harness(kind), game = newGame(h, kind, { players: 4, hostless: true })

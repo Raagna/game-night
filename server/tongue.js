@@ -322,8 +322,8 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
     if (action === 'renameTeam') { const team = game.teams.find((t) => t.id === payload.teamId), name = text(payload.name, 24); if (team && name) team.name = name }
     if (action === 'adjustScore') { const team = game.teams.find((t) => t.id === payload.teamId), amount = Math.trunc(Number(payload.amount)); if (team && Number.isFinite(amount)) team.score += amount }
     if (action === 'renamePlayer') { const player = game.players.get(payload.playerId), name = text(payload.name, 20); if (player && name) player.name = name }
-    // Lobby only: move a player to another team (or a new one).
-    if (action === 'movePlayer' && game.status === 'lobby' && game.players.has(payload.playerId)) {
+    // Lobby only: move a player to another team (or a new one), unless they're on the spinner's wheel, about to be placed.
+    if (action === 'movePlayer' && game.status === 'lobby' && game.players.has(payload.playerId) && !game.spin?.pool.includes(payload.playerId)) {
       removeFromTeams(game, payload.playerId)
       const target = game.teams.find((t) => t.id === payload.teamId) || newTeam(game)
       target.members.push(payload.playerId)
@@ -405,7 +405,7 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
     })
     socket.on('tongue:team', ({ code, playerId, teamId } = {}) => {
       const game = tongueGame(code)
-      if (!isLive(game, playerId, socket) || game.status !== 'lobby') return
+      if (!isLive(game, playerId, socket) || game.status !== 'lobby' || game.spin?.pool.includes(playerId)) return
       removeFromTeams(game, playerId)
       ;(game.teams.find((t) => t.id === teamId) || newTeam(game)).members.push(playerId)
       emitGame(game)

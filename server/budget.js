@@ -369,7 +369,8 @@ export function createBudgetGames({ io, games, emitGame, schedule, clearGameTime
   const removeFromTeams = (game, playerId) => { for (const team of game.teams) team.members = team.members.filter((id) => id !== playerId) }
   function moveToTeam(game, playerId, teamId) {
     const team = teamById(game, teamId) || otherTeam(game, teamOf(game, playerId)?.id)
-    if (game.status !== 'lobby' || !game.players.has(playerId) || !team) return false
+    // Not while they're on the spinner's wheel, which is about to place them.
+    if (game.status !== 'lobby' || !game.players.has(playerId) || !team || game.spin?.pool.includes(playerId)) return false
     removeFromTeams(game, playerId)
     team.members.push(playerId)
     return true
