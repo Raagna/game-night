@@ -33,14 +33,15 @@ export const PACKS = {
   canada: { name: "Canada", note: "Provinces, territories and cities of 50,000 or more.", test: (p) => p.code === "CA" && p.kind !== "country" },
   close: { name: "Close calls", note: "World places, each within about 10% of the last. Hard!", test: (p) => p.kind === "country" || (p.kind === "city" && p.population >= 1e6), close: true },
 };
-// A run of places. Each next place is a different size from the last; usually within five times it (so it's a real
-// question), and in Close calls within about 10%.
+// A run of places. Each next place shows a different figure from the last (1.41 million after 1.41 million would look
+// like a tie that drops half the room out), and is usually within five times it (so it's a real question), or in Close
+// calls within about 10%.
 export function dealDeck(pool, size, close = false) {
   const left = shuffle(pool), deck = [left.pop()];
   while (deck.length < size && left.length) {
-    const last = deck.at(-1).population, ratio = (p) => Math.max(p.population, last) / Math.min(p.population, last);
+    const last = deck.at(-1).population, figure = formatPopulation(last), ratio = (p) => Math.max(p.population, last) / Math.min(p.population, last);
     const bands = close ? [1.1, 1.25, Infinity] : [Math.random() < 0.75 ? 5 : Infinity, Infinity];
-    const i = bands.map((band) => left.findIndex((p) => p.population !== last && ratio(p) <= band)).find((i) => i >= 0);
+    const i = bands.map((band) => left.findIndex((p) => ratio(p) <= band && formatPopulation(p.population) !== figure)).find((i) => i >= 0);
     if (i == null) break;
     deck.push(left.splice(i, 1)[0]);
   }
