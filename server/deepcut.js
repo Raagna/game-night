@@ -108,7 +108,7 @@ export function createDeepCutGames({ io, games, emitGame, schedule, clearGameTim
     return {
       phase, deadline: round.deadline, prompt: round.category.prompt, categoryId: round.category.id, size: round.category.entries.length,
       answered: Object.keys(round.answers), at: nextAt(game),
-      judging: phase === 'judge' ? round.judging.map(({ key, text, by, ruling, up, down }) => ({ key, text, by, ruling, up: up.length, down: down.length, voters: [...up, ...down] })) : null,
+      judging: phase === 'judge' ? round.judging.map(({ key, text, by, ruling, up, down }) => ({ key, text, by, ruling, up: up.length, down: down.length, votes: Object.fromEntries([...up.map((id) => [id, true]), ...down.map((id) => [id, false])]) })) : null,
       result: phase === 'reveal' ? round.result : null,
     }
   }

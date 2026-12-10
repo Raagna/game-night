@@ -313,9 +313,9 @@ function AnswerForm({ game, playerId }) {
   );
 }
 function VoteList({ game, playerId }) {
-  const [error, setError] = useState(""), [mine, setMine] = useState({});
+  const [error, setError] = useState("");
   const items = (game.round.judging || []).filter((item) => !item.by.includes(playerId));
-  const vote = (key, up) => socket.timeout(5000).emit("deepcut:vote", { code: game.code, playerId, key, up }, (err, r) => { if (err) setError("Couldn’t reach the game. Try again."); else if (!r?.ok) setError(r?.error || "That didn’t go through."); else { setError(""); setMine((m) => ({ ...m, [key]: m[key] === up ? undefined : up })); } });
+  const vote = (key, up) => socket.timeout(5000).emit("deepcut:vote", { code: game.code, playerId, key, up }, (err, r) => { if (err) setError("Couldn’t reach the game. Try again."); else if (!r?.ok) setError(r?.error || "That didn’t go through."); else setError(""); });
   if (!items.length) return <p className="dc-status">The others are voting on your answer. Fingers crossed.</p>;
   return (
     <div className="dc-votes">
@@ -323,8 +323,8 @@ function VoteList({ game, playerId }) {
       {items.map((item) => (
         <div key={item.key} className="dc-vote-row">
           <b>{item.text}</b>
-          <button aria-pressed={mine[item.key] === true} className="is-up" onClick={() => vote(item.key, true)}><Thumb up /><span className="sr-only">Counts</span></button>
-          <button aria-pressed={mine[item.key] === false} className="is-down" onClick={() => vote(item.key, false)}><Thumb /><span className="sr-only">Doesn’t count</span></button>
+          <button aria-pressed={item.votes[playerId] === true} className="is-up" onClick={() => vote(item.key, true)}><Thumb up /><span className="sr-only">Counts</span></button>
+          <button aria-pressed={item.votes[playerId] === false} className="is-down" onClick={() => vote(item.key, false)}><Thumb /><span className="sr-only">Doesn’t count</span></button>
         </div>
       ))}
       {error && <p className="notice" role="alert">{error}</p>}
