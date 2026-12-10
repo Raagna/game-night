@@ -287,7 +287,7 @@ export function PopulousPlayer({ game, playerId }) {
   if (game.status === "lobby" || !round) body = <p className="pp-status">You’re in! The game starts when everyone’s here.</p>;
   else if (!round.playing.includes(playerId)) body = <p className="pp-status">You’ll play from the next round. Watch the TV!</p>;
   // A player who just dropped out still sees this reveal; after it, they watch.
-  else if (!round.alive.includes(playerId) && !game.tutorial && !(round.phase === "reveal" && round.last?.wrong?.includes(playerId))) body = <p className="pp-status">You’re out of this round with a streak of {round.streaks[playerId] || 0}. Watch who lasts!</p>;
+  else if (!round.alive.includes(playerId) && !game.tutorial && !(round.phase === "reveal" && round.last?.wrong?.includes(playerId))) body = <p className="pp-status">{round.phase === "end" ? `Round over. Your streak: ${round.streaks[playerId] || 0}.` : `You’re out of this round with a streak of ${round.streaks[playerId] || 0}. Watch who lasts!`}</p>;
   else if (round.phase === "vote") body = (
     <div className="pp-vote">
       <p className="pp-q">Does <b>{round.next?.name}</b> have more people than <b>{round.shown.name}</b> ({formatPopulation(round.shown.population)})?</p>
