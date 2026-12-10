@@ -19,6 +19,7 @@
 // their round-one turn. It runs through the real turn code (ready, play, done), but nothing scores. The coach text
 // for each step is TONGUE_COACH in src/tongue/TipOfTheTongue.jsx.
 import { answersMatch } from './text.js'
+import { repeatHostTap } from './taps.js'
 import { beginTutorial, setTutorialStep, endTutorial as leaveTutorial, inTutorial, skipCarried } from './tutorial.js'
 import { createTeamSpin, publicSpin } from './teamSpin.js'
 
@@ -68,7 +69,7 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
 
   function makeGame(code, rawConfig) {
     const config = cleanConfig(rawConfig)
-    return { kind: 'tongue', code, status: 'lobby', hostSocketId: null, hostless: config.hostless, players: new Map(), config, teams: [], teamSeq: 0, roundIndex: 0, order: [], turn: null, dealt: 0, lastEvent: null, gone: [] }
+    return { kind: 'tongue', code, status: 'lobby', hostSocketId: null, hostless: config.hostless, players: new Map(), config, teams: [], teamSeq: 0, roundIndex: 0, order: [], turn: null, dealt: 0, lastEvent: null, gone: [], phoneTaps: {} }
   }
   const newTeam = (game) => { game.teamSeq++; const team = { id: `t${game.teamSeq}`, name: `Team ${game.teamSeq}`, members: [], score: 0 }; game.teams.push(team); return team }
   // Players pair up in the order they join.
@@ -358,6 +359,8 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
       if (!isLive(game, playerId, socket) || !isClueGiver(game, playerId)) return
       // In a typed game a guesser without a phone says it out loud, and the clue-giver taps Got it.
       if (action === 'got' && game.config.guessing !== 'aloud' && !phoneless(game, teamOf(game, playerId))) return
+      // A double tap counts once: the second would score (or pass) the next word before anyone has seen it.
+      if (repeatHostTap((game.phoneTaps ||= {})[playerId] ||= {}, action, {}, now())) return
       if (wordAction(game, action)) emitGame(game)
     })
     socket.on('tongue:guess', ({ code, playerId, guess: answer } = {}, ack) => {

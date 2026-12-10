@@ -212,7 +212,7 @@ test('Tip of the Tongue: a hand-added partner only guesses, and the clue-giver t
     h.event(game, 'p0', 'tongue:start')
     h.event(game, 'p0', 'tongue:word', { action: 'got' })
     assert.equal(game.turn.points, 1, 'Got it counts from the clue-giver, since Grandma can’t type')
-    h.host(game, 'next'); h.host(game, 'next')
+    h.host(game, 'next'); h.host(game, 'next'); h.tick(1000)
   }
 })
 

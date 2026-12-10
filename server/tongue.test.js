@@ -6,21 +6,22 @@ import { registerTutorial, publicTutorial, inTutorial } from './tutorial.js'
 
 // A game server without sockets or real timers: scheduled clocks run when a test calls fire().
 function harness() {
-  const games = new Map(), timers = {}, sockets = new Map(), rooms = new Map()
+  const games = new Map(), timers = {}, sockets = new Map(), rooms = new Map(), clock = { now: 1_000_000 }
   const io = { sockets: { sockets, adapter: { rooms } } }
   const api = createTongueGames({
     io, games, emitGame: () => {}, cancelLeave: () => {},
     // Every clock must have a TIMERS entry, and the game must be storable, or a restart (server/snapshot.js) would lose it.
     schedule: (game, name, ms, fn, kind = name) => { assert.ok(api.TIMERS?.[kind], `the ${name} clock has no TIMERS.${kind}`); encodeRoom(game); timers[name] = { ms, fn, kind } },
     clearGameTimers: () => { for (const name in timers) delete timers[name] },
-    random: () => 0,
+    random: () => 0, now: () => clock.now,
   })
   const handlersFor = (socket) => { const handlers = new Map(); api.register({ ...socket, on: (event, fn) => handlers.set(event, fn) }); return handlers }
   return {
-    api, games, timers,
+    api, games, timers, clock,
     fire: () => { const timer = timers.tongue; assert.ok(timer, 'no clock running'); delete timers.tongue; timer.fn() },
-    // A phone event on that player's own connection; returns the acknowledgement.
-    act: (game, playerId, event, payload = {}) => {
+    // A phone event on that player's own connection, a second after the last; returns the acknowledgement.
+    act: (game, playerId, event, payload = {}, gap = 1000) => {
+      clock.now += gap
       const player = game.players.get(playerId)
       let reply
       handlersFor({ id: player.socketId, data: {} }).get(`tongue:${event}`)({ code: game.code, playerId, ...payload }, (result) => { reply = result })
@@ -108,6 +109,17 @@ test('typed guesses are checked; passes go to the back; fouls are thrown out', (
   h.fire()
   assert.equal(teamOf(game, 't1').score, 1)
   assert.deepEqual(game.turn.words.map((w) => w.status), ['got', 'passed', 'foul', 'missed', 'missed', 'missed', 'missed'])
+})
+
+test('a double tap on Got it or Pass counts once', () => {
+  const h = harness(), game = newGame(h, { guessing: 'aloud' })
+  h.act(game, 'p0', 'start')
+  h.act(game, 'p0', 'word', { action: 'got' }); h.act(game, 'p0', 'word', { action: 'got' }, 150)
+  assert.equal(game.turn.points, 1)
+  h.act(game, 'p0', 'word', { action: 'pass' }, 150); h.act(game, 'p0', 'word', { action: 'pass' }, 150)
+  assert.equal(game.turn.words.filter((word) => word.status === 'passed').length, 1)
+  h.act(game, 'p0', 'word', { action: 'got' })
+  assert.equal(game.turn.points, 2)
 })
 
 test('clearing all seven banks a point for every second left', () => {
