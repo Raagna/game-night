@@ -51,6 +51,27 @@ function answerAll(h, game, texts) {
 }
 const labels = (groups) => groups.map((group) => [group.label, group.members.length])
 
+describe('a player kicked mid-round', () => {
+  test('during the reveal, the groups still to come stay hidden', () => {
+    const h = harness(), game = newGame(h, { hostless: true })
+    ;['ants', 'bees', 'cows', 'dogs'].forEach((text, i) => say(h, game, `p${i}`, text))
+    h.fire(); h.fire()
+    assert.deepEqual(h.api.publicGame(game).round.groups.map((g) => g.label), ['ants', 'bees'])
+    host(h, game, 'kickPlayer', { playerId: 'p0' })
+    assert.deepEqual(h.api.publicGame(game).round.groups.map((g) => g.label), ['bees'])
+  })
+  test('a merge idea about their answer goes with them', () => {
+    const h = harness(), game = newGame(h, { hostless: true })
+    answerAll(h, game, ['ants', 'bees', 'cows', 'dogs'])
+    const [ants, bees] = game.round.groups.map((g) => g.id)
+    h.socketFor(game, 'p1')('minds:propose', { groups: [ants, bees] })
+    host(h, game, 'kickPlayer', { playerId: 'p0' })
+    assert.equal(game.round.proposal, null)
+    h.fire()
+    assert.equal(game.round.phase, 'scored', 'the review doesn’t wait for that vote')
+  })
+})
+
 describe('matching answers', () => {
   test('case, spaces, punctuation, articles and plurals are set aside', () => {
     assert.ok(sameAnswer('Pancakes', 'a pancake'))

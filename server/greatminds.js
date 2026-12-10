@@ -432,8 +432,10 @@ export function createMindsGames({ io, games, emitGame, schedule, clearGameTimer
     if (round.groups && round.phase !== 'scored') {
       for (const group of round.groups) group.members = group.members.filter((id) => id !== playerId)
       round.groups = round.groups.filter((group) => group.members.length)
-      round.order = round.order.filter((id) => round.groups.some((group) => group.id === id))
-      round.shown = Math.min(round.shown, round.order.length)
+      // A shown group that goes takes its place in the count with it, so the next hidden one isn't shown early.
+      round.shown = round.order.slice(0, round.shown).filter((id) => groupById(round, id)).length
+      round.order = round.order.filter((id) => groupById(round, id))
+      if (round.proposal?.groups.some((id) => !groupById(round, id))) round.proposal = null
     }
     if (game.wolfId === playerId) game.wolfId = null
   }
