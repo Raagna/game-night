@@ -517,6 +517,16 @@ html:has(.wb-tv) { font-size: clamp(16px, 1.05vw, 26px); }
 .wb-setup-go .wb-btn { min-width: 220px; }
 .wb-notice { padding: 10px 14px; border-radius: 12px; border: 3px solid var(--wb-ink); background: var(--wb-red); color: #fff; font-weight: 600; }
 
+/* A phone with a short screen, or with the browser's bars showing: the bid keys have to fit under the card without
+   scrolling, since the shot clock is ten seconds. */
+@media (max-height: 760px) {
+  .wb-card.is-phone.is-compact { grid-template-columns: 1fr 1fr; font-size: 1rem; }
+  .wb-card.is-phone.is-compact .wb-word-row { min-height: 36px; height: 100%; }
+  .wb-card.is-phone.is-compact ~ .wb-bidtag.is-phone { padding: 4px 22px 4px 40px; }
+  .wb-card.is-phone.is-compact ~ .wb-bidtag.is-phone > b { font-size: 2.4rem; }
+  .wb-pad:has(> .wb-card.is-compact) { gap: 10px; margin-top: 6px; }
+  .wb-meta { margin-top: 8px; }
+}
 @media (max-width: 560px) {
   .wb-setup { padding-inline: 14px; }
   .wb-field { padding: 14px; }
