@@ -228,6 +228,16 @@ test('two names added by hand don’t end up as a team with no phone, which woul
   assert.deepEqual(short.teams.map((team) => team.members.length), [4])
 })
 
+test('someone whose partner left the lobby joins another team at the start instead of sitting the game out', () => {
+  const h = harness(), game = newGame(h, { players: 4, start: false, hostless: true })
+  game.players.get('p3').socketId = null; h.api.playerLeft(game, 'p3')
+  h.api.hostAction(game, 'start', {})
+  assert.equal(game.status, 'playing')
+  assert.equal(game.teams.length, 1)
+  assert.ok(game.teams[0].members.includes('p2'))
+  assert.deepEqual(game.order, ['t1'])
+})
+
 test('in the lobby the host can move players between teams', () => {
   const h = harness(), game = newGame(h, { start: false })
   h.api.hostAction(game, 'movePlayer', { playerId: 'p1', teamId: 't2' })

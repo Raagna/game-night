@@ -146,12 +146,12 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
 
   // Nobody sits the game out alone: a player on a team of their own joins the smallest other team (the last of them if
   // there are several), making a team of three. At the start that's an odd player; later, someone who joined mid-game
-  // and hasn't been given a partner by the next round.
-  function joinUpSolos(game) {
-    for (const solo of game.teams.filter((team) => team.members.length === 1).reverse()) {
-      if (solo.members.length !== 1 || solo.score) continue
-      const others = game.teams.filter((team) => team !== solo), size = Math.min(...others.map((team) => team.members.length))
-      const team = others.findLast((t) => t.members.length === size)
+  // and hasn't been given a partner by the next round. At the start, a partner who's left the lobby doesn't count.
+  function joinUpSolos(game, size = (team) => team.members.length) {
+    for (const solo of game.teams.filter((team) => size(team) === 1).reverse()) {
+      if (size(solo) !== 1 || solo.score) continue
+      const others = game.teams.filter((team) => team !== solo), least = Math.min(...others.map((team) => team.members.length))
+      const team = others.findLast((t) => t.members.length === least)
       if (!team) continue
       team.members.push(...solo.members)
       game.teams = others
@@ -307,7 +307,7 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
       // The teams lock here: the spinner closes (placing anyone still on the wheel) and every team move is lobby-only.
       spinner.close(game)
       tidyTeams(game)
-      joinUpSolos(game)
+      joinUpSolos(game, (team) => here(game, team.members).length + team.members.filter((id) => game.players.get(id)?.noPhone).length)
       shareOutPhones(game)
       if (game.teams.some((team) => playable(game, team))) {
         game.status = 'playing'; game.roundIndex = 0
