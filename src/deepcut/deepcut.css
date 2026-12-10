@@ -84,7 +84,8 @@ body:has(.dc), body:has(.dc-setup) {
 .dc-join-corner b { font: 700 1.7rem/1 var(--dc-font); letter-spacing: 0.12em; color: var(--dc-mustard); }
 
 /* ---------- TV ---------- */
-.dc-tv { min-height: calc(100vh - 32px); padding: 22px 30px 34px; display: flex; flex-direction: column; gap: 18px; }
+/* The bottom padding keeps the source line above the rail (Sound, Back to settings) fixed along the TV's bottom edge. */
+.dc-tv { min-height: calc(100vh - 32px); padding: 22px 30px 60px; display: flex; flex-direction: column; gap: 18px; }
 .dc-tv-bar { display: flex; align-items: center; gap: 22px; }
 .dc-tv-title { flex: 1; margin: 0; font: 700 2.4rem/1.05 var(--dc-font); letter-spacing: 0.02em; }
 .dc-stage { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 26px; align-items: start; flex: 1; }
@@ -149,6 +150,22 @@ body:has(.dc), body:has(.dc-setup) {
 .dc-unsaid b { color: var(--dc-paper); }
 .dc-chart.is-compact li { grid-template-columns: 1fr auto; animation: none; }
 .dc-chart.is-compact .dc-bar, .dc-chart.is-compact .dc-views { display: none; }
+/* Nobody scrolls the TV, and the deepest cut is the last row: with five or more, the sleeve and the rows are sized off the
+   screen's height so a full room of twelve fits, each row's answer and player on one line. */
+@media (min-width: 1101px) {
+  .dc-main:has(.is-many) { gap: 1.6vh; }
+  .dc-main:has(.is-many) .dc-sleeve { display: flex; align-items: baseline; gap: 18px; padding: 1.2vh 28px; }
+  .dc-main:has(.is-many) .dc-sleeve small { order: 1; margin: 0; }
+  .dc-main:has(.is-many) .dc-sleeve h2 { font-size: 4.4vh; }
+  .dc-chart.is-many ol, .dc-judging.is-many ul { gap: 0.5vh; }
+  .dc-chart.is-many li { padding-block: 0.55vh; }
+  .dc-chart.is-many .dc-row-name, .dc-judging.is-many li { display: flex; align-items: baseline; gap: 10px; }
+  .dc-chart.is-many .dc-row-name b, .dc-judging.is-many b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 2.7vh; }
+  .dc-chart.is-many .dc-row-name small, .dc-judging.is-many small { flex: 1 1 0; min-width: 5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 2vh; text-align: left; }
+  .dc-chart.is-many em { font-size: 2.8vh; }
+  .dc-chart.is-many .dc-unsaid, .dc-chart.is-many .dc-blank { margin-top: 0.8vh; font-size: 2.1vh; }
+  .dc-judging.is-many li { padding-block: 0.6vh; }
+}
 @keyframes dc-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes dc-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .dc-chart li, .dc-bar i, .dc-unsaid, .dc-blank { animation: none !important; } }
@@ -156,8 +173,9 @@ body:has(.dc), body:has(.dc-setup) {
 .dc-note { margin: 0; font-size: 1.15rem; color: var(--dc-dim); text-align: center; }
 .dc-scores { padding: 16px 18px; border-radius: 8px; background: rgb(13 10 16 / 0.55); border: 1px solid rgb(246 236 220 / 0.1); }
 .dc-scores h2 { margin: 0 0 8px; font: 700 1rem/1 var(--dc-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dc-dim); }
-.dc-scores ol { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.dc-scores ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .dc-scores li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid rgb(246 236 220 / 0.08); font-size: 1.15rem; }
+.dc-scores li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dc-scores li b { font: 700 1.3rem/1 var(--dc-font); font-variant-numeric: tabular-nums; color: var(--dc-mustard); }
 .dc-scores .is-away { opacity: 0.5; }
 .dc-source { margin: auto 0 0; font-size: 0.85rem; color: rgb(179 163 189 / 0.75); text-align: center; }
@@ -220,13 +238,16 @@ body:has(.dc), body:has(.dc-setup) {
 /* ---------- End ---------- */
 .dc-end { display: flex; flex-direction: column; align-items: center; gap: 18px; }
 .dc-winner { margin: 0; font: 700 clamp(2.4rem, 5vw, 4.4rem)/1 var(--dc-font); color: var(--dc-mustard); text-align: center; }
-.dc-standings { display: grid; gap: 8px; width: min(560px, 100%); margin: 0; padding: 0; list-style: none; counter-reset: dc-rank; }
-.dc-standings li { counter-increment: dc-rank; display: grid; grid-template-columns: 2.2em 1fr auto; align-items: center; column-gap: 12px; padding: 10px 16px; border-radius: 6px; background: rgb(246 236 220 / 0.07); }
-.dc-standings li::before { content: counter(dc-rank); font: 700 1.5rem/1 var(--dc-font); color: var(--dc-dim); }
+.dc-standings { display: grid; gap: 8px; width: min(560px, 100%); margin: 0; padding: 0; list-style: none; }
+.dc-standings li { display: grid; grid-template-columns: 2.2em 1fr auto; align-items: center; column-gap: 12px; padding: 10px 16px; border-radius: 6px; background: rgb(246 236 220 / 0.07); }
+.dc-standings li::before { content: attr(data-place); font: 700 1.5rem/1 var(--dc-font); color: var(--dc-dim); }
 .dc-standings b { font: 700 1.4rem/1.1 var(--dc-font); }
 .dc-standings em { font: 700 1.8rem/1 var(--dc-font); font-style: normal; font-variant-numeric: tabular-nums; color: var(--dc-mustard); }
 .dc-standings .is-winner { background: linear-gradient(160deg, #f7c548, var(--dc-mustard)); color: var(--dc-ink); }
 .dc-standings .is-winner::before, .dc-standings .is-winner em { color: var(--dc-ink); }
+/* A bigger room goes in two columns on the TV, and the buttons come before the cuts, so Play again stays on screen. */
+.dc-tv .dc-standings.is-many { grid-template-rows: repeat(6, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 480px); justify-content: center; width: 100%; }
+.dc-end.dc-tv .dc-cuts { order: 1; }
 .dc-standings .is-me { outline: 2px solid var(--dc-teal); }
 .dc-cuts { width: min(760px, 100%); }
 .dc-cuts h2 { margin: 0 0 8px; font: 700 1rem/1 var(--dc-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dc-dim); text-align: center; }

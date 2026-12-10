@@ -36,22 +36,34 @@ export function pointsFor(views) {
   const share = (Math.log10(CAP_VIEWS) - Math.log10(v)) / (Math.log10(CAP_VIEWS) - Math.log10(FLOOR_VIEWS))
   return Math.max(POINTS.min, Math.round(POINTS.max * share))
 }
+// How answers are compared. + and # are kept as words, so "C++" and "C#" aren't both "C".
+const normalize = (text) => normalizeAnswer(String(text ?? '').replace(/\+/g, ' plus ').replace(/#/g, ' sharp '))
 // A name's spellings: as written and without any "(…)" part, normalized the way answers are.
-const variants = (name) => [...new Set([name, name.replace(/\([^)]*\)/g, ' ')].map(normalizeAnswer).filter(Boolean))]
+const variants = (name) => [...new Set([name, name.replace(/\([^)]*\)/g, ' ')].map(normalize).filter(Boolean))]
+// Every spelling of every entry, worked out once per category: [its own name's, its own and its other names'].
+const spellings = new WeakMap()
+function spellingsOf(entries) {
+  if (!spellings.has(entries)) spellings.set(entries, [entries.map((entry) => variants(entry.name)), entries.map((entry) => [entry.name, ...entry.others].flatMap(variants))])
+  return spellings.get(entries)
+}
 const digits = (text) => text.replace(/\D/g, '')
-// Which entry an answer names: an exact spelling first (so "Toy Story" never lands on "Toy Story 2"), then a near
-// miss of a letter or two, which must keep the same numbers ("Toy Story 5" isn't "Toy Story 4"). -1 when none.
+// Which entry an answer names: an exact spelling first (so "Toy Story" never lands on "Toy Story 2"), an entry's own
+// name before another's other names, then the nearest miss of a letter or two ("Soth Carolina" is South Carolina, not
+// North), which must keep the same numbers ("Toy Story 5" isn't "Toy Story 4"). -1 when none.
 export function matchEntry(entries, text) {
-  const given = normalizeAnswer(text)
+  const given = normalize(text)
   if (!given) return -1
-  const keys = entries.map((entry) => [entry.name, ...entry.others].flatMap(variants))
-  const exact = keys.findIndex((list) => list.includes(given))
-  if (exact >= 0) return exact
-  return keys.findIndex((list) => list.some((key) => {
-    if (/^\d+$/.test(key) || digits(key) !== digits(given)) return false
+  const [names, keys] = spellingsOf(entries)
+  for (const lists of [names, keys]) { const exact = lists.findIndex((list) => list.includes(given)); if (exact >= 0) return exact }
+  const misses = keys.map((list) => Math.min(...list.map((key) => {
+    if (/^\d+$/.test(key) || digits(key) !== digits(given)) return Infinity
     const allowed = key.length >= 12 ? 2 : key.length >= 5 ? 1 : 0
-    return allowed > 0 && Math.abs(given.length - key.length) <= allowed && editDistance(given, key) <= allowed
-  }))
+    if (!allowed || Math.abs(given.length - key.length) > allowed) return Infinity
+    const distance = editDistance(given, key)
+    return distance <= allowed ? distance : Infinity
+  })))
+  const nearest = Math.min(...misses)
+  return nearest === Infinity ? -1 : misses.indexOf(nearest)
 }
 
 const text = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
@@ -96,7 +108,7 @@ export function createDeepCutGames({ io, games, emitGame, schedule, clearGameTim
     return {
       phase, deadline: round.deadline, prompt: round.category.prompt, categoryId: round.category.id, size: round.category.entries.length,
       answered: Object.keys(round.answers), at: nextAt(game),
-      judging: phase === 'judge' ? round.judging.map(({ key, text, by, ruling, up, down }) => ({ key, text, by, ruling, up: up.length, down: down.length, voters: [...up, ...down] })) : null,
+      judging: phase === 'judge' ? round.judging.map(({ key, text, by, ruling, up, down }) => ({ key, text, by, ruling, up: up.length, down: down.length, votes: Object.fromEntries([...up.map((id) => [id, true]), ...down.map((id) => [id, false])]) })) : null,
       result: phase === 'reveal' ? round.result : null,
     }
   }
@@ -134,7 +146,7 @@ export function createDeepCutGames({ io, games, emitGame, schedule, clearGameTim
     const round = game.round
     if (game.status !== 'playing' || round?.phase !== 'answer') return { ok: false, error: 'Answers are closed.' }
     const given = text(raw, MAX_ANSWER_LENGTH)
-    if (!normalizeAnswer(given)) return { ok: false, error: 'Type an answer first.' }
+    if (!normalize(given)) return { ok: false, error: 'Type an answer first.' }
     const first = !round.answers[playerId]
     round.answers[playerId] = given
     if (first) event(game, 'answered', { playerId })
@@ -149,7 +161,7 @@ export function createDeepCutGames({ io, games, emitGame, schedule, clearGameTim
     for (const [playerId, given] of Object.entries(round.answers)) {
       const index = matchEntry(entries, given)
       if (index >= 0) { round.matched[playerId] = index; continue }
-      const key = normalizeAnswer(given)
+      const key = normalize(given)
       if (!pending.has(key)) pending.set(key, { key, text: given, by: [], ruling: null, up: [], down: [] })
       pending.get(key).by.push(playerId)
     }
@@ -199,7 +211,7 @@ export function createDeepCutGames({ io, games, emitGame, schedule, clearGameTim
       top: entries[0].views, famous: unsaid[0] ? { name: unsaid[0].name, views: unsaid[0].views } : null,
       deeper: deeper && deeper !== unsaid[0] ? { name: deeper.name, views: deeper.views } : null,
     }
-    if (!inTutorial(game)) game.history.push({ prompt: round.category.prompt, best: list.at(-1) ? { name: list.at(-1).name, views: list.at(-1).views, by: list.at(-1).by } : null })
+    if (!inTutorial(game)) game.history.push({ prompt: round.category.prompt, best: list.at(-1) ? { name: list.at(-1).name, views: list.at(-1).views, by: list.at(-1).by, offList: list.at(-1).offList } : null })
     event(game, 'reveal', { rows: list.length })
     const ms = Math.min(DEEPCUT_TIMES.revealMaxMs, DEEPCUT_TIMES.revealBaseMs + DEEPCUT_TIMES.revealRowMs * (list.length + wrong.length))
     setPhase(game, 'reveal', game.hostless || inTutorial(game) ? ms : null)
