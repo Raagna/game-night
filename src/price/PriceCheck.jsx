@@ -551,7 +551,8 @@ function ShowcaseStage({ game }) {
     <>
       <div className="pc-showcases">
         {round.contestants.map((id, i) => {
-          const row = rows.find((r) => r.id === id), bid = reveal ? round.bids[id] : null, locked = round.bidIn.includes(id);
+          // A finalist the host removed has no row of their own.
+          const row = rows.find((r) => r.id === id) || (reveal ? { kind: "none", verdict: "Left the game", detail: "", points: 0 } : null), bid = reveal ? round.bids[id] : null, locked = round.bidIn.includes(id);
           return (
             <section key={id} className={`pc-showcase${row ? ` is-${row.kind}` : ""}`}>
               <h2><span className="pc-showcase-num" aria-hidden="true">{i + 1}</span>{nameOf(game, id)}’s showcase</h2>
