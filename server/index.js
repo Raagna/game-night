@@ -45,6 +45,9 @@ const DEFAULT_ROUND_NAMES = ['Jeoparty!', 'Double Jeoparty!', 'Triple Jeoparty!'
 // and a player gets MAX_HOLDS pauses per clue, so nobody can stall the game indefinitely.
 const HOLD_LIMIT_MS = 15000
 const MAX_HOLDS = 3
+// Without a host, a connected player who doesn't pick a clue, or doesn't wager on a Daily Double, would hold up the game
+// for good. After this long the game picks a clue, or locks in the $5 minimum, for them.
+const TURN_MS = 45000
 function cancelLeave(code, playerId) { const key=leaveKey(code,playerId); clearTimeout(leaveTimers.get(key)); leaveTimers.delete(key) }
 // A player's phone went away: if it isn't back within `ms`, the game hands off whatever it was waiting on them for.
 function startLeave(game, pid, ms=RECONNECT_GRACE_MS) {
@@ -84,7 +87,7 @@ function publicGame(game) {
     activeQuestion, reveal: game.reveal, hostConnected: !!game.hostSocketId,
     finalResponses: [...game.finalResponses.entries()].map(([playerId, response]) => ({ playerId, ...response })),
     turnPlayerId: game.turnPlayerId, answeringPlayerId: game.answeringPlayerId, incorrectPlayerIds: game.incorrectPlayerIds,
-    clueDeadline: game.clueDeadline, preBuzzDeadline: game.preBuzzDeadline, answerDeadline: game.answerDeadline, finalDeadline: game.finalDeadline, finalTimeUp: !!game.finalTimeUp, clockPaused: !!game.pausedClock, pausedRemaining: game.pausedRemaining ?? null, holdsUsed: Object.fromEntries(game.holdCounts || []), skipVotes: game.skipVotes || [], tutorial: publicTutorial(game), serverNow: Date.now(), lastEvent: game.lastEvent
+    clueDeadline: game.clueDeadline, preBuzzDeadline: game.preBuzzDeadline, answerDeadline: game.answerDeadline, turnDeadline: game.turnDeadline ?? null, finalDeadline: game.finalDeadline, finalTimeUp: !!game.finalTimeUp, clockPaused: !!game.pausedClock, pausedRemaining: game.pausedRemaining ?? null, holdsUsed: Object.fromEntries(game.holdCounts || []), skipVotes: game.skipVotes || [], tutorial: publicTutorial(game), serverNow: Date.now(), lastEvent: game.lastEvent
   }
 }
 // Every change to a game is sent out through here, which also marks the room for the next snapshot.
@@ -108,6 +111,7 @@ const JEOPARDY_TIMERS = {
   clue: (game, ms) => schedule(game,'clue',ms,()=>timeoutClue(game)),
   answer: (game, ms) => { const answering=game.answeringPlayerId; schedule(game,'answer',ms,()=>answerTimedOut(game,answering)) },
   reveal: (game, ms) => schedule(game,'reveal',ms,()=>returnToBoard(game)),
+  turn: (game, ms) => schedule(game,'turn',ms,()=>turnTimedOut(game)),
   final: (game, ms) => schedule(game,'final',ms,()=>revealFinal(game)),
   finalEnd: (game, ms) => schedule(game,'finalEnd',ms,()=>afterFinal(game)),
   practiceEnd: (game, ms) => schedule(game,'practiceEnd',ms,()=>endPractice(game)),
@@ -145,13 +149,35 @@ const currentBoard = (game) => game.tutorial ? game.practiceBoard : game.boards[
 function award(game, player, amount) { if(!game.tutorial) player.score+=amount }
 function markUsed(game) { const active=game.activeQuestion; if (!active || active.final) return; const question=currentBoard(game)?.[active.categoryIndex]?.questions?.[active.questionIndex]; if(question) question.used=true }
 function startFinal(game) { clearGameTimers(game); clearHolds(game, true); game.status='final'; game.activeQuestion={final:true,question:clone(game.final)}; game.preBuzzDeadline=null; game.clueDeadline=null; game.answerDeadline=null; game.finalDeadline=Date.now()+50000; game.finalTimeUp=false; game.reveal=false; game.buzzerOpen=false; JEOPARDY_TIMERS.final(game,50000); emitGame(game) }
-function returnToBoard(game) { clearGameTimers(game); markUsed(game); game.activeQuestion=null; game.preBuzzDeadline=null; game.clueDeadline=null; game.cluePausedRemaining=null; game.answerDeadline=null; game.buzzerOpen=false; game.buzzerOpenedAt=null; game.buzzedPlayer=null; game.buzzedAtMs=null; game.buzzTimes={}; game.buzzInputDeadline=null; game.answeringPlayerId=null; game.reveal=false; game.incorrectPlayerIds=[]; game.skipVotes=[]; const boardDone=currentBoard(game)?.every((category)=>category.questions.every((question)=>question.used)); if(game.tutorial) { if(boardDone && game.hostless) JEOPARDY_TIMERS.practiceEnd(game,PRACTICE_END_MS) } else if(game.hostless && boardDone) return nextBoard(game); emitGame(game) }
-function resetClueState(game) { clearHolds(game, true); game.activeQuestion=null; game.preBuzzDeadline=null; game.clueDeadline=null; game.cluePausedRemaining=null; game.answerDeadline=null; game.buzzerOpen=false; game.buzzerOpenedAt=null; game.buzzedPlayer=null; game.buzzedAtMs=null; game.buzzTimes={}; game.buzzInputDeadline=null; game.answeringPlayerId=null; game.reveal=false; game.incorrectPlayerIds=[]; game.skipVotes=[] }
+function returnToBoard(game) { clearGameTimers(game); markUsed(game); game.activeQuestion=null; game.preBuzzDeadline=null; game.clueDeadline=null; game.cluePausedRemaining=null; game.answerDeadline=null; game.buzzerOpen=false; game.buzzerOpenedAt=null; game.buzzedPlayer=null; game.buzzedAtMs=null; game.buzzTimes={}; game.buzzInputDeadline=null; game.answeringPlayerId=null; game.reveal=false; game.incorrectPlayerIds=[]; game.skipVotes=[]; const boardDone=currentBoard(game)?.every((category)=>category.questions.every((question)=>question.used)); if(game.tutorial) { if(boardDone && game.hostless) JEOPARDY_TIMERS.practiceEnd(game,PRACTICE_END_MS) } else if(game.hostless && boardDone) return nextBoard(game); startTurnClock(game); emitGame(game) }
+function resetClueState(game) { clearHolds(game, true); game.activeQuestion=null; game.preBuzzDeadline=null; game.clueDeadline=null; game.cluePausedRemaining=null; game.answerDeadline=null; game.turnDeadline=null; game.buzzerOpen=false; game.buzzerOpenedAt=null; game.buzzedPlayer=null; game.buzzedAtMs=null; game.buzzTimes={}; game.buzzInputDeadline=null; game.answeringPlayerId=null; game.reveal=false; game.incorrectPlayerIds=[]; game.skipVotes=[] }
 // Move on from the current board: the next round if there is one, otherwise Final Jeopardy, Fast Money or the end.
-function nextBoard(game) { if(game.tutorial) return endPractice(game); clearGameTimers(game); resetClueState(game); if(game.boardIndex < game.boards.length-1) { game.boardIndex++; emitGame(game) } else endRounds(game) }
+function nextBoard(game) { if(game.tutorial) return endPractice(game); clearGameTimers(game); resetClueState(game); if(game.boardIndex < game.boards.length-1) { game.boardIndex++; startTurnClock(game); emitGame(game) } else endRounds(game) }
 function endRounds(game) { if(game.final) startFinal(game); else afterFinal(game) }
 function afterFinal(game) { clearGameTimers(game); resetClueState(game); game.finalDeadline=null; game.finalTimeUp=false; if(game.fastMoneyClues && startFastMoney(game)) return; finishGame(game) }
 function finishGame(game) { clearGameTimers(game); resetClueState(game); game.status='complete'; emitGame(game) }
+
+const openClues = (game) => currentBoard(game).flatMap((category, categoryIndex)=>category.questions.map((question, questionIndex)=>({ categoryIndex, questionIndex, used: question.used }))).filter((clue)=>!clue.used)
+// Starts the clock on the player a hostless game is waiting on for a pick or a wager, or stops it if it isn't waiting.
+function startTurnClock(game) {
+  cancelTimer(game,'turn'); game.turnDeadline=null
+  const active=game.activeQuestion
+  if(!game.hostless || game.status!=='playing' || (active ? !active.dailyDouble || active.dailyReady || game.reveal : !openClues(game).length)) return
+  game.turnDeadline=Date.now()+TURN_MS; JEOPARDY_TIMERS.turn(game,TURN_MS)
+}
+function turnTimedOut(game) {
+  // Nobody's here: stop, rather than play the board out to an empty room. The next player back starts the clock again.
+  if(!connectedPlayers(game).length) { game.turnDeadline=null; return emitGame(game) }
+  if(game.activeQuestion) return lockDailyWager(game, 5)
+  const clues=openClues(game), clue=clues[game.tutorial ? 0 : Math.floor(Math.random()*clues.length)]
+  if(clue) beginClue(game, clue.categoryIndex, clue.questionIndex)
+}
+function lockDailyWager(game, wager) {
+  const active=game.activeQuestion
+  active.dailyWager=wager; active.dailyReady=true; game.answeringPlayerId=null; game.buzzerOpenedAt=null; game.buzzedAtMs=null; game.clueDeadline=null; startTurnClock(game)
+  if(game.hostless){ game.preBuzzDeadline=Date.now()+10000; JEOPARDY_TIMERS.preBuzz(game,10000) }
+  emitGame(game)
+}
 
 // ---------- Practice round (the tutorial; see docs/tutorial.md) ----------
 // Before the first round, a one-category board with two practice clues: a regular clue to buzz in and answer, then a
@@ -180,7 +206,7 @@ function endPractice(game) {
   clearGameTimers(game); resetClueState(game); game.practiceBoard=null
   for(const player of game.players.values()) player.score=0
   const players=connectedPlayers(game); game.turnPlayerId=players[Math.floor(Math.random()*players.length)]?.id || null
-  emitGame(game)
+  startTurnClock(game); emitGame(game)
 }
 
 // ---------- Fast Money ----------
@@ -295,7 +321,7 @@ function clearHolds(game, resetCounts=false) {
   if(resetCounts) game.holdCounts=new Map()
 }
 function openHostlessBuzzers(game) { if(!game.hostless || !game.activeQuestion || game.reveal) return; game.preBuzzDeadline=null; game.buzzerOpen=true; game.buzzerOpenedAt=Date.now(); game.clueDeadline=Date.now()+45000; JEOPARDY_TIMERS.clue(game,45000); emitGame(game) }
-function beginClue(game, categoryIndex, questionIndex) { const q=currentBoard(game)?.[categoryIndex]?.questions[questionIndex]; if(game.activeQuestion || !q || q.used) return false; clearGameTimers(game); const dailyPlayer=q.dailyDouble ? (game.players.get(game.turnPlayerId) || connectedPlayers(game)[Math.floor(Math.random()*connectedPlayers(game).length)]) : null; if(dailyPlayer) game.lastEvent={type:'daily',playerId:dailyPlayer.id,at:Date.now()}; game.activeQuestion={categoryIndex,questionIndex,question:clone(q),dailyDouble:!!q.dailyDouble,dailyPlayerId:dailyPlayer?.id||null,dailyWager:null,dailyReady:!q.dailyDouble}; game.preBuzzDeadline=null; game.clueDeadline=null; game.cluePausedRemaining=null; game.answerDeadline=null; game.buzzerOpenedAt=null; game.buzzedPlayer=null; game.buzzedAtMs=null; game.buzzTimes={}; game.buzzInputDeadline=null; game.answeringPlayerId=null; game.incorrectPlayerIds=[]; game.skipVotes=[]; game.buzzerOpen=false; game.reveal=false; if(game.hostless && !q.dailyDouble){ game.preBuzzDeadline=Date.now()+10000; JEOPARDY_TIMERS.preBuzz(game,10000) } emitGame(game); return true }
+function beginClue(game, categoryIndex, questionIndex) { const q=currentBoard(game)?.[categoryIndex]?.questions[questionIndex]; if(game.activeQuestion || !q || q.used) return false; clearGameTimers(game); const dailyPlayer=q.dailyDouble ? (game.players.get(game.turnPlayerId) || connectedPlayers(game)[Math.floor(Math.random()*connectedPlayers(game).length)]) : null; if(dailyPlayer) game.lastEvent={type:'daily',playerId:dailyPlayer.id,at:Date.now()}; game.activeQuestion={categoryIndex,questionIndex,question:clone(q),dailyDouble:!!q.dailyDouble,dailyPlayerId:dailyPlayer?.id||null,dailyWager:null,dailyReady:!q.dailyDouble}; game.preBuzzDeadline=null; game.clueDeadline=null; game.cluePausedRemaining=null; game.answerDeadline=null; game.buzzerOpenedAt=null; game.buzzedPlayer=null; game.buzzedAtMs=null; game.buzzTimes={}; game.buzzInputDeadline=null; game.answeringPlayerId=null; game.incorrectPlayerIds=[]; game.skipVotes=[]; game.buzzerOpen=false; game.reveal=false; if(game.hostless && !q.dailyDouble){ game.preBuzzDeadline=Date.now()+10000; JEOPARDY_TIMERS.preBuzz(game,10000) } startTurnClock(game); emitGame(game); return true }
 // Vote to skip (hostless and host mode): everyone still in the running (connected and not already wrong on this clue) must vote before the clue is skipped.
 function canSkip(game) { const active=game.activeQuestion; return !!(game.status==='playing' && !game.tutorial && active && !active.final && !active.dailyDouble && !game.reveal) }
 function checkSkip(game) {
@@ -319,12 +345,12 @@ function handOff(game, pid) {
   const active=game.reveal ? null : game.activeQuestion
   if (active?.dailyDouble && active.dailyPlayerId===pid) {
     const replacement=assignLowestConnected(game)
-    if (replacement) { clearGameTimers(game); clearHolds(game, true); active.dailyPlayerId=replacement.id; active.dailyReady=false; active.dailyWager=null; game.answeringPlayerId=null; game.buzzedPlayer=null; game.buzzerOpen=false; game.preBuzzDeadline=null; game.clueDeadline=null; game.answerDeadline=null }
+    if (replacement) { clearGameTimers(game); clearHolds(game, true); active.dailyPlayerId=replacement.id; active.dailyReady=false; active.dailyWager=null; game.answeringPlayerId=null; game.buzzedPlayer=null; game.buzzerOpen=false; game.preBuzzDeadline=null; game.clueDeadline=null; game.answerDeadline=null; startTurnClock(game) }
   } else if (active && (game.answeringPlayerId===pid || game.buzzedPlayer===pid)) {
     cancelTimer(game,'answer'); clearHolds(game)
     game.answeringPlayerId=null; game.buzzedPlayer=null; game.answerDeadline=null
     if (everyoneOut(game)) revealThenReturn(game,'reveal',true); else resumeBuzzersAfterIncorrect(game)
-  } else if (game.turnPlayerId===pid) assignLowestConnected(game)
+  } else if (game.turnPlayerId===pid && assignLowestConnected(game) && !game.activeQuestion) startTurnClock(game)
 }
 // Runs when someone joins or comes back: if the game is waiting on a player who's gone for good (everyone dropped, or
 // the last player was kicked, or it started with nobody in), hand that on to someone who's here.
@@ -332,7 +358,8 @@ function handToSomeoneHere(game) {
   if (game.status!=='playing') return
   const gone=(pid)=>!game.players.get(pid)?.socketId && !leaveTimers.has(leaveKey(game.code,pid)), active=game.activeQuestion
   if (active?.dailyDouble && gone(active.dailyPlayerId)) handOff(game, active.dailyPlayerId)
-  if (gone(game.turnPlayerId)) assignLowestConnected(game)
+  if (gone(game.turnPlayerId) && assignLowestConnected(game) && !active) startTurnClock(game)
+  if (!game.turnDeadline) startTurnClock(game)
 }
 const text = (value, max = 500) => String(value ?? '').trim().slice(0, max)
 // Custom boards come from the browser, so keep only well-formed rounds of 1–6 categories with 1–6 clues each.
@@ -361,7 +388,7 @@ function makeGame(code, rawConfig) {
     config: clone(config),
     boards,
     boardIndex: 0, roundNames: config.roundNames, fastMoneyClues: config.fastMoney?.clues || null, fm: null,
-    final: config.final, tutorial: null, practiceBoard: null, buzzerOpen: false, buzzerOpenedAt: null, buzzedPlayer: null, buzzedAtMs: null, buzzTimes: {}, buzzInputDeadline: null, activeQuestion: null, reveal: false, finalResponses: new Map(), turnPlayerId: null, answeringPlayerId: null, incorrectPlayerIds: [], skipVotes: [], preBuzzDeadline:null, clueDeadline: null, cluePausedRemaining: null, answerDeadline: null, finalDeadline: null, lastEvent: null
+    final: config.final, tutorial: null, practiceBoard: null, buzzerOpen: false, buzzerOpenedAt: null, buzzedPlayer: null, buzzedAtMs: null, buzzTimes: {}, buzzInputDeadline: null, activeQuestion: null, reveal: false, finalResponses: new Map(), turnPlayerId: null, answeringPlayerId: null, incorrectPlayerIds: [], skipVotes: [], preBuzzDeadline:null, clueDeadline: null, cluePausedRemaining: null, answerDeadline: null, turnDeadline: null, finalDeadline: null, lastEvent: null
   }
 }
 
@@ -558,7 +585,7 @@ io.on('connection', (socket) => {
     // A ruling tagged with the turn it was meant for only counts while that's still the turn (see survey.js).
     if (mode?.RULINGS?.has(action) && payload?.turn != null && payload.turn !== mode.rulingTurn(game)) return emitGame(game)
     if (mode) return mode.hostAction(game, action, payload || {})
-    if (action === 'start') { const fromLobby=game.status==='lobby'; game.status = 'playing'; const players=connectedPlayers(game); game.turnPlayerId=players[Math.floor(Math.random()*players.length)]?.id || null; if(fromLobby && game.config.tutorial) beginPractice(game) }
+    if (action === 'start') { const fromLobby=game.status==='lobby'; game.status = 'playing'; const players=connectedPlayers(game); game.turnPlayerId=players[Math.floor(Math.random()*players.length)]?.id || null; if(fromLobby && game.config.tutorial) beginPractice(game); startTurnClock(game) }
     if (action === 'select') {
       beginClue(game, payload.categoryIndex, payload.questionIndex); return
     }
@@ -633,9 +660,7 @@ io.on('connection', (socket) => {
     // (text, negative, NaN, Infinity) is clamped into that range.
     const top=Math.max(0, ...currentBoard(game).flatMap((category)=>category.questions.map((question)=>question.value)))
     const max=Math.max(player.score, top, 5), asked=Math.trunc(Number(wager)); const value=Math.max(5,Math.min(Number.isFinite(asked) ? asked : 5,max))
-    active.dailyWager=value; active.dailyReady=true; game.answeringPlayerId=null; game.buzzerOpenedAt=null; game.buzzedAtMs=null; game.clueDeadline=null
-    if(game.hostless){ game.preBuzzDeadline=Date.now()+10000; JEOPARDY_TIMERS.preBuzz(game,10000) }
-    emitGame(game)
+    lockDailyWager(game, value)
   })
   socket.on('player:finalSubmit', ({ code, playerId, wager, response }, ack) => {
     const game = jGame(code); const player = own(game, playerId)

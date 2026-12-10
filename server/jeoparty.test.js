@@ -202,7 +202,7 @@ async function buzzAndAnswer(game, playerId, response) {
   say(game, playerId, 'player:buzz'); await until(game.host, (s) => s.answeringPlayerId === playerId)
   say(game, playerId, 'player:answer', { response }); await until(game.host, (s) => s.answeringPlayerId === null)
 }
-describe('players who drop out of a hostless game', { concurrency: true }, () => {
+describe('players who drop out of a hostless game, or do nothing', { concurrency: true }, () => {
   test('a player who missed the clue and dropped doesn’t use up somebody else’s chance at it', async () => {
     const game = await setup(THREE), { host } = game, [first, second, third] = Object.keys(game.players)
     const index = await openClue(game); await until(host, (s) => s.buzzerOpen)
@@ -272,6 +272,31 @@ describe('players who drop out of a hostless game', { concurrency: true }, () =>
     host.emit('host:action', { code, action: 'start' }); await until(host, (s) => s.status === 'playing')
     const reply = await ask(await connect(), 'player:join', { code, name: 'Ana' })
     assert.equal(reply.game.turnPlayerId, reply.playerId)
+  })
+  test('a clue is picked for a player who doesn’t pick one', async () => {
+    const game = await setup(THREE), { host } = game
+    assert.ok(host.state.turnDeadline > Date.now())
+    const state = await until(host, (s) => s.activeQuestion, 48000)
+    assert.equal(state.activeQuestion.dailyDouble ? state.turnDeadline > Date.now() : state.turnDeadline === null, true)
+  })
+  test('the $5 minimum is locked in for a player who doesn’t wager', async () => {
+    const game = await setup(THREE), { host } = game
+    await openClue(game, true)
+    const state = await until(host, (s) => s.activeQuestion.dailyReady, 48000)
+    assert.equal(state.activeQuestion.dailyWager, 5)
+    assert.ok(state.preBuzzDeadline > Date.now(), 'the buzzer is on its way')
+  })
+  test('the game waits while nobody is connected, and the clock starts again for the first one back', async () => {
+    const game = await setup(), { host, code, turn } = game
+    for (const socket of Object.values(game.players)) socket.close()
+    await until(host, (s) => s.turnDeadline === null, 48000)
+    assert.equal(host.state.activeQuestion, null)
+    const reply = await ask(await connect(), 'player:join', { code, returningPlayerId: turn, rejoinKey: game.keys[turn] })
+    assert.ok(reply.game.turnDeadline > Date.now())
+  })
+  test('a hosted game has no such clock', async () => {
+    const { host } = await setup({ hostless: false })
+    assert.equal(host.state.turnDeadline, null)
   })
 })
 

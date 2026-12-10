@@ -530,7 +530,7 @@ function Display({ game, host = false, onAction }) {
       <header className="display-bar">
         <Brand text="JEOPARTY!" />
         {game.status !== "lobby" && <JoinCorner code={game.code} />}
-        <ClueTimer deadline={game.status === "fastmoney" ? game.fastMoney?.deadline : game.activeQuestion ? game.answerDeadline || game.clueDeadline || game.preBuzzDeadline || game.finalDeadline : null} serverNow={game.serverNow} frozenMs={game.clockPaused ? game.pausedRemaining : null} />
+        <ClueTimer deadline={game.status === "fastmoney" ? game.fastMoney?.deadline : game.activeQuestion ? game.answerDeadline || game.clueDeadline || game.preBuzzDeadline || game.turnDeadline || game.finalDeadline : game.turnDeadline} serverNow={game.serverNow} frozenMs={game.clockPaused ? game.pausedRemaining : null} />
       </header>
       <Coach game={game} coach={JEOPARTY_COACH} place="tv" />
       {game.status === "lobby" ? (
