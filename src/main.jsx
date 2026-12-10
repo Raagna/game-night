@@ -814,7 +814,7 @@ function FinalControls({ game, onAction }) {
   );
 }
 function FinalPlayer({ game, playerId, p }) {
-  const [wager, setWager] = useState("0"),
+  const [wager, setWager] = useState(""),
     [response, setResponse] = useState(""),
     [error, setError] = useState(""),
     [confirming, setConfirming] = useState(false);
@@ -853,6 +853,7 @@ function FinalPlayer({ game, playerId, p }) {
           inputMode="numeric"
           min="0"
           max={Math.max(0, p.score)}
+          placeholder="0"
           value={wager}
           onChange={(e) => setWager(e.target.value)}
         />
@@ -873,11 +874,13 @@ function FinalPlayer({ game, playerId, p }) {
     </div>
   );
 }
+// The wager starts blank, with the minimum as a placeholder: typing 100 after a filled-in "5" made it 5100, which
+// the server takes as the most they can wager.
 function DailyWager({ game, playerId, player }) {
-  const [wager,setWager]=useState("5"); const max=Math.max(player.score,...(game.board||[]).flatMap((c)=>c.questions.map((q)=>q.value||0)),5)
+  const [wager,setWager]=useState(""); const max=Math.max(player.score,...(game.board||[]).flatMap((c)=>c.questions.map((q)=>q.value||0)),5)
   if(game.activeQuestion.judged?.includes(playerId) || game.reveal) return <><p className="status-card">Answer locked in</p><p className="player-status">{game.reveal ? "Answer revealed" : "Waiting for the ruling"}</p></>
   if(game.activeQuestion.dailyReady) return <><p className="status-card">Wager locked: ${game.activeQuestion.dailyWager.toLocaleString()}</p><p className="player-status">{game.buzzedPlayer ? "You buzzed in." : game.buzzerOpen ? "Buzz in!" : game.hostless ? "Your buzzer opens in 10 seconds." : "Waiting for the host to open your buzzer."}</p><button className={"buzzer " + (game.buzzerOpen ? "ready" : "")} disabled={!!game.buzzedPlayer || !game.buzzerOpen} onClick={()=>socket.emit("player:buzz",{code:game.code,playerId})}>BUZZ!</button></>
-  return <div className="final-form"><p className="daily-title">Daily Double!</p><label className="field"><span>Wager ($5 to ${max.toLocaleString()})</span><input type="number" inputMode="numeric" min="5" max={max} value={wager} onChange={e=>setWager(e.target.value)}/></label><button className="primary" onClick={()=>socket.emit("player:dailyWager",{code:game.code,playerId,wager})}>Lock wager</button></div>
+  return <div className="final-form"><p className="daily-title">Daily Double!</p><label className="field"><span>Wager ($5 to ${max.toLocaleString()})</span><input type="number" inputMode="numeric" min="5" max={max} placeholder="5" value={wager} onChange={e=>setWager(e.target.value)}/></label><button className="primary" onClick={()=>socket.emit("player:dailyWager",{code:game.code,playerId,wager})}>Lock wager</button></div>
 }
 function HostlessBoard({ game, playerId }) {
   const chooser=game.players.find((player)=>player.id===game.turnPlayerId), canSelect=chooser?.id===playerId;
