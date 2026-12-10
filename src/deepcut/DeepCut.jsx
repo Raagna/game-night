@@ -33,6 +33,12 @@ export function dealCategories(pack, groups, count, played = []) {
   const fresh = shuffle(pool.filter((c) => !played.includes(c.id))), seen = shuffle(pool.filter((c) => played.includes(c.id)));
   return [...fresh, ...seen].slice(0, count);
 }
+// Deals a game and remembers its categories, dropping the oldest so there's always a game's worth to deal afresh.
+function dealGame(pack, groups, count) {
+  const played = readJSON(PLAYED_KEY, []), dealt = dealCategories(pack, groups, count, played);
+  saveJSON(PLAYED_KEY, [...new Set([...dealt.map((c) => c.id), ...played])].slice(0, Math.max(0, pack.categories.length - count)));
+  return dealt;
+}
 const dealPractice = (pack) => pack.categories.find((c) => c.id === PRACTICE_IDS.find((id) => pack.categories.some((x) => x.id === id))) || null;
 
 // ---------- Small helpers ----------
@@ -250,8 +256,7 @@ export function DeepCutSetup({ onCreate }) {
   const available = pack && groups ? pack.categories.filter((c) => groups.includes(c.group) && !PRACTICE_IDS.includes(c.id)).length : 0;
   const toggle = (g) => setGroups((list) => (list.includes(g) ? list.filter((x) => x !== g) : [...list, g]));
   const start = () => {
-    const dealt = dealCategories(pack, groups, rounds, readJSON(PLAYED_KEY, []));
-    saveJSON(PLAYED_KEY, [...new Set([...dealt.map((c) => c.id), ...readJSON(PLAYED_KEY, [])])].slice(0, Math.max(0, pack.categories.length - rounds)));
+    const dealt = dealGame(pack, groups, rounds);
     setBusy(true); setNotice("");
     onCreate({ game: "deepcut", rounds: dealt, practice: practice ? dealPractice(pack) : null, hostless, tutorial: practice }, (e) => { setBusy(false); setNotice(e); });
   };
@@ -408,7 +413,7 @@ export function DeepCutEnd({ game, host, display, onAction, playerId }) {
       )}
       {host ? (
         <div className="dc-end-buttons">
-          <button className="primary" onClick={() => loadPack().then((pack) => { const groups = readJSON(SETTINGS_KEY, {}).groups || [...new Set(pack.categories.map((c) => c.group))]; onAction("replay", { rounds: dealCategories(pack, groups, game.roundCount, readJSON(PLAYED_KEY, [])) }); })}>Play again with new categories</button>
+          <button className="primary" onClick={() => loadPack().then((pack) => { const groups = readJSON(SETTINGS_KEY, {}).groups || [...new Set(pack.categories.map((c) => c.group))]; onAction("replay", { rounds: dealGame(pack, groups, game.roundCount) }); })}>Play again with new categories</button>
           <a href="./" onClick={() => sessionStorage.removeItem("displayCode")}>Back to Game Night</a>
         </div>
       ) : <div className="dc-end-buttons"><p>Thanks for playing!</p><button className="primary" onClick={() => { clearPlayerSession(); location.assign("./"); }}>Join another game</button></div>}
