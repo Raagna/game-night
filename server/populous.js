@@ -70,6 +70,7 @@ export function createPopulousGames({ io, games, emitGame, schedule, clearGameTi
     }
   }
   function publicGame(game) {
+    seatReturning(game)
     if (inTutorial(game)) setTutorialStep(game, practiceStep(game))
     return {
       kind: 'populous', code: game.code, status: game.status, hostless: game.hostless, hostConnected: !!game.hostSocketId, pack: game.config.pack,
@@ -97,9 +98,19 @@ export function createPopulousGames({ io, games, emitGame, schedule, clearGameTi
   // ---------- Rounds ----------
   function startRound(game, deck = game.rounds[game.index]) {
     const playing = connectedIds(game)
-    game.round = { deck, run: newRun(playing), playing, phase: 'vote', deadline: null, winners: null, gained: {} }
+    game.round = { deck, run: newRun(playing), playing, roster: [...game.players.keys()], phase: 'vote', deadline: null, winners: null, gained: {} }
     event(game, 'round')
     setPhase(game, 'vote', POPULOUS_TIMES.voteMs)
+  }
+  // A phone that was asleep when the round began (they lock while their player watches the last one end) is dealt in if
+  // it's back before the first reveal. Only someone new to the game waits for the next round.
+  function seatReturning(game) {
+    const round = game.round
+    if (game.status !== 'playing' || round?.phase !== 'vote' || round.run.step > 0) return
+    for (const id of connectedIds(game)) if (round.roster?.includes(id) && !round.playing.includes(id)) {
+      round.playing.push(id); round.run.alive.push(id); round.run.streaks[id] = 0
+      round.run.solo = round.playing.length === 1
+    }
   }
   function vote(game, playerId, call) {
     const round = game.round

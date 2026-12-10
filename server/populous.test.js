@@ -141,6 +141,21 @@ describe('a game', () => {
     h.api.playerLeft(game, 'p2')
     assert.equal(game.round.phase, 'reveal')
   })
+  test('a phone asleep when the round starts plays it if it’s back before the first reveal', () => {
+    const h = harness(), game = newGame(h, { hostless: true, start: false }), [asleep, late] = ['p1', 'p2'].map((id) => game.players.get(id))
+    asleep.socketId = late.socketId = null
+    h.api.hostAction(game, 'start', {})
+    assert.deepEqual(h.api.publicGame(game).round.playing, ['p0'])
+    asleep.socketId = 's1'
+    assert.deepEqual(h.api.publicGame(game).round.alive, ['p0', 'p1'])
+    assert.equal(call(h, game, 'p0', 'higher').ok, true)
+    assert.equal(game.round.phase, 'vote', 'it waits for the player who’s back')
+    call(h, game, 'p1', 'lower')
+    late.socketId = 's2'
+    assert.deepEqual(h.api.publicGame(game).round.playing, ['p0', 'p1'], 'too late once the number’s out')
+    h.fire()
+    assert.deepEqual(game.round.winners, ['p0'], 'no longer a solo run, so it has a winner')
+  })
 })
 
 describe('practice round', () => {
