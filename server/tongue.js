@@ -20,7 +20,7 @@
 // for each step is TONGUE_COACH in src/tongue/TipOfTheTongue.jsx.
 import { answersMatch } from './text.js'
 import { beginTutorial, setTutorialStep, endTutorial as leaveTutorial, inTutorial, skipCarried } from './tutorial.js'
-import { createTeamSpin, publicSpin, playable as canPlay } from './teamSpin.js'
+import { createTeamSpin, publicSpin } from './teamSpin.js'
 
 export const TONGUE_TIMES = { chooseMs: 15000, readyMs: 15000, playMs: 45000, doneMs: 8000 }
 export const WORDS_PER_TURN = 7
@@ -51,8 +51,14 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
   const isLive = (game, playerId, socket) => { const player = game?.players.get(playerId); return !!player?.socketId && (!socket || player.socketId === socket.id) }
   const live = (game, ids) => ids.filter((id) => isLive(game, id))
   const teamOf = (game, playerId) => game.teams.find((team) => team.members.includes(playerId))
+  // The phones still in the game: connected, or dropped less than the reconnect grace ago (playerLeft runs after it). A
+  // phone that's locked for a few seconds as a turn or a round starts mustn't cost its team the turn, or end the game.
+  const here = (game, ids) => ids.filter((id) => { const player = game.players.get(id); return !!player && !player.noPhone && (!!player.socketId || !game.gone?.includes(id)) })
   // A team can play with two players there (a hand-added one counts) and at least one phone for the clue-giver.
-  const playable = (game, team) => !!team && canPlay(game, team, live)
+  const playable = (game, team) => {
+    const phones = team ? here(game, team.members).length : 0
+    return phones >= 1 && phones + team.members.filter((id) => game.players.get(id)?.noPhone).length >= 2
+  }
   const phoneless = (game, team) => !!team?.members.some((id) => game.players.get(id)?.noPhone)
   const event = (game, type, extra = {}) => {
     game.eventSeq = (game.eventSeq || 0) + 1
@@ -62,7 +68,7 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
 
   function makeGame(code, rawConfig) {
     const config = cleanConfig(rawConfig)
-    return { kind: 'tongue', code, status: 'lobby', hostSocketId: null, hostless: config.hostless, players: new Map(), config, teams: [], teamSeq: 0, roundIndex: 0, order: [], turn: null, dealt: 0, lastEvent: null }
+    return { kind: 'tongue', code, status: 'lobby', hostSocketId: null, hostless: config.hostless, players: new Map(), config, teams: [], teamSeq: 0, roundIndex: 0, order: [], turn: null, dealt: 0, lastEvent: null, gone: [] }
   }
   const newTeam = (game) => { game.teamSeq++; const team = { id: `t${game.teamSeq}`, name: `Team ${game.teamSeq}`, members: [], score: 0 }; game.teams.push(team); return team }
   // Players pair up in the order they join.
@@ -95,6 +101,8 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
     }
   }
   function publicGame(game) {
+    // Someone who's back counts as here again.
+    if (game.gone?.length) game.gone = game.gone.filter((id) => !isLive(game, id))
     if (inTutorial(game)) setTutorialStep(game, practiceStep(game.turn))
     return {
       kind: 'tongue', code: game.code, status: game.status, hostless: game.hostless, hostConnected: !!game.hostSocketId,
@@ -131,7 +139,7 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
   const isLastRound = (game) => game.roundIndex === game.config.rounds - 1
   // Partners swap every round: the clue-giver is member (round number) of the team, wrapping for a team of three.
   function defaultClueGiver(game, teamId) {
-    const team = game.teams.find((t) => t.id === teamId), members = live(game, team.members)
+    const team = game.teams.find((t) => t.id === teamId), members = here(game, team.members)
     return members[game.roundIndex % members.length]
   }
 
@@ -144,7 +152,7 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
   // partners swap and each has tried a role). Only this one team plays it; everyone else watches.
   function startPractice(game) {
     const team = game.teams.find((t) => playable(game, t)) // the start checks there is one
-    const phones = live(game, team.members)
+    const phones = here(game, team.members)
     game.order = [team.id]
     game.turn = { teamId: team.id, phase: 'ready', deadline: null, clueGiverId: phones[1] ?? phones[0], words: [], queue: [], seq: 0, points: 0, bonus: 0, lastGuess: null, lastAction: null }
     event(game, 'turn', { teamId: team.id })
@@ -240,13 +248,13 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
     if (game.status !== 'playing' || !turn) return
     const team = game.teams.find((t) => t.id === turn.teamId)
     if (!team?.members.includes(playerId)) return
-    const others = live(game, team.members)
     if (!playable(game, team)) { if (turn.phase === 'play') endTurn(game); else nextTurn(game); return }
-    if (turn.clueGiverId === playerId) { turn.clueGiverId = others[0]; turn.seq++ }
+    if (turn.clueGiverId === playerId) { turn.clueGiverId = live(game, team.members)[0] ?? here(game, team.members)[0]; turn.seq++ }
   }
   function playerLeft(game, playerId) {
     const player = game.players.get(playerId)
     if (!player || player.socketId) return
+    game.gone = [...(game.gone || []).filter((id) => id !== playerId), playerId]
     handOff(game, playerId)
     emitGame(game)
   }

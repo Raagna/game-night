@@ -158,6 +158,36 @@ test('a clue-giver who leaves hands over to a teammate', () => {
   assert.equal(game.turn.clueGiverId, 'p3')
 })
 
+test('a phone that drops for a moment as a round starts keeps its team in, and only leaving ends the game', () => {
+  const h = harness(), game = newGame(h, { players: 2, hostless: true })
+  h.fire(); h.fire() // ready, play
+  game.players.get('p1').socketId = null // locked, still inside the reconnect grace
+  h.fire() // the result is over: round two
+  assert.equal(game.status, 'playing')
+  assert.equal(game.roundIndex, 1)
+  assert.equal(game.turn.clueGiverId, 'p1', 'it’s still their go at the clues')
+  // Back, then away again: each time gets its own grace.
+  game.players.get('p1').socketId = 's1'; h.api.publicGame(game)
+  h.fire(); h.fire()
+  game.players.get('p1').socketId = null
+  h.fire()
+  assert.equal(game.turn.phase, 'choose')
+  // Not back within the grace: there's nobody left to play with.
+  h.api.playerLeft(game, 'p1')
+  assert.equal(game.status, 'complete')
+})
+
+test('a player who left and came back counts again in the next round', () => {
+  const h = harness(), game = newGame(h, { players: 4, hostless: true })
+  game.players.get('p3').socketId = null; h.api.playerLeft(game, 'p3')
+  h.fire(); h.fire(); h.fire() // team 1's turn
+  assert.equal(game.roundIndex, 1, 'team 2 is short a player, so it sits the round out')
+  game.players.get('p3').socketId = 's3'; h.api.publicGame(game)
+  h.fire(); h.fire(); h.fire()
+  assert.equal(game.roundIndex, 2)
+  assert.deepEqual(game.order, ['t1', 't2'])
+})
+
 test('in the lobby the host can move players between teams', () => {
   const h = harness(), game = newGame(h, { start: false })
   h.api.hostAction(game, 'movePlayer', { playerId: 'p1', teamId: 't2' })
