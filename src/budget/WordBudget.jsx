@@ -821,7 +821,7 @@ export function BudgetController({ game, onAction }) {
 export function BudgetEnd({ game, host, display, onAction }) {
   const ranked = standings(game.teams, game.scoring);
   const tie = ranked.length > 1 && progress(game, ranked[0]) === progress(game, ranked[1]) && ranked[0].bonus === ranked[1].bonus;
-  const byBonus = !tie && ranked.length > 1 && progress(game, ranked[0]) === progress(game, ranked[1]);
+  const tiebreak = !tie && ranked.length > 1 && progress(game, ranked[0]) === progress(game, ranked[1]);
   useEffect(() => {
     const finished = game.events?.findLast((e) => e.type === "complete");
     if (display && finished && game.serverNow - finished.at < 15000) return playWinnersTune();
@@ -831,7 +831,7 @@ export function BudgetEnd({ game, host, display, onAction }) {
       {display && <SoundToggle />}
       <Logo />
       <h1 className={"wb-winner" + (tie ? "" : ` ${teamClass(game, ranked[0].id)}`)}>{tie ? "It’s a tie!" : <><span className="wb-teamname">{ranked[0].name}</span> wins!</>}</h1>
-      {byBonus && <p className="wb-note">Level on {game.scoring === "points" ? "points" : "cards"}, so saved words decide it.</p>}
+      {tiebreak && <p className="wb-note">{game.scoring === "points" ? "Level on points, so cards decide it." : "Level on cards, so saved words decide it."}</p>}
       <ol className="wb-podium">
         {ranked.map((t, i) => (
           <li className={`wb-place is-${i + 1} ${teamClass(game, t.id)}`} key={t.id}>
