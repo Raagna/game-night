@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { encodeRoom } from './snapshot.js'
 import { createHerringGames, HERRING_TIMES, LAB, labTarget, PRACTICE_STEPS, PRACTICE_NPC, PRACTICE_MS } from './herring.js'
 import { CATEGORIES, dealCards, dealRoles, factsInPlay, tally, DEFAULT_ROLES, MAX_PLAYERS } from './herringCase.js'
@@ -35,11 +36,11 @@ function harness({ seed = 7 } = {}) {
   }
   return h
 }
-function newGame(h, { players = 6, start = true, ...config } = {}) {
+function newGame(h, { players = 6, start = true, idOf = (i) => `p${i}`, ...config } = {}) {
   const game = h.api.makeGame('ABCDEF', { hostless: true, ...config })
   h.games.set(game.code, game)
   for (let i = 0; i < players; i++) {
-    const player = { id: `p${i}`, name: `Guest ${i}`, score: 0, socketId: `s${i}` }
+    const player = { id: idOf(i), name: `Guest ${i}`, score: 0, socketId: `s${i}` }
     game.players.set(player.id, player); h.api.playerJoined(game, player)
   }
   if (start) h.api.hostAction(game, 'start', {})
@@ -149,6 +150,29 @@ test('the Officer foils an attack, and a foiled attack pins up a free clue', () 
   // The Officer can't guard the same guest two nights running.
   h.fire(); h.fire(); h.fire()
   assert.equal(h.act(game, officer, 'night', { target: victim }).ok, false)
+})
+
+test('real player IDs work everywhere a guest is named: hunches, night targets, accusations and last words', () => {
+  const h = harness(), game = newGame(h, { players: 6, idOf: () => randomUUID() })
+  const killer = withRole(game, 'killer'), forensics = withRole(game, 'forensics'), officer = withRole(game, 'officer'), witness = withRole(game, 'witness')
+  passNight(h, game, { [forensics]: { target: killer }, [killer]: { frame: officer } })
+  assert.equal(game.phase, 'morning', 'everyone’s hunch counted')
+  assert.equal(h.me(game, forensics).notes.at(-1).targetId, killer)
+  assert.equal(game.frameId, officer)
+  h.fire(); h.fire(); h.fire()
+  assert.equal(game.phase, 'night')
+  passNight(h, game, { [killer]: { target: officer } })
+  assert.equal(game.fates[officer], 'dead')
+  h.fire()
+  for (const id of ids(game)) if (id !== killer) h.act(game, id, 'accuse', { targetId: killer })
+  h.fire()
+  assert.equal(game.trial.accusedId, killer)
+  h.fire()
+  for (const id of ids(game)) h.act(game, id, 'vote', { choice: 'jail' })
+  h.fire()
+  assert.equal(game.phase, 'lastWords')
+  assert.equal(h.act(game, killer, 'lastWords', { guessId: witness }).ok, true)
+  assert.equal(game.outcome.reason, 'lastWords')
 })
 
 test('Forensics learns a true fact about the guest they inspect', () => {
