@@ -112,10 +112,13 @@ async function until(socket, check, ms = 5000) {
 const BOARD = { hostless: true, boards: [[{ name: 'Test', questions: [{ question: 'Clue', answer: 'Answer', value: 200 }, { question: 'Two', answer: 'Second', value: 400 }] }]] }
 
 describe('a server restart', () => {
-  test('brings back a game mid-clue, with its clock and its players, and remembers closed rooms', { timeout: 30000 }, async () => {
+  // Two server starts and a 10-second read clock: on a busy machine this takes well over 30 s.
+  test('brings back a game mid-clue, with its clock and its players, and remembers closed rooms', { timeout: 90000 }, async () => {
     const dir = await mkdtemp(join(tmpdir(), 'gn-snap-'))
     after(() => rm(dir, { recursive: true, force: true }))
     let server = await startServer(dir)
+    // Whichever server is running when the test ends, even by timing out, is stopped, or `node --test` never exits.
+    after(() => server.kill())
 
     // A hostless Jeopardy game: Ana picks a clue, and its 10-second read clock is running when the server goes down.
     const tv = await connect(server.url), created = await ask(tv, 'host:create', BOARD)
@@ -135,7 +138,6 @@ describe('a server restart', () => {
     await sleep(1000) // the server is down for a second
 
     server = await startServer(dir)
-    after(() => server.kill())
     const phoneAgain = await connect(server.url)
     const rejoined = await ask(phoneAgain, 'player:join', { code: created.code, returningPlayerId: joined.playerId, rejoinKey: joined.rejoinKey })
     assert.ok(rejoined.ok && rejoined.rejoined, 'the phone gets its seat back')

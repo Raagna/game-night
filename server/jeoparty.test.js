@@ -184,6 +184,8 @@ describe('the host’s Correct / Incorrect counts once', { concurrency: true }, 
     host.emit('host:action', { code, action: 'finalStop' })
     await until(host, (s) => s.finalTimeUp)
     for (let i = 0; i < 50; i++) host.emit('host:action', { code, action: 'score', payload: { playerId: turn, amount: 1 } })
+    // Wait for the first one to land (a busy machine can take a while), then give the other 49 time to add more.
+    await until(host, (s) => scoreOf(s, turn) !== 3000)
     await sleep(500)
     assert.equal(scoreOf(host.state, turn), 4000)
   })
