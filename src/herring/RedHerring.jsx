@@ -528,6 +528,8 @@ export function HerringDisplay({ game, onAction }) {
             <button className="chip-btn" onClick={() => onAction("next")}>Skip ahead</button>
             <button className="chip-btn danger" onClick={() => onAction("endGame")}>End the case</button>
           </div>
+          {/* Someone who left for good still counts toward the jail majority until they're removed. */}
+          <GuestTools game={game} onAction={onAction} />
         </details>
       )}
       {!game.hostless && (

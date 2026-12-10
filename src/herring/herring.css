@@ -696,6 +696,7 @@ body:has(.rh) .confirm h2 { font: 400 1.7rem var(--rh-display); letter-spacing: 
 .rh-rookie-options .chip-btn { display: inline-flex; align-items: center; gap: 6px; }
 .rh .controller-players { border-top: 1px solid color-mix(in srgb, var(--table) 38%, transparent); }
 .rh-guest-tools { display: grid; gap: 14px; padding: 8px 0 16px; text-align: left; min-width: 0; }
+.rh-host-tools .rh-guest-tools { padding: 0 16px 16px; }
 .rh-guest-tools ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .rh-guest-tools li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .rh-guest-tools li input { flex: 1; min-width: 120px; min-height: 42px; padding: 6px 10px; border: 1px solid var(--rule-strong); border-radius: 2px; background: var(--well); font: 400 16px var(--rh-prose); }
