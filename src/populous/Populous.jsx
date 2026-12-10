@@ -301,7 +301,7 @@ export function PopulousPlayer({ game, playerId }) {
   return (
     <main className="player pp pp-phone">
       <header className="pp-phone-bar"><Logo small /><span>{player.name}<b>{player.score}</b></span></header>
-      {round && <p className="pp-phone-round">{roundLabel(game)}{round.phase === "vote" && <Clock game={game} total={POPULOUS_TIMES.voteMs} />}</p>}
+      {round && <div className="pp-phone-round">{roundLabel(game)}{round.phase === "vote" && <Clock game={game} total={POPULOUS_TIMES.voteMs} />}</div>}
       {body}
       <Coach game={game} coach={POPULOUS_COACH} place="phone" playerId={playerId} />
     </main>
@@ -317,7 +317,7 @@ export function PopulousController({ game, onAction }) {
     <main className="controller pp pp-phone">
       {header}
       <Coach game={game} coach={POPULOUS_COACH} place="controller" />
-      <p className="pp-phone-round">{roundLabel(game)}<Clock game={game} total={phaseTotal(game)} /></p>
+      <div className="pp-phone-round">{roundLabel(game)}<Clock game={game} total={phaseTotal(game)} /></div>
       <p className="pp-q">{round.shown.name} ({formatPopulation(round.shown.population)}) vs {round.next?.name}{round.phase !== "vote" ? ` (${formatPopulation(round.next?.population)})` : ""}</p>
       <p className="pp-hint">{round.phase === "vote" ? `${round.voted.length} of ${round.alive.length} called · ` : ""}{round.alive.length} still in</p>
       <button className="wide on" onClick={() => onAction("next", { at: nextAt(game) })}>{label}</button>
