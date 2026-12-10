@@ -604,7 +604,7 @@ function Display({ game, host = false, onAction }) {
           )}
         </>
       )}
-      {game.status !== "lobby" && <Scores players={game.players} turnPlayerId={game.activeQuestion ? null : game.turnPlayerId} />}
+      {game.status !== "lobby" && <Scores players={game.players} turnPlayerId={game.status === "fastmoney" ? game.fastMoney?.activePlayerId : game.activeQuestion ? null : game.turnPlayerId} />}
       {host && game.hostless && game.players.length > 0 && <HostTools game={game} onAction={onAction} />}
     </main>
   );
