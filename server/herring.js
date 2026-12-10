@@ -94,6 +94,8 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
   // Once the case is dealt, nobody new can join: there's no card or role for them. The practice case doesn't count:
   // a guest who arrives during it watches, and is dealt in when the real case starts.
   const maxPlayers = (game) => (game.status === 'lobby' || game.tutorial ? MAX_PLAYERS : game.players.size)
+  // Once the cards are dealt the case is closed to newcomers, however many seats are free.
+  const fullMessage = (game) => (game.status === 'lobby' || game.tutorial || game.players.size >= MAX_PLAYERS ? null : 'This case has already started. Join the next one.')
   const rulingTurn = (game) => (game.status === 'playing' ? `${game.day}:${game.phase}${game.tutorial ? `:${game.practice?.stage || ''}` : ''}` : null)
 
   // ---------- Public view (the TV and everyone's Board tab) ----------
@@ -694,5 +696,5 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
     })
   }
 
-  return { MAX_PLAYERS, RULINGS, rulingTurn, maxPlayers, TIMERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, hostJoined: () => {}, register, privateView, grimoire, endTutorial }
+  return { MAX_PLAYERS, RULINGS, rulingTurn, maxPlayers, fullMessage, TIMERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, hostJoined: () => {}, register, privateView, grimoire, endTutorial }
 }

@@ -136,7 +136,8 @@ const populous = createPopulousGames({ io, games, emitGame, schedule, clearGameT
 const deepcut = createDeepCutGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
 // Each module provides { MAX_PLAYERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, register },
 // and optionally hostJoined(game, socket) for a host screen or controller connecting and maxPlayers(game)
-// when the limit depends on the game (Spin & Solve teams take more phones than solo play).
+// when the limit depends on the game (Spin & Solve teams take more phones than solo play), with fullMessage(game) for
+// what a phone that can't join is told when the reason isn't a full room (a Red Herring case that has been dealt).
 const modes = { survey, wheel, fib, price, tongue, budget, herring, minds, pindrop, anime, populous, deepcut }
 // Looked up with hasOwn because the name comes from the browser ("toString" must not count as a game).
 const modeFor = (kind) => Object.hasOwn(modes, kind) ? modes[kind] : undefined
@@ -572,8 +573,11 @@ io.on('connection', (socket) => {
     }
     const mode = modeOf(game), maxPlayers = mode ? (mode.maxPlayers?.(game) ?? mode.MAX_PLAYERS) : MAX_PLAYERS
     if (!['lobby', 'playing'].includes(game.status)) return ack?.({ ok: false, error: 'This game is no longer accepting new players.' })
-    if (game.players.size >= maxPlayers) return ack?.({ ok: false, error: `This game already has the maximum of ${maxPlayers} players.` })
+    if (game.players.size >= maxPlayers) return ack?.({ ok: false, error: mode?.fullMessage?.(game) || `This game already has the maximum of ${maxPlayers} players.` })
     const clean = String(name || '').trim().slice(0, 20); if (!clean) return ack?.({ ok: false, error: 'Enter a name' })
+    // Two players with one name can't be told apart on the TV, or in Red Herring, where guests are accused by name.
+    const taken = (other) => other.name.toLocaleLowerCase() === clean.toLocaleLowerCase()
+    if ([...game.players.values()].some(taken)) return ack?.({ ok: false, error: `Someone here is already called ${clean}. Pick another name.` })
     const player = { id: randomUUID(), name: clean, score: 0, socketId: socket.id }
     game.players.set(player.id, player); mode?.playerJoined(game, player); socket.join(game.code); socket.data.game = game.code; socket.data.player = player.id
     if (!mode) handToSomeoneHere(game)

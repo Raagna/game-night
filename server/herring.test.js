@@ -593,3 +593,12 @@ test('the practice is off unless the setup asks for it, and a replay never has o
   h3.api.hostAction(replayed, 'start', {})
   assert.ok(!replayed.tutorial); assert.equal(replayed.phase, 'night')
 })
+
+test('once the cards are dealt, a newcomer hears the case has started, not that the room is full', () => {
+  const h = harness(), lobby = newGame(h, { players: 5, start: false })
+  assert.equal(h.api.fullMessage(lobby), null)
+  const game = newGame(h, { players: 5 })
+  assert.equal(game.status, 'playing')
+  assert.equal(h.api.maxPlayers(game), 5)
+  assert.match(h.api.fullMessage(game), /already started/)
+})

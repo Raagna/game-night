@@ -107,6 +107,15 @@ describe('codes, player IDs and /lan', { concurrency: true }, () => {
     assert.ok(!JSON.stringify(joined.game).includes(rejoinKey), 'keys are never in the game state')
     phone.close()
   })
+  test('a name already in the room is turned down, whatever its capitals', async () => {
+    const { code } = await room()
+    const bob = await connect()
+    for (const name of ['Ana', 'ana', ' ANA ']) {
+      const reply = await ask(bob, 'player:join', { code, name })
+      assert.equal(reply.ok, false); assert.match(reply.error, /already called/)
+    }
+    assert.ok((await ask(bob, 'player:join', { code, name: 'Anna' })).ok)
+  })
   test('/lan answers on a home server', async () => {
     const reply = await (await fetch(`${SERVER_URL}/lan`)).json()
     assert.ok(Array.isArray(reply.addresses))
