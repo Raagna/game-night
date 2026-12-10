@@ -984,7 +984,8 @@ function SkipTally({ game }) {
 }
 function SkipVote({ game, playerId }) {
   const active = game.activeQuestion;
-  if (!active || active.final || active.dailyDouble || game.reveal) return null;
+  // A player who missed the clue has no say in skipping it, so they get no button.
+  if (!active || active.final || active.dailyDouble || game.reveal || game.incorrectPlayerIds?.includes(playerId)) return null;
   const votes = game.skipVotes || [];
   const needed = game.players.filter((player) => player.connected && !game.incorrectPlayerIds?.includes(player.id));
   const voted = votes.includes(playerId);
