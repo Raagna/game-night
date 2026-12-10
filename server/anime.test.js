@@ -123,6 +123,14 @@ describe('answers and points', () => {
 })
 
 describe('a round', () => {
+  test('kicking a player doesn’t skip the next picker', () => {
+    const h = harness(), game = newGame(h, { players: 4, rounds: 6 }), pickers = [game.round.picker]
+    const next = () => { h.api.hostAction(game, 'skip', {}); pickers.push(game.round.picker) }
+    next()
+    h.api.hostAction(game, 'kickPlayer', { playerId: 'p0' })
+    next(); next(); next()
+    assert.deepEqual(pickers, ['p0', 'p1', 'p2', 'p3', 'p1'])
+  })
   test('the pickers take turns, and a pick that runs out goes to chance', () => {
     const h = harness(), game = newGame(h)
     assert.equal(game.round.picker, 'p0')

@@ -487,6 +487,8 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
         cancelLeave(game.code, player.id)
         const socket = io.sockets.sockets.get(player.socketId)
         socket?.leave(game.code); socket?.emit('player:kicked')
+        // Everyone after them moves up a place, and so does the turn to pick.
+        if ([...game.players.keys()].indexOf(player.id) < game.pickTurn) game.pickTurn--
         game.players.delete(player.id)
         if (game.status === 'playing') checkDone(game)
         if (skipCarried(game)) return endTutorial(game)
