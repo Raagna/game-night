@@ -277,10 +277,12 @@ export function PopulousSetup({ onCreate }) {
 // ---------- Player phone ----------
 export function PopulousPlayer({ game, playerId }) {
   const player = game.players.find((p) => p.id === playerId), round = game.round, [error, setError] = useState("");
-  const voteKey = `${game.index}:${round?.step}`, [mine, setMine] = useState(null);
-  useEffect(() => setMine(null), [voteKey]);
+  // The call this phone sent for this pair, kept so a reload still shows it. It's only lit while the server has a call
+  // from this player, so one made in the practice doesn't look like one in round one.
+  const callKey = `gameNight.populous.call.${game.code}.${game.tutorial ? "practice" : game.index}.${round?.step}`, [sent, setSent] = useState({});
+  const mine = !round?.voted.includes(playerId) ? null : sent.key === callKey ? sent.call : sessionStorage.getItem(callKey);
   if (!player) return <main className="player pp pp-phone"><p className="pp-status">You’re no longer in this game.</p></main>;
-  const call = (c) => socket.timeout(5000).emit("populous:vote", { code: game.code, playerId, call: c }, (err, r) => { if (err) setError("Couldn’t reach the game. Try again."); else if (!r?.ok) setError(r?.error || "That didn’t go through."); else { setError(""); setMine(c); } });
+  const call = (c) => socket.timeout(5000).emit("populous:vote", { code: game.code, playerId, call: c }, (err, r) => { if (err) setError("Couldn’t reach the game. Try again."); else if (!r?.ok) setError(r?.error || "That didn’t go through."); else { setError(""); setSent({ key: callKey, call: c }); try { sessionStorage.setItem(callKey, c); } catch {} } });
   let body;
   if (game.status === "lobby" || !round) body = <p className="pp-status">You’re in! The game starts when everyone’s here.</p>;
   else if (!round.playing.includes(playerId)) body = <p className="pp-status">You’ll play from the next round. Watch the TV!</p>;
