@@ -185,6 +185,9 @@ body:has(.ac), body:has(.ac-setup) {
   .ac-clip.is-playing .ac-eq span { animation: ac-bounce calc(420ms + var(--i) * 37ms) ease-in-out calc(var(--i) * -90ms) infinite alternate; }
 }
 @keyframes ac-bounce { from { transform: scaleY(0.35); } to { transform: scaleY(1.45); } }
+/* A song or a picture from another site that didn't load. */
+.ac-clip-failed { margin: 0; font: 700 1.25rem/1.25 var(--ac-body); }
+.ac-no-picture { padding: 6px; font: 700 1rem/1.2 var(--ac-body); color: rgb(14 12 28 / 0.62); }
 .ac-clip-steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; }
 .ac-clip-steps li { padding: 6px 14px; border: 3px solid var(--ac-ink); font: 800 1.15rem var(--ac-font); letter-spacing: 0.06em; text-transform: uppercase; color: rgb(14 12 28 / 0.4); font-variant-numeric: tabular-nums; }
 .ac-clip-steps li.is-done { color: var(--ac-ink); background: var(--ac-cream-2); }
@@ -197,7 +200,7 @@ body:has(.ac), body:has(.ac-setup) {
 .ac-food-pics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 16px; width: 100%; }
 .ac-food-pics.is-1 { --n: 1; max-width: 62%; }
 .ac-food-pics.is-2 { --n: 2; max-width: 84%; }
-.ac-food-pics li { aspect-ratio: 16 / 9; border: 3px solid var(--ac-ink); background: var(--ac-cream-2); overflow: hidden; display: grid; place-items: center; position: relative; }
+.ac-food-pics li { aspect-ratio: 16 / 9; border: 3px solid var(--ac-ink); background: var(--ac-cream-2); overflow: hidden; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; position: relative; }
 .ac-food-pics li img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ac-food-pics li span { font: 800 3rem var(--ac-font); color: rgb(14 12 28 / 0.25); }
 .ac-food-pics li small { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 8px; background: var(--ac-ink); color: var(--ac-cream); font: 700 0.95rem/1.15 var(--ac-body); }
@@ -233,6 +236,7 @@ body:has(.ac), body:has(.ac-setup) {
 .ac-meta { margin: 8px 0 0; font: 600 1.2rem var(--ac-body); color: #4a4470; }
 .ac-star { grid-row: 1 / span 3; margin: 0; width: clamp(96px, 11vw, 150px); }
 .ac-star img { width: 100%; aspect-ratio: 23 / 32; object-fit: cover; border: 3px solid var(--ac-ink); display: block; }
+.ac-star .ac-no-picture { display: grid; place-items: center; aspect-ratio: 23 / 32; border: 3px solid var(--ac-ink); background: var(--ac-cream-2); }
 .ac-star figcaption { margin-top: 6px; font: 700 1rem/1.1 var(--ac-body); }
 .ac-reveal .ac-faces { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
 .ac-reveal .ac-songs { justify-items: start; }
