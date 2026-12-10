@@ -396,6 +396,11 @@ body:has(main.fib) .back-to-settings.is-controller { color: var(--fib-lilac); }
 /* The rail and the host tools. */
 .fib .sv-sound:hover, .fib .controller-link:hover { background: var(--fib-purple); }
 .fib .host-tools { border-radius: 16px; }
+/* On a TV the tools sit at the right of the bottom row (where a hosted game's controller link goes) and open upwards,
+   as in Price Check, so they don't run into Sound and Back to settings on a 720p one. */
+@media (min-width: 761px) {
+  .display.fib .host-tools { position: fixed; z-index: 5; right: 36px; bottom: 18px; width: min(460px, 34vw); max-height: calc(100vh - 140px); margin: 0; overflow: auto; background: var(--fib-night); }
+}
 
 /* ---------- Setup ---------- */
 .fib-setup .fib-logo { font-size: clamp(2.6rem, 6vw, 4.2rem); margin: 6px 0 4px; }
@@ -562,6 +567,8 @@ body:has(main.fib) .back-to-settings.is-controller { color: var(--fib-lilac); }
   .fib-center.is-reveal .fib-clue { padding: 18px 18px 6px; min-height: 0; box-shadow: 0 4px 0 var(--fib-tangerine); }
   .fib-center.is-reveal .fib-clue .fib-clue-category { position: static; transform: rotate(-1.5deg); margin-top: -2px; }
   .fib-center.is-reveal .fib-clue { background: transparent; box-shadow: none; padding: 4px 0 0; margin: 0; }
+  /* In the practice the coach above already says so, and the verdict needs the room. */
+  .display.fib:has(.coach) .fib-center.is-reveal .fib-round-label { display: none; }
 }
 
 /* ---------- Practice round ---------- */
