@@ -552,8 +552,10 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
   }
   function spinWheel(game, power) {
     const round = game.round, slots = round.wheel.length * SLOTS_PER_WEDGE
+    // The id is the spin's own event number, so it never comes round again: the TV turns the wheel once for each new
+    // id, and a count kept on the round would repeat after an Undo, or when round one follows the practice round.
     // jitter is where in its slot the pointer stops (-0.4 to 0.4 of a slot), so every screen draws the same landing.
-    round.spin = { id: (round.spin?.id || 0) + 1, slot: round.practice ? practiceSlot(round) : Math.floor(random() * slots), jitter: random() * 0.8 - 0.4, power: Math.min(1, Math.max(0, Number(power) || 0.6)), ms: WHEEL_TIMES.spinMs }
+    round.spin = { id: (game.eventSeq || 0) + 1, slot: round.practice ? practiceSlot(round) : Math.floor(random() * slots), jitter: random() * 0.8 - 0.4, power: Math.min(1, Math.max(0, Number(power) || 0.6)), ms: WHEEL_TIMES.spinMs }
     event(game, 'spin', { contestant: round.control })
     setPhase(game, 'spinning')
   }

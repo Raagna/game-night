@@ -842,6 +842,15 @@ test('undo takes back a mis-tapped letter, and a refused action doesn’t replac
   assert.deepEqual(game.round.called, [])
 })
 
+test('every spin has a new id, after an undo and after the practice round too, so the TV always turns the wheel', () => {
+  const h = harness(), game = newGame(h, { tutorial: true, hostless: true }), ids = []
+  const spin = () => { h.act(game, game.round.actorId, 'spin', {}); ids.push(game.round.spin.id) }
+  spin(); h.api.endTutorial(game)
+  spin(); h.fire(); h.api.hostAction(game, 'undo', {})
+  spin()
+  assert.equal(new Set(ids).size, 3, ids.join())
+})
+
 test('undo doesn’t reach back into an earlier round', () => {
   const h = harness(), game = specialGame(h)
   h.act(game, 'p1', 'solveStart')
