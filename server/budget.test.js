@@ -68,6 +68,16 @@ test('the screens are told why a steal started: out of time or over budget', () 
   assert.equal(h.api.publicGame(over).turn.failReason, 'budget')
 })
 
+test('a judge who leaves during the steal isn’t replaced: their teammate hasn’t seen the card and can still say the words', () => {
+  const h = harness(), game = newGame(h)
+  toPlay(h, game, [[T1, 5]])
+  h.fire()
+  assert.equal(game.turn.phase, 'steal')
+  const judge = game.turn.judgeId
+  game.players.get(judge).socketId = null; h.api.playerLeft(game, judge)
+  assert.equal(game.turn.judgeId, judge)
+})
+
 describe('setting up', () => {
   test('a game needs two cards of words, and repeats are dropped', () => {
     const h = harness()

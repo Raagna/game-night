@@ -346,7 +346,8 @@ export function createBudgetGames({ io, games, emitGame, schedule, clearGameTime
     const stand = live(game, team.members).find((id) => id !== playerId) ?? null
     turn.givers[team.id] = stand
     if (turn.clueGiverId === playerId) turn.clueGiverId = stand
-    if (turn.judgeId === playerId) turn.judgeId = stand
+    // Not in the steal: the judge's job there is to keep quiet about a card they've seen, which a teammate hasn't.
+    if (turn.judgeId === playerId && turn.phase !== 'steal') turn.judgeId = stand
   }
   function playerLeft(game, playerId) {
     const player = game.players.get(playerId)
