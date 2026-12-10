@@ -507,7 +507,8 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
   }
 
   function register(socket) {
-    const on = (name, handle) => socket.on(name, ({ code, playerId, ...payload } = {}, ack) => {
+    const on = (name, handle) => socket.on(name, (data, ack) => {
+      const { code, playerId, ...payload } = data ?? {} // a null payload mustn't throw
       const game = animeGame(code)
       if (!isLive(game, playerId, socket)) return ack?.({ ok: false, error: 'You’re not in this game.' })
       const result = handle(game, playerId, payload)

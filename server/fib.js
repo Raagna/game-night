@@ -357,19 +357,22 @@ export function createFibGames({ io, games, emitGame, schedule, clearGameTimers,
   }
 
   function register(socket) {
-    socket.on('fib:pick', ({ code, playerId, choice } = {}) => {
+    socket.on('fib:pick', (data) => {
+      const { code, playerId, choice } = data ?? {} // a null payload mustn't throw
       const game = fibGame(code)
       if (!isLive(game, playerId, socket) || game.status !== 'playing' || game.round?.phase !== 'pick' || game.round.chooserId !== playerId) return
       pick(game, Math.trunc(Number(choice)) || 0); emitGame(game)
     })
-    socket.on('fib:write', ({ code, playerId, fib } = {}, ack) => {
+    socket.on('fib:write', (data, ack) => {
+      const { code, playerId, fib } = data ?? {} // a null payload mustn't throw
       const game = fibGame(code)
       if (!isLive(game, playerId, socket)) return ack?.({ ok: false, error: 'You’re not in this game.' })
       const result = submitFib(game, playerId, fib)
       ack?.(result)
       if (result.ok) emitGame(game)
     })
-    socket.on('fib:vote', ({ code, playerId, optionId } = {}) => {
+    socket.on('fib:vote', (data) => {
+      const { code, playerId, optionId } = data ?? {} // a null payload mustn't throw
       const game = fibGame(code)
       if (!isLive(game, playerId, socket) || !game.round) return
       castVote(game, playerId, String(optionId)); emitGame(game)

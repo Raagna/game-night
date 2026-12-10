@@ -464,3 +464,10 @@ describe('the prompt pack', () => {
     }
   })
 })
+
+test('a phone event with a null or missing payload is ignored, not thrown', () => {
+  const h = harness(), game = newGame(h), handlers = new Map()
+  h.api.register({ id: 's0', data: {}, emit() {}, on: (event, fn) => handlers.set(event, fn) })
+  assert.ok(handlers.size > 0)
+  for (const [event, fn] of handlers) for (const payload of [null, undefined, 'text']) assert.doesNotThrow(() => fn(payload, () => {}), `${event} ${payload}`)
+})

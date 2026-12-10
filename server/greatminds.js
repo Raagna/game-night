@@ -495,18 +495,21 @@ export function createMindsGames({ io, games, emitGame, schedule, clearGameTimer
 
   function register(socket) {
     const reply = (game, ack, result) => { ack?.(result); if (result.ok) emitGame(game) }
-    socket.on('minds:answer', ({ code, playerId, text: raw } = {}, ack) => {
+    socket.on('minds:answer', (data, ack) => {
+      const { code, playerId, text: raw } = data ?? {} // a null payload mustn't throw
       const game = mindsGame(code)
       if (!isLive(game, playerId, socket)) return ack?.({ ok: false, error: 'You’re not in this game.' })
       reply(game, ack, answer(game, playerId, raw))
     })
-    socket.on('minds:propose', ({ code, playerId, groups } = {}, ack) => {
+    socket.on('minds:propose', (data, ack) => {
+      const { code, playerId, groups } = data ?? {} // a null payload mustn't throw
       const game = mindsGame(code)
       if (!isLive(game, playerId, socket)) return ack?.({ ok: false, error: 'You’re not in this game.' })
       const [a, b] = Array.isArray(groups) ? groups.map(String) : []
       reply(game, ack, propose(game, playerId, a, b))
     })
-    socket.on('minds:vote', ({ code, playerId, yes } = {}, ack) => {
+    socket.on('minds:vote', (data, ack) => {
+      const { code, playerId, yes } = data ?? {} // a null payload mustn't throw
       const game = mindsGame(code)
       if (!isLive(game, playerId, socket)) return ack?.({ ok: false, error: 'You’re not in this game.' })
       reply(game, ack, vote(game, playerId, yes))
