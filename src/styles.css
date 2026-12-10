@@ -554,8 +554,11 @@ select { background-color: var(--well); }
 .sv-sound { left: calc(var(--frame) + 20px); }
 .back-to-settings.is-tv { left: calc(var(--frame) + 20px); }
 body:has(.sv-sound) .back-to-settings.is-tv { left: calc(var(--frame) + 200px); }
-/* In the lobby, Start game is the one lit cell in the middle of the rail. */
-@media (min-width: 721px) {
+/* On a Jeoparty TV with a long clue and a full score row, the rail's labels sit over the scores: give them a backing. */
+body:has(.display.table-jeopardy) :is(.sv-sound, .back-to-settings.is-tv, .controller-link) { background: rgb(14 15 17 / 0.9); }
+/* In the lobby, Start game is the one lit cell in the middle of the rail (on a short window it stays in the page, where
+   the rail can't cover it). */
+@media (min-width: 721px) and (min-height: 560px) {
   .lobby > .primary { position: fixed; z-index: 6; left: 50%; bottom: calc(var(--frame) + 8px); transform: translateX(-50%); margin: 0; }
   .lobby > .primary:active:not(:disabled) { transform: translate(-50%, 1px); }
 }
@@ -746,6 +749,13 @@ body:has(.sv-sound) .back-to-settings.is-tv { left: calc(var(--frame) + 200px); 
 .place-1 .rank { color: var(--table); }
 .place-1 b { font-size: 2rem; color: var(--table); }
 .place-1 .money { font-size: 2.2rem; }
+/* On a phone the winner's name stays on one line, and the buttons under the standings stay on screen. */
+@media (max-width: 480px) {
+  .place { grid-template-columns: 1.6rem 1fr auto; gap: 8px; padding: 8px 10px; }
+  .place b, .place-1 b { font-size: 1.2rem; }
+  .place .money, .place-1 .money { font-size: 1.15rem; }
+  .end h1 .flap { font-size: min(1em, 7.4vw); }
+}
 .remaining-players { list-style: none; width: 100%; max-width: 620px; margin: 0; padding: 0; text-align: left; counter-reset: rank 3; display: grid; gap: 4px; }
 .remaining-players li { display: flex; align-items: center; gap: 14px; padding: 8px 14px; background: var(--flap-face); counter-increment: rank; font: 600 1.1rem var(--flap-font); letter-spacing: 0.06em; text-transform: uppercase; }
 .remaining-players li::before { content: counter(rank); color: var(--steel); width: 2.6rem; text-align: center; }
@@ -889,13 +899,14 @@ body:has(.sv-sound) .back-to-settings.is-tv { left: calc(var(--frame) + 200px); 
 
 /* ---------- Fast Money ---------- */
 .fm { max-width: 1120px; margin: 2vh auto 0; display: grid; justify-items: center; gap: 18px; }
-.fm-title { display: flex; justify-content: center; font-size: clamp(2rem, 4.6vw, 3.6rem); }
+.fm-title { display: flex; justify-content: center; font-size: clamp(2rem, min(4.6vw, 6vh), 3.6rem); }
 .fm-title .flap-c { color: var(--table); }
 .fm-lede { max-width: 62ch; font-size: clamp(1.15rem, 1.8vw, 1.5rem); line-height: 1.45; text-wrap: balance; color: var(--steel-hi); }
 .fm-lede b { color: var(--paint); }
 .fm-player { font: 600 1.25rem var(--flap-font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--steel-hi); }
 .fm-player b { color: var(--paint); }
-.fm-clue { font: 600 clamp(1.9rem, 4vw, 3.6rem)/1.15 var(--flap-font); letter-spacing: 0.02em; text-transform: uppercase; max-width: 26ch; text-wrap: balance; animation: rise 360ms cubic-bezier(0.16, 1, 0.3, 1); }
+/* Sized by the screen's height too, so a long clue on a 720p TV leaves the score row clear of the rail. */
+.fm-clue { font: 600 clamp(1.9rem, min(4vw, 5.4vh), 3.6rem)/1.15 var(--flap-font); letter-spacing: 0.02em; text-transform: uppercase; max-width: min(36ch, 100%); text-wrap: balance; animation: rise 360ms cubic-bezier(0.16, 1, 0.3, 1); }
 .fm-warning { padding: 10px 18px; border-radius: var(--radius-sm); border: 1px solid var(--red); color: var(--red-text); font: 600 1.05rem var(--flap-font); letter-spacing: 0.1em; text-transform: uppercase; }
 .fm-progress { list-style: none; display: flex; gap: 8px; margin: 0; padding: 0; }
 .fm-progress li { width: 16px; height: 16px; border: 2px solid var(--steel-mid); }

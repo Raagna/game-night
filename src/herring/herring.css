@@ -880,10 +880,11 @@ body:has(.rh) .confirm h2 { font: 400 1.7rem var(--rh-display); letter-spacing: 
   .rh-banner-day { flex-basis: 100%; text-align: center; margin: 0; }
   .rh-ctrl-top .rh-banner-day { flex-basis: auto; text-align: left; }
 }
+/* The rail's labels sit on a dark backing at every size: an 8-player board or open Host tools run under them at 720p. */
+body:has(.rh) :is(.sv-sound, .back-to-settings.is-tv, .controller-link) { background: rgb(13 8 6 / 0.86); }
 /* Narrow TV rail: the sound toggle stacks above Back to settings (which the shared rule lifts) so neither meets the controller link. */
 @media (max-width: 720px) {
   body:has(.rh .sv-sound) .sv-sound { bottom: calc(var(--frame) + 104px); }
-  body:has(.rh) :is(.sv-sound, .back-to-settings.is-tv, .controller-link) { background: rgb(13 8 6 / 0.86); }
   body.is-tv:has(.rh .sv-sound) .display { padding-bottom: 166px; }
 }
 @media (prefers-reduced-motion: reduce) {
