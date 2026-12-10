@@ -916,7 +916,7 @@ function PlayerAction({ game, playerId }) {
   if (round.answered.includes(playerId)) return <p className="pc-status">Locked in. Waiting for everyone else…</p>;
   if (round.type === "showcase" && round.contestants.includes(playerId) && round.bidIn.includes(playerId)) return <p className="pc-status">Bid locked in. Fingers crossed!</p>;
   const Form = FORMS[round.type];
-  return <Form key={`${game.index}-${round.set ?? 0}-${round.rebids ?? 0}`} game={game} playerId={playerId} />;
+  return <Form key={`${game.tutorial ? "practice" : game.index}-${round.set ?? 0}-${round.rebids ?? 0}`} game={game} playerId={playerId} />;
 }
 
 export function PricePlayer({ game, playerId }) {
