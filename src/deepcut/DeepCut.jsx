@@ -354,7 +354,7 @@ export function DeepCutPlayer({ game, playerId }) {
   return (
     <main className="player dc dc-phone">
       <header className="dc-phone-bar"><Logo small /><span>{player.name}<b>{player.score}</b></span></header>
-      {round && <p className="dc-phone-round">{roundLabel(game)}<Clock game={game} total={phaseTotal(game)} /></p>}
+      {round && <div className="dc-phone-round">{roundLabel(game)}<Clock game={game} total={phaseTotal(game)} /></div>}
       {body}
       <Coach game={game} coach={DEEPCUT_COACH} place="phone" playerId={playerId} />
     </main>
@@ -370,7 +370,7 @@ export function DeepCutController({ game, onAction }) {
     <main className="controller dc dc-phone">
       {header}
       <Coach game={game} coach={DEEPCUT_COACH} place="controller" />
-      <p className="dc-phone-round">{roundLabel(game)}<Clock game={game} total={phaseTotal(game)} /></p>
+      <div className="dc-phone-round">{roundLabel(game)}<Clock game={game} total={phaseTotal(game)} /></div>
       <p className="dc-q">{round.prompt}</p>
       {phase === "answer" && <><p className="dc-hint">{round.answered.length} of {game.players.filter((p) => p.connected).length} answered</p><button className="wide on" onClick={() => onAction("next", { at: nextAt(game) })}>Close answers</button></>}
       {phase === "judge" && (
