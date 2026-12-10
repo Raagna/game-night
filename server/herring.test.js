@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { encodeRoom } from './snapshot.js'
 import { createHerringGames, HERRING_TIMES, LAB, labTarget, PRACTICE_STEPS, PRACTICE_NPC, PRACTICE_MS } from './herring.js'
 import { CATEGORIES, dealCards, dealRoles, factsInPlay, tally, DEFAULT_ROLES, MAX_PLAYERS } from './herringCase.js'
@@ -35,11 +36,11 @@ function harness({ seed = 7 } = {}) {
   }
   return h
 }
-function newGame(h, { players = 6, start = true, ...config } = {}) {
+function newGame(h, { players = 6, start = true, idOf = (i) => `p${i}`, ...config } = {}) {
   const game = h.api.makeGame('ABCDEF', { hostless: true, ...config })
   h.games.set(game.code, game)
   for (let i = 0; i < players; i++) {
-    const player = { id: `p${i}`, name: `Guest ${i}`, score: 0, socketId: `s${i}` }
+    const player = { id: idOf(i), name: `Guest ${i}`, score: 0, socketId: `s${i}` }
     game.players.set(player.id, player); h.api.playerJoined(game, player)
   }
   if (start) h.api.hostAction(game, 'start', {})
@@ -151,6 +152,29 @@ test('the Officer foils an attack, and a foiled attack pins up a free clue', () 
   assert.equal(h.act(game, officer, 'night', { target: victim }).ok, false)
 })
 
+test('real player IDs work everywhere a guest is named: hunches, night targets, accusations and last words', () => {
+  const h = harness(), game = newGame(h, { players: 6, idOf: () => randomUUID() })
+  const killer = withRole(game, 'killer'), forensics = withRole(game, 'forensics'), officer = withRole(game, 'officer'), witness = withRole(game, 'witness')
+  passNight(h, game, { [forensics]: { target: killer }, [killer]: { frame: officer } })
+  assert.equal(game.phase, 'morning', 'everyone’s hunch counted')
+  assert.equal(h.me(game, forensics).notes.at(-1).targetId, killer)
+  assert.equal(game.frameId, officer)
+  h.fire(); h.fire(); h.fire()
+  assert.equal(game.phase, 'night')
+  passNight(h, game, { [killer]: { target: officer } })
+  assert.equal(game.fates[officer], 'dead')
+  h.fire()
+  for (const id of ids(game)) if (id !== killer) h.act(game, id, 'accuse', { targetId: killer })
+  h.fire()
+  assert.equal(game.trial.accusedId, killer)
+  h.fire()
+  for (const id of ids(game)) h.act(game, id, 'vote', { choice: 'jail' })
+  h.fire()
+  assert.equal(game.phase, 'lastWords')
+  assert.equal(h.act(game, killer, 'lastWords', { guessId: witness }).ok, true)
+  assert.equal(game.outcome.reason, 'lastWords')
+})
+
 test('Forensics learns a true fact about the guest they inspect', () => {
   const h = harness(), game = newGame(h)
   const forensics = withRole(game, 'forensics'), target = ids(game).find((id) => id !== forensics)
@@ -194,7 +218,10 @@ test('the lab: right answers fill the bar, quick or wrong ones don’t, and a fu
   assert.equal(game.lab.count, 3)
   // The killer can contaminate once a day.
   assert.equal(h.act(game, guest, 'contaminate').ok, false)
+  assert.equal(h.api.publicGame(game).lab.spoiled, 0)
   assert.equal(h.act(game, killer, 'contaminate').ok, true)
+  assert.equal(h.api.publicGame(game).lab.spoiled, 1, 'the TV says it happened, not who did it')
+  assert.ok(!JSON.stringify(h.api.publicGame(game).lab).includes(killer))
   assert.equal(game.lab.count, 0)
   assert.equal(h.act(game, killer, 'contaminate').ok, false)
   while (game.lab.count < game.lab.target) work(ids(game)[game.lab.count % 6])
@@ -221,6 +248,19 @@ test('the trial: two accusations put a guest on the stand, and more than half th
   assert.equal(game.phase, 'verdict')
   assert.equal(game.trial.verdict.jailed, false, '3 of 6 is not more than half')
   assert.ok(h.api.publicGame(game).trial.votes, 'votes are public at the verdict')
+})
+
+test('a phone hears back about its own accusation and vote, so it can show them and take an accusation back', () => {
+  const h = harness(), game = newGame(h)
+  passNight(h, game); h.fire()
+  const [a, b, c] = innocents(game)
+  // Phones only fetch their private view again when privateRev goes up.
+  const fetchedAfter = (act) => { const before = game.privateRev; act(); assert.ok(game.privateRev > before, 'the phones fetch again'); return h.me(game, a) }
+  assert.equal(fetchedAfter(() => h.act(game, a, 'accuse', { targetId: c })).accused, c)
+  assert.equal(fetchedAfter(() => h.act(game, a, 'accuse', { targetId: null })).accused, null)
+  h.act(game, a, 'accuse', { targetId: c }); h.act(game, b, 'accuse', { targetId: c })
+  h.fire(); h.fire()
+  assert.equal(fetchedAfter(() => h.act(game, a, 'vote', { choice: 'jail' })).vote, 'jail')
 })
 
 test('jailing the killer: Last Words naming the Witness steals the win, a wrong guess loses it', () => {
@@ -305,7 +345,10 @@ test('a frame swaps the next fact clue for one of the framed guest’s facts', (
   assert.equal(clue.framed, true)
   assert.equal(clue.value, game.case.cards[framed][clue.category])
   assert.notEqual(clue.value, game.case.crime[clue.category])
-  assert.equal(h.api.publicGame(game).clues[0].framed, undefined, 'the TV can’t tell')
+  const seen = h.api.publicGame(game)
+  assert.equal(seen.clues[0].framed, undefined, 'the TV can’t tell')
+  assert.equal(seen.morning.clue.value, clue.value)
+  assert.ok(!('framed' in seen.morning.clue), 'nor from the morning report')
 })
 
 test('a hosted game waits for the storyteller at the morning and the verdict, and the grimoire is controller-only', () => {
