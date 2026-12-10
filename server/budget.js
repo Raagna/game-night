@@ -110,7 +110,7 @@ export function createBudgetGames({ io, games, emitGame, schedule, clearGameTime
     return {
       id: turn.id, number: turn.number, phase: turn.phase, deadline: turn.deadline,
       givers: turn.givers, starterId: turn.starterId, bid: turn.bid, passes: turn.passes,
-      control: turn.control, clueGiverId: turn.clueGiverId, judgeId: turn.judgeId, stealTeamId: turn.stealTeamId,
+      control: turn.control, clueGiverId: turn.clueGiverId, judgeId: turn.judgeId, stealTeamId: turn.stealTeamId, failReason: turn.failReason ?? null,
       budget: turn.budget, used: turn.used, lastCount: turn.lastCount,
       // Each word's status is safe for everyone; its text only once it's been said (or the card is over).
       marks: turn.words.map((word) => word.status),

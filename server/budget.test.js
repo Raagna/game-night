@@ -55,6 +55,19 @@ function toPlay(h, game, bids = []) {
 }
 const giverOf = (game, teamId) => game.turn.givers[teamId]
 
+test('the screens are told why a steal started: out of time or over budget', () => {
+  const h = harness(), game = newGame(h)
+  toPlay(h, game, [[T1, 5]])
+  assert.equal(h.api.publicGame(game).turn.failReason, null)
+  h.fire()
+  assert.equal(h.api.publicGame(game).turn.phase, 'steal')
+  assert.equal(h.api.publicGame(game).turn.failReason, 'time')
+  const over = newGame(h)
+  toPlay(h, over, [[T1, 1]])
+  h.phone(over, over.turn.judgeId, 'countWord'); h.tick(); h.phone(over, over.turn.judgeId, 'countWord')
+  assert.equal(h.api.publicGame(over).turn.failReason, 'budget')
+})
+
 describe('setting up', () => {
   test('a game needs two cards of words, and repeats are dropped', () => {
     const h = harness()
