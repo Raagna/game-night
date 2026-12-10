@@ -247,6 +247,19 @@ test('the trial: two accusations put a guest on the stand, and more than half th
   assert.ok(h.api.publicGame(game).trial.votes, 'votes are public at the verdict')
 })
 
+test('a phone hears back about its own accusation and vote, so it can show them and take an accusation back', () => {
+  const h = harness(), game = newGame(h)
+  passNight(h, game); h.fire()
+  const [a, b, c] = innocents(game)
+  // Phones only fetch their private view again when privateRev goes up.
+  const fetchedAfter = (act) => { const before = game.privateRev; act(); assert.ok(game.privateRev > before, 'the phones fetch again'); return h.me(game, a) }
+  assert.equal(fetchedAfter(() => h.act(game, a, 'accuse', { targetId: c })).accused, c)
+  assert.equal(fetchedAfter(() => h.act(game, a, 'accuse', { targetId: null })).accused, null)
+  h.act(game, a, 'accuse', { targetId: c }); h.act(game, b, 'accuse', { targetId: c })
+  h.fire(); h.fire()
+  assert.equal(fetchedAfter(() => h.act(game, a, 'vote', { choice: 'jail' })).vote, 'jail')
+})
+
 test('jailing the killer: Last Words naming the Witness steals the win, a wrong guess loses it', () => {
   for (const guessWitness of [true, false]) {
     const h = harness(), game = newGame(h)

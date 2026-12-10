@@ -507,10 +507,11 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
   }
   function accuse(game, id, targetId) {
     if (game.status !== 'playing' || game.phase !== 'investigate' || !free(game, id)) return false
-    if (targetId == null) { delete game.accusations[id]; return true }
+    if (targetId == null) { delete game.accusations[id]; touch(game); return true }
     const target = guestId(targetId)
     if (target === id || !free(game, target) || game.accusations[id] === target) return false
     game.accusations[id] = target
+    touch(game)
     event(game, 'accuse', { playerId: id, targetId: target })
     return true
   }
@@ -539,6 +540,7 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
     else if (ghost(game, id) && !game.ghostVotesUsed[id]) { trial.votes[id] = choice; trial.ghosts = [...(trial.ghosts || []), id]; game.ghostVotesUsed[id] = true }
     else return false
     event(game, 'voted', { playerId: id })
+    touch(game)
     if (liveFree(game).every((other) => trial.votes[other])) toVerdict(game)
     return true
   }
