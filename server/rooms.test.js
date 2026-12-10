@@ -116,6 +116,16 @@ describe('codes, player IDs and /lan', { concurrency: true }, () => {
     }
     assert.ok((await ask(bob, 'player:join', { code, name: 'Anna' })).ok)
   })
+  test('a null, number or string sent as any event\'s data leaves the server up', { timeout: 20000 }, async () => {
+    const { code } = await room()
+    const events = ['host:create', 'host:close', 'host:pair', 'host:join', 'player:join', 'host:action', 'player:buzz', 'player:dailyWager', 'player:finalSubmit',
+      'player:select', 'player:holdClock', 'player:answer', 'player:fastMoney', 'player:skip', 'tutorial:skip', 'fib:write', 'minds:answer', 'anime:buzz']
+    const junk = await connect()
+    for (const event of events) for (const data of [null, 7, 'x']) junk.emit(event, data, () => {})
+    await sleep(300)
+    const late = await connect()
+    assert.ok((await ask(late, 'player:join', { code, name: 'Still here' })).ok, 'the server still answers')
+  })
   test('/lan answers on a home server', async () => {
     const reply = await (await fetch(`${SERVER_URL}/lan`)).json()
     assert.ok(Array.isArray(reply.addresses))

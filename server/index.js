@@ -499,6 +499,12 @@ async function stop(signal) {
   io.close(); process.exit(0)
 }
 process.on('SIGTERM', () => stop('SIGTERM')); process.on('SIGINT', () => stop('SIGINT'))
+// Once it's serving, one room's bug mustn't end every game on the server: log it and keep going. (The room it happened in
+// may be stuck, but its players can start a new one, and everyone else plays on.) Before then, such as a port that's
+// taken, the server still stops, so a failed start is never mistaken for a running one.
+const keepServing = (what) => (error) => { if (!httpServer.listening) { console.error(error); process.exit(1) } console.error(`${what}, still serving:`, error) }
+process.on('uncaughtException', keepServing('Uncaught error'))
+process.on('unhandledRejection', keepServing('Unhandled rejection'))
 
 // The host's key to a room. Only the screen that created it gets it (it's never in the public game), and only a
 // screen holding it can become the TV or the host controller, so knowing the room code isn't enough to run the game.
@@ -529,7 +535,12 @@ function takePairing(code, token) {
 }
 
 io.on('connection', (socket) => {
-  socket.use(([, payload], next) => { touchRoom(payload?.code); next() })
+  socket.use((packet, next) => {
+    // Every event's data is an object. A phone or script sending null, or a bare number or string, would throw in a
+    // handler's destructuring (a "= {}" default only covers a missing value), so it's swapped for an empty object.
+    if (packet[1] === null || (packet[1] !== undefined && typeof packet[1] !== 'object' && typeof packet[1] !== 'function')) packet[1] = {}
+    touchRoom(packet[1]?.code); next()
+  })
   socket.on('host:create', (config, ack) => {
     forgetOldClosedGames()
     let code; do { code = roomCode() } while (games.has(code) || closedGames.has(code))
