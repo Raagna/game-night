@@ -768,17 +768,17 @@ function Breakdown({ game, only }) {
 export function AnimeEnd({ game, host, display, onAction, playerId }) {
   const standings = ranked(game), best = standings[0]?.score, winners = standings.filter((p) => p.score === best && standings.length);
   const title = !standings.length ? "Game over" : winners.length > 1 ? "It’s a tie!" : `${winners[0].name} wins!`;
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
   useEffect(() => {
     const finished = game.events?.findLast((e) => e.type === "complete");
     if (display && finished && game.serverNow - finished.at < 15000) return playWinnersTune();
   }, [display]);
   const replay = () => {
-    setBusy(true);
-    loadPack().then((pack) => {
+    setBusy(true); setError("");
+    Promise.all([loadPack(), game.food ? loadFoodNames() : new Set()]).then(([pack, foodNames]) => {
       const saved = readSettings();
-      onAction("replay", { rounds: dealGame({ pack, difficulty: game.difficulty, ecchi: !!saved.ecchi, rounds: game.roundCount, clips: game.clips !== false }), difficulty: game.difficulty, clips: game.clips !== false });
-    }).finally(() => setBusy(false));
+      onAction("replay", { rounds: dealGame({ pack, difficulty: game.difficulty, ecchi: !!saved.ecchi, rounds: game.roundCount, clips: game.clips !== false, foodNames }), difficulty: game.difficulty, clips: game.clips !== false });
+    }, (e) => setError(e.message)).finally(() => setBusy(false));
   };
   return (
     <main className={`end ac ac-end${display ? " ac-tv" : " ac-phone"}`}>
@@ -792,6 +792,7 @@ export function AnimeEnd({ game, host, display, onAction, playerId }) {
       {host ? (
         <div className="ac-end-buttons">
           <button className="primary" disabled={busy} onClick={replay}>Play again with new shows</button>
+          {error && <p className="notice" role="alert">{error}</p>}
           <a href="./" onClick={() => sessionStorage.removeItem("displayCode")}>Back to Game Night</a>
         </div>
       ) : (
