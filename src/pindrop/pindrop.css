@@ -208,7 +208,7 @@ body:has(.pd), body:has(.pd-setup) {
 
 .pd-stage { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(330px, 31vw, 540px); gap: 22px; }
 /* The map sheet: a deckle-edged inset on the paper. */
-.pd-sheet { position: relative; min-height: 0; padding: 8px; background: var(--pd-card); border-radius: 2px; box-shadow: 0 0 0 1px var(--rule-strong), 0 3px 0 rgb(60 35 10 / 0.12); }
+.pd-sheet { container-type: size; position: relative; min-height: 0; padding: 8px; background: var(--pd-card); border-radius: 2px; box-shadow: 0 0 0 1px var(--rule-strong), 0 3px 0 rgb(60 35 10 / 0.12); }
 .pd-sheet .pd-map { border-radius: 1px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.3); }
 .pd-sheet-corner { position: absolute; right: 18px; top: 16px; z-index: 500; padding: 3px 9px; background: rgb(255 250 240 / 0.88); font: 700 0.78rem/1.2 var(--flap-font); letter-spacing: 0.2em; text-transform: uppercase; color: var(--pd-ink-soft); pointer-events: none; }
 .pd-side { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto; padding: 2px 4px 4px 2px; }
@@ -432,7 +432,10 @@ html:has(.pd-phone.is-mapping), body:has(.pd-phone.is-mapping) { overflow: hidde
   padding: 10px 10px 7px; background: #fffdf7; transform: rotate(-1.4deg);
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1), 0 12px 26px rgb(40 25 5 / 0.38);
 }
-.pd-photo.is-print img { width: auto; max-height: min(60vh, calc(100vh - 310px)); }
+.pd-photo.is-print img { width: auto; max-height: min(60vh, calc(100cqh - 96px)); }
+/* The credit wraps to the photo's width instead of stretching the print past a tall photo. */
+.pd-photo.is-print { min-width: 200px; }
+.pd-photo.is-print figcaption { width: 0; min-width: 100%; }
 /* A push pin through the top of the print, in the clue's vermilion. */
 .pd-photo.is-print::before {
   content: ""; position: absolute; top: -8px; left: calc(50% - 9px); width: 18px; height: 18px; border-radius: 50%;
@@ -447,13 +450,11 @@ html:has(.pd-phone.is-mapping), body:has(.pd-phone.is-mapping) { overflow: hidde
 .pd-photo.is-postcard img { width: 132px; max-height: 110px; object-fit: cover; border: 4px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3); }
 .pd-photo.is-postcard figcaption { margin: 0; }
 @media (max-height: 800px) {
-  .pd-photo.is-print img { max-height: calc(100vh - 250px); }
   .pd-photo.is-postcard { margin-top: 8px; padding-top: 6px; }
   .pd-photo.is-postcard img { width: 100px; max-height: 76px; }
 }
 @media (max-width: 900px) {
   .pd-photo.is-print { left: 18px; top: 18px; max-width: 70%; }
-  .pd-photo.is-print img { max-height: calc(60vh - 90px); }
 }
 
 /* The phone's strip, and the whole photo over everything when tapped. */
