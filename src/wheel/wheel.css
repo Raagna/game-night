@@ -678,3 +678,41 @@ button.wb-cell { cursor: pointer; }
 }
 .wheel-game .coach-label { color: var(--ws-gold); }
 .wheel-game .coach-text { color: #fff; }
+/* On a phone the skip vote and its count share a line, so the move being taught stays on the screen. */
+.player.wheel-game .coach { padding: 12px 14px; }
+.player.wheel-game .tutorial-vote { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.player.wheel-game .tutorial-skip { min-height: 44px; padding-inline: 10px; letter-spacing: 0.1em; }
+.player.wheel-game .tutorial-tally { font-size: 0.85rem; letter-spacing: 0.08em; }
+
+/* ---------- Short phones ---------- */
+/* With Spin off (no consonants left, or not this step of the practice), the moves still open come first. */
+.ws-turn .ws-spin:disabled { order: 1; }
+/* A small phone, or a bigger one with the browser's bars showing: the money on one line with the name, the clock next
+   to whose turn it is, and slimmer keys, so every move is on the screen without scrolling while the clock runs. */
+@media (max-width: 560px) and (max-height: 720px) {
+  .player.wheel-game .player-bar { padding-bottom: 6px; }
+  .player.wheel-game .player-bar + .ws-my-podium { margin-top: 8px; }
+  .ws-my-podium { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name bank total"; align-items: center; padding: 0 12px 0 0; }
+  .ws-my-name { align-self: stretch; margin: 0; padding: 4px 10px; font-size: 1rem; letter-spacing: 0.06em; }
+  .ws-my-bank, .ws-my-total { gap: 1px; padding: 5px 0 4px; font-size: 1.15rem; }
+  .player.wheel-game .coach { margin-top: 8px; padding: 8px 12px; gap: 8px; }
+  .player.wheel-game .coach-text { font-size: 0.98rem; line-height: 1.25; }
+  .player.wheel-game :is(.ws-meta, .player-clue-meta) { margin-top: 8px; }
+  .player.wheel-game .wb-board.is-small { margin: 8px auto 6px; }
+  .player.wheel-game .ws-news { margin-top: 2px; font-size: 0.98rem; }
+  .player.wheel-game .player-status { margin: 6px 0 4px; font-size: 1.15rem; }
+  .player.wheel-game .player-status:has(+ .clue-timer) { display: inline-block; margin-right: 12px; vertical-align: middle; }
+  .player.wheel-game .player-status + .clue-timer { margin: 2px 0; font-size: 1.5rem; vertical-align: middle; }
+  .ws-turn, .ws-keyboard { margin-top: 4px; }
+  .ws-spin { min-height: 88px; margin: 2px 0; padding: 8px 18px; }
+  .ws-spin-icon { width: 54px; height: 54px; }
+  .ws-spin-word { font-size: 2.3rem; }
+  .ws-turn-row button { min-height: 52px; }
+  .ws-key-row button { min-height: 42px; }
+  .player.wheel-game .ws-used { margin-top: 10px; }
+  /* Solving in the practice round has the coach above the board and every key below it. */
+  .player.wheel-game .coach ~ .ws-news:has(+ .ws-solve) { display: none; }
+  .ws-solve { margin-top: 4px; }
+  .ws-solve-top .clue-timer { font-size: 1.5rem; }
+  .ws-solve .ws-keyboard { gap: 4px; }
+}
