@@ -43,16 +43,19 @@ function stem(word) {
   if (/^\d+$/.test(w)) return w
   if (w.length > 4 && w.endsWith('ies')) w = w.slice(0, -3) + 'i'
   else if (w.length > 4 && /(ss|x|ch|sh|z)es$/.test(w)) w = w.slice(0, -2)
-  else if (w.length > 3 && w.endsWith('s') && !/(ss|us|is)$/.test(w)) w = w.slice(0, -1)
+  else if (w.length > 2 && w.endsWith('s') && !/(ss|us|is)$/.test(w)) w = w.slice(0, -1)
   if (w.length > 5 && w.endsWith('ing')) w = w.slice(0, -3)
   else if (w.length > 4 && w.endsWith('ed')) w = w.slice(0, -2)
   if (w.length > 3 && /([b-df-hj-np-tv-z])\1$/.test(w)) w = w.slice(0, -1)
   if (w.length > 3 && /[ey]$/.test(w)) w = w.slice(0, -1) + (w.endsWith('y') ? 'i' : '')
   return w
 }
+// Small words don't count, unless they're all there is ("Go!", "Me").
 export function words(text) {
-  return stripAccents(text).toLowerCase().replace(/&/g, ' and ').replace(/['’`]/g, '').replace(numberWordPattern, (word) => String(NUMBER_WORDS[word]))
-    .split(/[^a-z0-9]+/).filter((word) => word && !STOP_WORDS.has(word)).map(stem)
+  const all = stripAccents(text).toLowerCase().replace(/&/g, ' and ').replace(/['’`]/g, '').replace(numberWordPattern, (word) => String(NUMBER_WORDS[word]))
+    .split(/[^a-z0-9]+/).filter(Boolean)
+  const kept = all.filter((word) => !STOP_WORDS.has(word))
+  return (kept.length ? kept : all).map(stem)
 }
 const similar = (a, b) => a === b || (a.length >= 5 && b.length >= 5 && Math.abs(a.length - b.length) <= 1 && editDistance(a, b) <= 1)
 const contains = (tokens, token) => tokens.some((other) => similar(other, token))

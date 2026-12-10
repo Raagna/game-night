@@ -605,3 +605,11 @@ describe('the ruling tag', () => {
     assert.equal(h.api.rulingTurn(game), null)
   })
 })
+
+test('an answer made only of small words can be guessed, and so can the plural of a two-letter one', () => {
+  const match = (answer, guess) => matchAnswer(buildMatcher({ answers: [{ text: 'Defense' }, { text: answer }] }), guess)
+  assert.equal(match('Go', 'go!'), 1)
+  assert.equal(match('Me', 'Me'), 1)
+  assert.equal(match('TV', 'TVs'), 1)
+  for (const guess of ['', '  ', '?', 'the', 'to']) assert.equal(match('Go', guess), -1, JSON.stringify(guess))
+})
