@@ -408,7 +408,7 @@ export function DeepCutEnd({ game, host, display, onAction, playerId }) {
       {display && cuts.length > 0 && (
         <section className="dc-cuts" aria-label="The deepest cut of each round">
           <h2>Deepest cuts</h2>
-          <ul>{cuts.map((h, i) => <li key={i}><small>{h.prompt}</small><b>{h.best.name}</b><span>{formatViews(h.best.views)} views · {namesOf(game, h.best.by)}</span></li>)}</ul>
+          <ul>{cuts.map((h, i) => <li key={i}><small>{h.prompt}</small><b>{h.best.name}</b><span>{h.best.offList ? "not on the list, accepted" : `${formatViews(h.best.views)} views`} · {namesOf(game, h.best.by)}</span></li>)}</ul>
         </section>
       )}
       {host ? (

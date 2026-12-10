@@ -96,6 +96,8 @@ describe('a game', () => {
     assert.equal(score(game, 'p0'), POINTS.wrong)
     assert.equal(score(game, 'p1'), pointsFor(300))
     assert.equal(h.api.publicGame(game).round.result.rows.at(-1).offList, true)
+    h.api.hostAction(game, 'endGame', {})
+    assert.equal(h.api.publicGame(game).history[0].best.offList, true, 'the end screen doesn’t show a view count nobody looked up')
   })
   test('without a host the other players vote; one tap takes a vote back', () => {
     const h = harness(), game = newGame(h, { hostless: true })

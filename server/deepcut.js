@@ -211,7 +211,7 @@ export function createDeepCutGames({ io, games, emitGame, schedule, clearGameTim
       top: entries[0].views, famous: unsaid[0] ? { name: unsaid[0].name, views: unsaid[0].views } : null,
       deeper: deeper && deeper !== unsaid[0] ? { name: deeper.name, views: deeper.views } : null,
     }
-    if (!inTutorial(game)) game.history.push({ prompt: round.category.prompt, best: list.at(-1) ? { name: list.at(-1).name, views: list.at(-1).views, by: list.at(-1).by } : null })
+    if (!inTutorial(game)) game.history.push({ prompt: round.category.prompt, best: list.at(-1) ? { name: list.at(-1).name, views: list.at(-1).views, by: list.at(-1).by, offList: list.at(-1).offList } : null })
     event(game, 'reveal', { rows: list.length })
     const ms = Math.min(DEEPCUT_TIMES.revealMaxMs, DEEPCUT_TIMES.revealBaseMs + DEEPCUT_TIMES.revealRowMs * (list.length + wrong.length))
     setPhase(game, 'reveal', game.hostless || inTutorial(game) ? ms : null)
