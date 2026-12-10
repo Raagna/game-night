@@ -143,7 +143,21 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
     return members[game.roundIndex % members.length]
   }
 
+  // Nobody sits the game out alone: a player on a team of their own joins the smallest other team (the last of them if
+  // there are several), making a team of three. At the start that's an odd player; later, someone who joined mid-game
+  // and hasn't been given a partner by the next round.
+  function joinUpSolos(game) {
+    for (const solo of game.teams.filter((team) => team.members.length === 1).reverse()) {
+      if (solo.members.length !== 1 || solo.score) continue
+      const others = game.teams.filter((team) => team !== solo), size = Math.min(...others.map((team) => team.members.length))
+      const team = others.findLast((t) => t.members.length === size)
+      if (!team) continue
+      team.members.push(...solo.members)
+      game.teams = others
+    }
+  }
   function startRound(game) {
+    joinUpSolos(game)
     game.order = game.teams.filter((team) => playable(game, team)).map((team) => team.id)
     if (!game.order.length) return finish(game)
     startTurn(game, game.order[0])
@@ -273,8 +287,8 @@ export function createTongueGames({ io, games, emitGame, schedule, clearGameTime
     if (action === 'start' && game.status === 'lobby') {
       // The teams lock here: the spinner closes (placing anyone still on the wheel) and every team move is lobby-only.
       spinner.close(game)
-      // A team left with one player joins the team before it, making a team of three.
-      for (let i = game.teams.length - 1; i > 0; i--) if (game.teams[i].members.length === 1) { game.teams[i - 1].members.push(...game.teams[i].members); game.teams.splice(i, 1) }
+      tidyTeams(game)
+      joinUpSolos(game)
       if (game.teams.some((team) => playable(game, team))) {
         game.status = 'playing'; game.roundIndex = 0
         if (game.config.tutorial) { beginTutorial(game, PRACTICE_STEPS); startPractice(game) } else startRound(game)

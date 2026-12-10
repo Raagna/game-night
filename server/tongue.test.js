@@ -188,6 +188,20 @@ test('a player who left and came back counts again in the next round', () => {
   assert.deepEqual(game.order, ['t1', 't2'])
 })
 
+test('nobody is left on a team of their own: not the first team at the start, nor someone who joins mid-game', () => {
+  const h = harness(), game = newGame(h, { players: 3, start: false, hostless: true })
+  h.api.hostAction(game, 'movePlayer', { playerId: 'p0', teamId: 't2' })
+  assert.deepEqual(game.teams.map((t) => t.members), [['p1'], ['p2', 'p0']])
+  h.api.hostAction(game, 'start', {})
+  assert.deepEqual(game.teams.map((t) => t.members), [['p2', 'p0', 'p1']])
+  const late = { id: 'late', name: 'Late', score: 0, socketId: 'sl' }
+  game.players.set(late.id, late); h.api.playerJoined(game, late)
+  assert.equal(game.teams.length, 2, 'waiting for a partner, in case someone else joins')
+  h.fire(); h.fire(); h.fire()
+  assert.equal(game.roundIndex, 1)
+  assert.deepEqual(game.teams.map((t) => t.members), [['p2', 'p0', 'p1', 'late']], 'nobody did, so they’re on a team for the next round')
+})
+
 test('in the lobby the host can move players between teams', () => {
   const h = harness(), game = newGame(h, { start: false })
   h.api.hostAction(game, 'movePlayer', { playerId: 'p1', teamId: 't2' })
