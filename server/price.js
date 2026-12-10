@@ -410,6 +410,8 @@ export function createPriceGames({ io, games, emitGame, schedule, clearGameTimer
         const socket = io.sockets.sockets.get(player.socketId)
         socket?.leave(game.code); socket?.emit('player:kicked')
         game.players.delete(player.id)
+        // Their answer goes with them while the round is open, or someone who isn't here could win it.
+        if (round?.phase === 'answer') { delete (round.type === 'priciest' ? round.answers[round.set] : round.answers)[player.id]; if (round.bids) delete round.bids[player.id] }
         if (game.status === 'playing') checkDone(game)
         // One fewer player can carry a vote to skip the practice.
         if (skipCarried(game)) return endTutorial(game)

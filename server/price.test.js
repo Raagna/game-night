@@ -65,6 +65,15 @@ test('closest bid without going over wins, an exact bid earns the bonus, and pri
   assert.equal(h.api.publicGame(game).round.item.cents, 499)
 })
 
+test('a removed player takes their answer with them', () => {
+  const h = harness(), game = newGame(h, [{ type: 'bid', item: item('a', 4.99) }, { type: 'priciest', sets: [[item('b', 1), item('c', 2), item('d', 3)]] }])
+  h.act(game, 'p0', { cents: 499 }); h.act(game, 'p1', { cents: 300 })
+  h.api.hostAction(game, 'kickPlayer', { playerId: 'p0' })
+  h.act(game, 'p2', { cents: 200 })
+  assert.deepEqual(game.round.results.winners, ['p1'])
+  assert.equal(score(game, 'p1'), POINTS.bid)
+})
+
 test('when everyone goes over, everyone bids again under the lowest bid', () => {
   const h = harness(), game = newGame(h, [{ type: 'bid', item: item('a', 3) }], { players: 2 })
   h.act(game, 'p0', { cents: 500 }); h.act(game, 'p1', { cents: 400 })
