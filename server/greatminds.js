@@ -41,16 +41,19 @@ const MAX_PLAYERS = 12
 const ARTICLES = new Set(['a', 'an', 'the', 'some'])
 const IRREGULAR = {
   mice: 'mouse', geese: 'goose', men: 'man', women: 'woman', children: 'child', teeth: 'tooth', feet: 'foot', people: 'person',
-  wolves: 'wolf', leaves: 'leaf', halves: 'half', shelves: 'shelf', scarves: 'scarf', calves: 'calf', loaves: 'loaf',
+  wolves: 'wolf', leaves: 'leaf', halves: 'half', shelves: 'shelf', scarves: 'scarf', calves: 'calf', loaves: 'loaf', quizzes: 'quiz',
   knives: 'knife', wives: 'wife', lives: 'life', thieves: 'thief', elves: 'elf', hooves: 'hoof', n: 'and',
 }
-// A crude singular: it only has to turn both sides of a comparison into the same thing.
-export function singular(word) {
-  if (/^\d+$/.test(word)) return word
-  if (Object.hasOwn(IRREGULAR, word)) return IRREGULAR[word]
+// A crude singular: it only has to turn both sides of a comparison into the same thing. "-es" comes off as a whole
+// after the letters that take it ("boxes", "mangoes"), so those letters lose a final "e" too: "houses" and "house"
+// both come out as "hous".
+export function singular(raw) {
+  if (/^\d+$/.test(raw)) return raw
+  const word = Object.hasOwn(IRREGULAR, raw) ? IRREGULAR[raw] : raw
   if (word.length > 4 && word.endsWith('ies')) return word.slice(0, -3) + 'y'
   if (word.length > 4 && word.endsWith('ie')) return word.slice(0, -2) + 'y'
-  if (word.length > 4 && /(ss|x|ch|sh|z|us)es$/.test(word)) return word.slice(0, -2)
+  if (word.length > 4 && /(ss|x|ch|sh|z|us|o)es$/.test(word)) return word.slice(0, -2)
+  if (word.length > 3 && /(ss|x|ch|sh|z|us|o)e$/.test(word)) return word.slice(0, -1)
   if (word.length > 3 && word.endsWith('s') && !/(ss|us|is|ous)$/.test(word)) return word.slice(0, -1)
   return word
 }

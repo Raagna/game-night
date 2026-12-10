@@ -66,6 +66,10 @@ describe('matching answers', () => {
     assert.ok(sameAnswer('crème brûlée', 'creme brulee'))
     assert.ok(sameAnswer('two', '2'))
   })
+  test('plurals in -es match whether or not the word itself ends in an e', () => {
+    for (const [one, many] of [['house', 'houses'], ['prize', 'prizes'], ['maze', 'mazes'], ['mango', 'mangoes'], ['mango', 'mangos'], ['hero', 'heroes'], ['shoe', 'shoes'], ['toe', 'toes'], ['ache', 'aches'], ['axe', 'axes'], ['bus', 'buses'], ['quiz', 'quizzes'], ['mouse', 'mice']]) assert.ok(sameAnswer(one, many), `${one} = ${many}`)
+    for (const [a, b] of [['horse', 'house'], ['cap', 'cape'], ['pin', 'pine'], ['toe', 'to']]) assert.ok(!sameAnswer(a, b), `${a} is not ${b}`)
+  })
   test('small typos in longer words still match', () => {
     assert.ok(sameAnswer('spaghetti', 'spagetti'))
     assert.ok(sameAnswer('banana', 'bananna'))
