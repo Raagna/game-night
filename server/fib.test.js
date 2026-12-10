@@ -365,3 +365,16 @@ test('kicking a player can carry the vote to skip, and play again has no practic
   assert.ok(!inTutorial(game), 'play again goes straight to the real clues')
   assert.equal(game.round.choices[0].category, 'RULERS')
 })
+
+test('the turn to choose keeps its order when a player drops out, comes back or is kicked', () => {
+  const h = harness(), prompts = Array.from({ length: 10 }, () => PROMPTS[0]), game = newGame(h, { players: 4, prompts })
+  const choosers = [game.round.chooserId], next = () => { h.api.hostAction(game, 'skipClue', {}); choosers.push(game.round.chooserId) }
+  next()
+  game.players.get('p0').socketId = null
+  next(); next(); next()
+  assert.deepEqual(choosers, ['p0', 'p1', 'p2', 'p3', 'p1'], 'p0 is away: nobody else is skipped or picks twice running')
+  game.players.get('p0').socketId = 's0'
+  h.api.hostAction(game, 'kickPlayer', { playerId: 'p1' })
+  next(); next(); next()
+  assert.deepEqual(choosers.slice(5), ['p2', 'p3', 'p0'])
+})
