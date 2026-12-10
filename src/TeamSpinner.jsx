@@ -110,7 +110,8 @@ function NameWheel({ game, ids, landing, lit }) {
 
 // The teams being spun into, as columns of flap names. Tap a name, then one on another team, to swap them.
 function TeamColumns({ game, spin, hidden, selected, onPick, teamTag, compact }) {
-  const teamIds = spin?.teamIds?.length ? spin.teamIds : game.teams.map((t) => t.id);
+  // The spin's teams, and any made since for someone who joined once the wheel was empty.
+  const spun = spin?.teamIds || [], teamIds = [...spun, ...game.teams.filter((t) => !spun.includes(t.id) && t.members.length).map((t) => t.id)];
   return (
     <div className={`spin-teams${compact ? " is-compact" : ""}`} style={{ "--teams": teamIds.length }}>
       {teamIds.map((teamId) => {
