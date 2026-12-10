@@ -119,6 +119,7 @@ export function createBudgetGames({ io, games, emitGame, schedule, clearGameTime
     }
   }
   function publicGame(game) {
+    fillRoles(game)
     // The practice card's step is its phase, so the coach always matches the screen.
     if (inTutorial(game) && game.turn) setTutorialStep(game, game.turn.phase)
     return {
@@ -348,6 +349,16 @@ export function createBudgetGames({ io, games, emitGame, schedule, clearGameTime
     if (turn.clueGiverId === playerId) turn.clueGiverId = stand
     // Not in the steal: the judge's job there is to keep quiet about a card they've seen, which a teammate hasn't.
     if (turn.judgeId === playerId && turn.phase !== 'steal') turn.judgeId = stand
+  }
+  // A job nobody was there to take (a whole team's phones locked as the card was dealt, or the only phone on a team away
+  // for too long) goes to the first of them back. Coming back only re-sends the game, so this runs from publicGame.
+  function fillRoles(game) {
+    const turn = game.turn
+    if (game.status !== 'playing' || !turn || turn.phase === 'done') return
+    for (const team of game.teams) turn.givers[team.id] ??= live(game, team.members)[0] ?? null
+    if (!turn.control) return
+    turn.clueGiverId ??= turn.givers[turn.control]
+    if (turn.phase === 'play') turn.judgeId ??= turn.givers[otherTeam(game, turn.control).id]
   }
   function playerLeft(game, playerId) {
     const player = game.players.get(playerId)
