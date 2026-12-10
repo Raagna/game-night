@@ -50,6 +50,17 @@ describe('scoring and matching', () => {
     assert.equal(matchEntry(entries, 'Shrek'), -1)
     assert.equal(name('the up'), 'Up')
   })
+  test('a near miss goes to the nearest name, not the best-known one that’s close', () => {
+    const { entries } = cleanCategory({ prompt: 'A US state', entries: [['North Carolina', 9, []], ['South Carolina', 5, []], ['Texas', 3, []]] })
+    const name = (text) => entries[matchEntry(entries, text)]?.name
+    assert.equal(name('Soth Carolina'), 'South Carolina')
+    assert.equal(name('Norht Carolina'), 'North Carolina')
+  })
+  test('an entry’s own name comes before another’s other names, and + and # count', () => {
+    const { entries } = cleanCategory({ prompt: 'A programming language', entries: [['C', 9, []], ['C++', 8, []], ['C Sharp', 7, ['C#']], ['Oriental', 6, ['Javanese']], ['Javanese', 2, []]] })
+    const name = (text) => entries[matchEntry(entries, text)]?.name
+    assert.deepEqual(['c', 'C++', 'c plus plus', 'C#', 'Javanese'].map(name), ['C', 'C++', 'C++', 'C Sharp', 'Javanese'])
+  })
   test('a category needs a prompt and a few answers', () => {
     assert.equal(cleanCategory({ prompt: 'X', entries: [['a', 1]] }), null)
     assert.equal(cleanCategory(PIXAR).entries[0].name, 'Toy Story', 'sorted from most viewed')
