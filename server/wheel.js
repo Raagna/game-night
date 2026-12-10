@@ -52,6 +52,9 @@ const MAX_SOLO = 6, MAX_TEAM_PLAYERS = 12, TEAM_COUNTS = [2, 3, 4]
 const MAX_SEGMENTS = 12
 // With nobody connected to take the turn, how often to look for someone.
 const WAIT_MS = 2000
+// Without a host there's nobody to reveal a puzzle the room has walked away from. Once this many turns each (and at
+// least this many in all) have run out in a row with nobody making a move, it's shown and the game goes on.
+const IDLE_TURNS_EACH = 2, IDLE_TURNS_MIN = 4
 export const VOWEL_COST = 250
 // Solving a round for less than this is raised to it, as on the show.
 export const SOLVE_MINIMUM = 1000
@@ -364,10 +367,14 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
     else {
       event(game, 'timeout', { contestant: round.control })
       if (round.express) goBankrupt(game, 'express')
-      passControl(game)
+      round.idleTurns = (round.idleTurns || 0) + 1
+      if (givenUp(game)) endRoundUnsolved(game)
+      else passControl(game)
     }
     emitGame(game)
   }
+
+  const givenUp = (game) => game.hostless && game.round.idleTurns >= Math.max(IDLE_TURNS_MIN, IDLE_TURNS_EACH * game.contestants.filter((_, i) => present(game, i)).length)
 
   // ---------- Segments ----------
   function startSegment(game) {
@@ -1074,6 +1081,7 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
     const on = (name, handle) => socket.on(`wheel:${name}`, (payload = {}) => {
       const game = wheelGame(payload.code)
       if (!isLive(game, payload.playerId, socket) || game.status !== 'playing' || game.round?.actorId !== payload.playerId) return
+      game.round.idleTurns = 0
       withUndo(game, () => handle(game, payload))
       emitGame(game)
     })

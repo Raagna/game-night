@@ -264,6 +264,24 @@ test('every phone away: the turn waits, and goes to whoever comes back', () => {
   assert.equal(game.round.actorId, 'p1')
 })
 
+test('without a host, a puzzle everyone has walked away from is shown after two idle turns each, and the game ends by itself', () => {
+  const h = harness(), game = newGame(h, { hostless: true, players: 3, tutorial: true, puzzles: [{ text: 'Hello world' }, { text: 'Blue moon' }] })
+  const idle = (turns) => { for (let i = 0; i < turns; i++) { assert.notEqual(game.round.phase, 'roundEnd'); h.fire() } }
+  idle(6)
+  assert.equal(game.round.phase, 'roundEnd', 'the practice too'); h.fire()
+  assert.equal(game.tutorial, null); idle(5)
+  // Any move starts the count again, even one that then runs out of time.
+  h.act(game, game.round.actorId, 'solveStart'); idle(6)
+  assert.equal(game.round.phase, 'roundEnd'); assert.equal(game.round.winner, null); h.fire()
+  for (let i = 0; game.status !== 'complete'; i++) { assert.ok(i < 60, 'the game never ended'); h.fire() }
+})
+
+test('with a host, an idle room’s puzzle stays up: the host reveals it', () => {
+  const h = harness(), game = newGame(h)
+  for (let i = 0; i < 12; i++) h.fire()
+  assert.equal(game.round.phase, 'turn')
+})
+
 test('the player who spun leaving before the wheel stops passes the turn on', () => {
   const h = harness(), game = newGame(h, { hostless: true, players: 3 })
   h.randoms([(CASH_600 * SLOTS_PER_WEDGE + 1) / (24 * SLOTS_PER_WEDGE), 0.5])
