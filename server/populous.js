@@ -138,13 +138,19 @@ export function createPopulousGames({ io, games, emitGame, schedule, clearGameTi
     event(game, 'reveal', { truth: result.truth, spared: result.spared, out: inTutorial(game) ? 0 : result.wrong.length })
     setPhase(game, 'reveal', game.hostless || inTutorial(game) ? POPULOUS_TIMES.revealMs : null)
   }
+  // Everyone still in has gone, with others left watching: none of them called and none is back. Nobody can drop out of
+  // a run like that, so without this the rest would sit through the whole deck.
+  function deserted(game) {
+    const { run } = game.round, live = connectedIds(game)
+    return live.length > 0 && !Object.keys(run.last?.votes || {}).length && !run.alive.some((id) => live.includes(id))
+  }
   // The phase clock ran out, or the host tapped Next.
   function advance(game) {
     const round = game.round
     if (round.phase === 'vote') return reveal(game)
     if (round.phase === 'reveal') {
       const cardsLeft = round.deck.length - 1 - round.run.step
-      if (inTutorial(game) ? cardsLeft <= 0 : runOver(round.run, cardsLeft)) return endRound(game)
+      if (inTutorial(game) ? cardsLeft <= 0 : runOver(round.run, cardsLeft) || deserted(game)) return endRound(game)
       event(game, 'next')
       return setPhase(game, 'vote', POPULOUS_TIMES.voteMs)
     }
