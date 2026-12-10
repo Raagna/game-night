@@ -220,13 +220,16 @@ body:has(.dc), body:has(.dc-setup) {
 /* ---------- End ---------- */
 .dc-end { display: flex; flex-direction: column; align-items: center; gap: 18px; }
 .dc-winner { margin: 0; font: 700 clamp(2.4rem, 5vw, 4.4rem)/1 var(--dc-font); color: var(--dc-mustard); text-align: center; }
-.dc-standings { display: grid; gap: 8px; width: min(560px, 100%); margin: 0; padding: 0; list-style: none; counter-reset: dc-rank; }
-.dc-standings li { counter-increment: dc-rank; display: grid; grid-template-columns: 2.2em 1fr auto; align-items: center; column-gap: 12px; padding: 10px 16px; border-radius: 6px; background: rgb(246 236 220 / 0.07); }
-.dc-standings li::before { content: counter(dc-rank); font: 700 1.5rem/1 var(--dc-font); color: var(--dc-dim); }
+.dc-standings { display: grid; gap: 8px; width: min(560px, 100%); margin: 0; padding: 0; list-style: none; }
+.dc-standings li { display: grid; grid-template-columns: 2.2em 1fr auto; align-items: center; column-gap: 12px; padding: 10px 16px; border-radius: 6px; background: rgb(246 236 220 / 0.07); }
+.dc-standings li::before { content: attr(data-place); font: 700 1.5rem/1 var(--dc-font); color: var(--dc-dim); }
 .dc-standings b { font: 700 1.4rem/1.1 var(--dc-font); }
 .dc-standings em { font: 700 1.8rem/1 var(--dc-font); font-style: normal; font-variant-numeric: tabular-nums; color: var(--dc-mustard); }
 .dc-standings .is-winner { background: linear-gradient(160deg, #f7c548, var(--dc-mustard)); color: var(--dc-ink); }
 .dc-standings .is-winner::before, .dc-standings .is-winner em { color: var(--dc-ink); }
+/* A bigger room goes in two columns on the TV, and the buttons come before the cuts, so Play again stays on screen. */
+.dc-tv .dc-standings.is-many { grid-template-rows: repeat(6, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 480px); justify-content: center; width: 100%; }
+.dc-end.dc-tv .dc-cuts { order: 1; }
 .dc-standings .is-me { outline: 2px solid var(--dc-teal); }
 .dc-cuts { width: min(760px, 100%); }
 .dc-cuts h2 { margin: 0 0 8px; font: 700 1rem/1 var(--dc-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dc-dim); text-align: center; }

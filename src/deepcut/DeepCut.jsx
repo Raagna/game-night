@@ -396,6 +396,7 @@ export function DeepCutController({ game, onAction }) {
 // ---------- End ----------
 export function DeepCutEnd({ game, host, display, onAction, playerId }) {
   const standings = ranked(game), best = standings[0]?.score;
+  const place = (p) => 1 + standings.filter((q) => q.score > p.score).length; // tied scores share a place
   const title = !standings.length ? "Game over" : standings.filter((p) => p.score === best).length > 1 ? "It’s a tie!" : `${standings[0].name} wins!`;
   useEffect(() => { const done = game.events?.findLast((e) => e.type === "complete"); if (display && done && game.serverNow - done.at < 15000) return playWinnersTune(); }, [display]);
   const cuts = (game.history || []).filter((h) => h.best);
@@ -404,7 +405,7 @@ export function DeepCutEnd({ game, host, display, onAction, playerId }) {
       {display && <SoundToggle />}
       <Logo small={!display} />
       <h1 className="dc-winner">{title}</h1>
-      <ol className="dc-standings">{standings.map((p) => <li key={p.id} className={`${p.score === best ? "is-winner" : ""}${p.id === playerId ? " is-me" : ""}`}><b>{p.name}</b><em>{p.score}</em></li>)}</ol>
+      <ol className={`dc-standings${standings.length > 5 ? " is-many" : ""}`}>{standings.map((p) => <li key={p.id} data-place={place(p)} className={`${p.score === best ? "is-winner" : ""}${p.id === playerId ? " is-me" : ""}`}><b>{p.name}</b><em>{p.score}</em></li>)}</ol>
       {display && cuts.length > 0 && (
         <section className="dc-cuts" aria-label="The deepest cut of each round">
           <h2>Deepest cuts</h2>
