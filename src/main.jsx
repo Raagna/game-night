@@ -819,8 +819,6 @@ function FinalPlayer({ game, playerId, p }) {
     [error, setError] = useState(""),
     [confirming, setConfirming] = useState(false);
   const submitted = game.finalResponses.find((x) => x.playerId === playerId);
-  if (p.score < 1)
-    return <p className="status-card">You need a positive score to play Final Jeoparty.</p>;
   if (submitted && game.hostless && game.reveal)
     return <div className="status-card"><p>The answer was <b>{game.activeQuestion?.question?.answer}</b></p><p className={submitted.correct ? "final-correct" : "final-incorrect"}>{submitted.correct ? `Correct! +$${submitted.wager}` : `Incorrect. −$${submitted.wager}`}</p></div>;
   if (submitted)
@@ -830,6 +828,9 @@ function FinalPlayer({ game, playerId, p }) {
         {!game.hostless && game.finalTimeUp && <><br />{submitted.revealed ? "Your response is on the main screen." : "Waiting for the host to reveal responses."}</>}
       </p>
     );
+  // After the two above: someone who wagered everything and missed is at $0 by now, but they did play.
+  if (p.score < 1)
+    return <p className="status-card">You need a positive score to play Final Jeoparty.</p>;
   if (game.finalTimeUp || game.reveal)
     return <p className="status-card">Time’s up! No response was locked in.</p>;
   const hold = (on) => socket.emit("player:holdClock", { code: game.code, playerId, hold: on });
