@@ -267,6 +267,11 @@ body:has(.ac), body:has(.ac-setup) {
 .ac-bubbles li.is-open { border-style: dashed; color: var(--ac-dim); border-color: var(--ac-dim); }
 .ac-bubbles li.is-away { opacity: 0.55; }
 .ac-lobby-note { margin: 0; max-width: 60ch; color: var(--ac-dim); font-size: 1.1rem; }
+/* On a TV the tools sit at the right of the bottom row (where a hosted game's controller link goes) and open upwards, as
+   in Price Check, so they don't end up below a 720p screen. */
+@media (min-width: 761px) {
+  .ac-tv .ac-host-tools { position: fixed; z-index: 5; right: 36px; bottom: 18px; width: min(460px, 34vw); max-height: calc(100vh - 140px); margin: 0; overflow: auto; background: var(--ac-ink); }
+}
 .ac-start { min-width: 220px; }
 
 /* ---------- Setup ---------- */
