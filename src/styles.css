@@ -556,10 +556,11 @@ select { background-color: var(--well); }
 body:has(.sv-sound) .back-to-settings.is-tv { left: calc(var(--frame) + 200px); }
 /* On a Jeoparty TV with a long clue and a full score row, the rail's labels sit over the scores: give them a backing. */
 body:has(.display.table-jeopardy) :is(.sv-sound, .back-to-settings.is-tv, .controller-link) { background: rgb(14 15 17 / 0.9); }
-/* In the lobby, Start game is the one lit cell in the middle of the rail (on a short window it stays in the page, where
-   the rail can't cover it). */
-@media (min-width: 721px) and (min-height: 560px) {
-  .lobby > .primary { position: fixed; z-index: 6; left: 50%; bottom: calc(var(--frame) + 8px); transform: translateX(-50%); margin: 0; }
+/* In the lobby, Start game is the one lit cell in the middle of the rail (on a short or narrow window it stays in the
+   page, where the rail can't cover it). Its centre never comes left of frame + 550px, which clears Sound plus Back to
+   settings (they end near frame + 400px; Start is about 260px wide), so on a 1024px TV it sits just right of centre. */
+@media (min-width: 1001px) and (min-height: 560px) {
+  .lobby > .primary { position: fixed; z-index: 6; left: max(50%, calc(var(--frame) + 550px)); bottom: calc(var(--frame) + 8px); transform: translateX(-50%); margin: 0; }
   .lobby > .primary:active:not(:disabled) { transform: translate(-50%, 1px); }
 }
 .controller-link:hover, .back-to-settings:hover, .sv-sound:hover { background: var(--flap-face); color: var(--paint); }
