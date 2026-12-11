@@ -247,6 +247,59 @@ test('a player leaving on their turn passes control; kicking in the lobby remove
   assert.equal(lobby.players.get('p3').contestant, 1)
 })
 
+test('Play again leaves out the podium of a player kicked during the game', () => {
+  const h = harness(), game = newGame(h, { players: 3 })
+  h.api.hostAction(game, 'kickPlayer', { playerId: 'p2' })
+  assert.deepEqual(game.contestants.map((c) => c.name), ['Ann', 'Bo', 'Cy'], 'mid-game, their score stays on the board')
+  h.api.hostAction(game, 'replay', {})
+  assert.deepEqual(game.contestants.map((c) => c.name), ['Ann', 'Cy'])
+  assert.equal(game.players.get('p3').contestant, 1)
+})
+
+test('every phone away: the turn waits, and goes to whoever comes back', () => {
+  const h = harness(), game = newGame(h, { hostless: true, puzzles: [{ text: 'Hello world' }, { text: 'Blue moon' }] })
+  const here = (id, on) => { game.players.get(id).socketId = on ? `s-${id}` : null }
+  here('p1', false); here('p2', false)
+  h.fire()
+  assert.equal(game.round.control, null)
+  h.fire(); h.fire()
+  assert.equal(game.round.phase, 'turn', 'still waiting')
+  here('p2', true); h.fire()
+  assert.equal(game.round.actorId, 'p2'); assert.ok(game.round.deadline, 'with the clock running')
+  // The same when the next round starts with nobody here.
+  h.api.hostAction(game, 'revealPuzzle', {}); here('p2', false); h.fire()
+  assert.equal(game.round.type, 'final'); assert.equal(game.round.actorId, null)
+  here('p1', true); h.fire()
+  assert.equal(game.round.actorId, 'p1')
+})
+
+test('without a host, a puzzle everyone has walked away from is shown after two idle turns each, and the game ends by itself', () => {
+  const h = harness(), game = newGame(h, { hostless: true, players: 3, tutorial: true, puzzles: [{ text: 'Hello world' }, { text: 'Blue moon' }] })
+  const idle = (turns) => { for (let i = 0; i < turns; i++) { assert.notEqual(game.round.phase, 'roundEnd'); h.fire() } }
+  idle(6)
+  assert.equal(game.round.phase, 'roundEnd', 'the practice too'); h.fire()
+  assert.equal(game.tutorial, null); idle(5)
+  // Any move starts the count again, even one that then runs out of time.
+  h.act(game, game.round.actorId, 'solveStart'); idle(6)
+  assert.equal(game.round.phase, 'roundEnd'); assert.equal(game.round.winner, null); h.fire()
+  for (let i = 0; game.status !== 'complete'; i++) { assert.ok(i < 60, 'the game never ended'); h.fire() }
+})
+
+test('with a host, an idle room’s puzzle stays up: the host reveals it', () => {
+  const h = harness(), game = newGame(h)
+  for (let i = 0; i < 12; i++) h.fire()
+  assert.equal(game.round.phase, 'turn')
+})
+
+test('the player who spun leaving before the wheel stops passes the turn on', () => {
+  const h = harness(), game = newGame(h, { hostless: true, players: 3 })
+  h.randoms([(CASH_600 * SLOTS_PER_WEDGE + 1) / (24 * SLOTS_PER_WEDGE), 0.5])
+  h.act(game, 'p1', 'spin', {}); h.api.hostAction(game, 'kickPlayer', { playerId: 'p1' })
+  h.fire() // it lands on $600, with nobody to call a letter
+  h.fire()
+  assert.equal(game.round.phase, 'turn'); assert.equal(game.round.actorId, 'p2')
+})
+
 test('only host controllers get the answer, never the TV, and never without a host', () => {
   const h = harness(), game = newGame(h, { start: false })
   const got = []
@@ -317,6 +370,13 @@ test('a wrong toss-up solve locks that contestant out and the tiles keep coming'
   assert.equal(game.round.phase, 'roundEnd')
   assert.equal(game.round.winner, null)
   assert.ok(game.contestants.every((c) => c.total === 0))
+})
+
+test('every segment, toss-ups included, starts with a round event, so the screens drop the last one’s news', () => {
+  const h = harness(), game = newGame(h, { tutorial: true, hostless: true, segments: [{ type: 'tossup', text: 'Go fish', value: 1000 }, { type: 'round', text: 'Hello world' }] })
+  assert.deepEqual([game.lastEvent.type, game.lastEvent.kind], ['round', 'practice'])
+  h.api.endTutorial(game)
+  assert.deepEqual([game.lastEvent.type, game.lastEvent.kind], ['round', 'tossup'])
 })
 
 test('a toss-up nobody buzzes on ends with one letter left', () => {
@@ -789,6 +849,15 @@ test('undo takes back a mis-tapped letter, and a refused action doesn’t replac
   assert.equal(game.round.phase, 'consonant')
   assert.equal(game.round.value, 600)
   assert.deepEqual(game.round.called, [])
+})
+
+test('every spin has a new id, after an undo and after the practice round too, so the TV always turns the wheel', () => {
+  const h = harness(), game = newGame(h, { tutorial: true, hostless: true }), ids = []
+  const spin = () => { h.act(game, game.round.actorId, 'spin', {}); ids.push(game.round.spin.id) }
+  spin(); h.api.endTutorial(game)
+  spin(); h.fire(); h.api.hostAction(game, 'undo', {})
+  spin()
+  assert.equal(new Set(ids).size, 3, ids.join())
 })
 
 test('undo doesn’t reach back into an earlier round', () => {

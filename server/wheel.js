@@ -50,6 +50,11 @@ const RELAXED = new Set(['decideMs', 'letterMs', 'solveMs', 'quickSolveMs', 'pic
 // Up to 6 contestants on their own, or 2 to 4 teams sharing up to 12 phones.
 const MAX_SOLO = 6, MAX_TEAM_PLAYERS = 12, TEAM_COUNTS = [2, 3, 4]
 const MAX_SEGMENTS = 12
+// With nobody connected to take the turn, how often to look for someone.
+const WAIT_MS = 2000
+// Without a host there's nobody to reveal a puzzle the room has walked away from. Once this many turns each (and at
+// least this many in all) have run out in a row with nobody making a move, it's shown and the game goes on.
+const IDLE_TURNS_EACH = 2, IDLE_TURNS_MIN = 4
 export const VOWEL_COST = 250
 // Solving a round for less than this is raised to it, as on the show.
 export const SOLVE_MINIMUM = 1000
@@ -312,6 +317,8 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
   }
   // Phases waiting on the contestant in control: the host can pause these clocks.
   const ACTOR_PHASES = ['turn', 'consonant', 'solving', 'tossupSolve', 'finalSpin', 'speedLetter', 'speedSolve', 'mystery', 'expressChoice', 'express']
+  // The turn is nobody's: every phone was away, or the player who spun left before the wheel stopped.
+  const nobodyActing = (round) => ACTOR_PHASES.includes(round.phase) && !round.actorId
   function phaseMs(game, phase) {
     const key = PHASE_TIME[phase]
     // With a host, the host moves on from a finished round.
@@ -326,7 +333,8 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
     round.phase = phase; round.deadline = null; round.pausedMs = null
     clearGameTimers(game)
     if (phase === 'tossupReveal') { if (!game.clocksPaused) scheduleReveal(game); return }
-    if (!ms || (ACTOR_PHASES.includes(phase) && !round.actorId)) return
+    if (!ms) return
+    if (nobodyActing(round)) { TIMERS.phase(game, WAIT_MS); return }
     if (game.clocksPaused && ACTOR_PHASES.includes(phase)) { round.pausedMs = ms; return }
     runClock(game, ms)
   }
@@ -343,7 +351,10 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
   }
   function timedOut(game, round, phase) {
     if (game.round !== round || round.phase !== phase || game.status !== 'playing') return
-    if (phase === 'spinning') land(game)
+    if (nobodyActing(round)) {
+      if (nextPresent(game, -1) == null) { TIMERS.phase(game, WAIT_MS); return }
+      passControl(game)
+    } else if (phase === 'spinning') land(game)
     else if (phase === 'roundEnd') { nextSegment(game); return }
     // Nobody spun for the speed-up: the wheel gets spun for them.
     else if (phase === 'finalSpin') spinWheel(game, 0.6)
@@ -356,10 +367,14 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
     else {
       event(game, 'timeout', { contestant: round.control })
       if (round.express) goBankrupt(game, 'express')
-      passControl(game)
+      round.idleTurns = (round.idleTurns || 0) + 1
+      if (givenUp(game)) endRoundUnsolved(game)
+      else passControl(game)
     }
     emitGame(game)
   }
+
+  const givenUp = (game) => game.hostless && game.round.idleTurns >= Math.max(IDLE_TURNS_MIN, IDLE_TURNS_EACH * game.contestants.filter((_, i) => present(game, i)).length)
 
   // ---------- Segments ----------
   function startSegment(game) {
@@ -373,7 +388,7 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
       // landed: the wedge the last spin stopped on; wildChance: the value a Wild Card would call a second consonant at.
       landed: null, wildChance: null, express: false, gift: null, prizePuzzle: null, mysteryTenK: null, mysteryFlipped: false,
     }
-    event(game, 'round', { segment: game.segmentIndex, type: segment.type })
+    event(game, 'round', { segment: game.segmentIndex, kind: segment.type })
     if (segment.type === 'tossup' || segment.type === 'tiebreak') startTossup(game, segment)
     else startMainRound(game, segment)
     sendSecret(game)
@@ -537,8 +552,10 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
   }
   function spinWheel(game, power) {
     const round = game.round, slots = round.wheel.length * SLOTS_PER_WEDGE
+    // The id is the spin's own event number, so it never comes round again: the TV turns the wheel once for each new
+    // id, and a count kept on the round would repeat after an Undo, or when round one follows the practice round.
     // jitter is where in its slot the pointer stops (-0.4 to 0.4 of a slot), so every screen draws the same landing.
-    round.spin = { id: (round.spin?.id || 0) + 1, slot: round.practice ? practiceSlot(round) : Math.floor(random() * slots), jitter: random() * 0.8 - 0.4, power: Math.min(1, Math.max(0, Number(power) || 0.6)), ms: WHEEL_TIMES.spinMs }
+    round.spin = { id: (game.eventSeq || 0) + 1, slot: round.practice ? practiceSlot(round) : Math.floor(random() * slots), jitter: random() * 0.8 - 0.4, power: Math.min(1, Math.max(0, Number(power) || 0.6)), ms: WHEEL_TIMES.spinMs }
     event(game, 'spin', { contestant: round.control })
     setPhase(game, 'spinning')
   }
@@ -884,7 +901,7 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
       landed: null, wildChance: null, express: false, gift: null, prizePuzzle: null, mysteryTenK: null, mysteryFlipped: false,
       practice: { stage: 'spin', bad: null },
     }
-    event(game, 'round', { segment: -1, type: 'practice' })
+    event(game, 'round', { segment: -1, kind: 'practice' })
     giveControl(game, firstPresent(game, 0))
     sendSecret(game)
   }
@@ -945,7 +962,7 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
     if (teammate) { round.actorId = teammate.id; return }
     if (round.phase === 'tossupSolve') lockOut(game, 'timeout')
     else if (ACTOR_PHASES.includes(round.phase)) passControl(game)
-    // Mid-spin, the wheel still lands; the next phase finds nobody to act and the clock moves things on.
+    // Mid-spin, the wheel still lands; the next phase finds nobody to act and passes the turn on.
     else round.actorId = null
   }
   function playerLeft(game, playerId) {
@@ -963,10 +980,12 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
     game.players.delete(player.id)
     // Before a solo game starts their podium goes too; once it's running, their score stays on the board.
     // Team podiums stay put.
-    if (game.status === 'lobby' && !isTeams(game) && !members(game, player.contestant).length) {
-      game.contestants.splice(player.contestant, 1)
-      for (const other of game.players.values()) if (other.contestant > player.contestant) other.contestant--
-    } else handOff(game, player.id)
+    if (game.status === 'lobby' && !isTeams(game) && !members(game, player.contestant).length) dropPodium(game, player.contestant)
+    else handOff(game, player.id)
+  }
+  const dropPodium = (game, contestant) => {
+    game.contestants.splice(contestant, 1)
+    for (const other of game.players.values()) if (other.contestant > contestant) other.contestant--
   }
 
   // ---------- Undo (host) ----------
@@ -1057,6 +1076,8 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
       leaveTutorial(game); game.config.tutorial = false
       Object.assign(game, freshPlay(game.config), { status: 'lobby', lastEvent: null })
       game.contestants.forEach((contestant, i) => { game.contestants[i] = freshContestant(contestant.name) })
+      // Back in the lobby, so the podium of anyone kicked during the game goes, as it would have before the start.
+      if (!isTeams(game)) for (let i = game.contestants.length - 1; i >= 0; i--) if (!members(game, i).length) dropPodium(game, i)
     }
     emitGame(game)
   }
@@ -1066,6 +1087,7 @@ export function createWheelGames({ io, games, emitGame, schedule, clearGameTimer
     const on = (name, handle) => socket.on(`wheel:${name}`, (payload = {}) => {
       const game = wheelGame(payload.code)
       if (!isLive(game, payload.playerId, socket) || game.status !== 'playing' || game.round?.actorId !== payload.playerId) return
+      game.round.idleTurns = 0
       withUndo(game, () => handle(game, payload))
       emitGame(game)
     })
