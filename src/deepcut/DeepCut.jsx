@@ -96,7 +96,8 @@ function Clock({ game, total }) {
   const secs = Math.ceil(remaining / 1000);
   return <div className={`dc-clock${secs <= 5 ? " is-low" : ""}`} role="timer" aria-label={`${secs} seconds left`} style={{ "--left": Math.min(1, remaining / total) }}><b>{clockText(secs)}</b></div>;
 }
-const phaseTotal = (game) => ({ answer: DEEPCUT_TIMES.answerMs, judge: DEEPCUT_TIMES.judgeMs })[game.round?.phase];
+// The clock's full length: the server's, since a reveal lasts longer the more answers it shows.
+const phaseTotal = (game) => game.round?.total || ({ answer: DEEPCUT_TIMES.answerMs, judge: DEEPCUT_TIMES.judgeMs })[game.round?.phase];
 function SoundToggle() {
   const [muted, toggle, waiting] = useSound();
   return <button className="sv-sound" aria-pressed={!muted} onClick={toggle}>{muted ? "Sound off" : waiting ? "Click for sound" : "Sound on"}</button>;
@@ -211,6 +212,8 @@ function PlayerTools({ game, onAction }) {
 function RoundControls({ game, onAction }) {
   return <div className="sv-round-controls dc-round-controls"><button className="chip-btn" onClick={() => onAction("skip")}>Skip this category</button><button className="chip-btn danger" onClick={() => onAction("endGame")}>End game early</button></div>;
 }
+// Without a host the chart moves on by itself; this says so where the host's Next button would be.
+const autoNext = (game) => (game.tutorial ? "The practice wraps up when the clock runs out." : game.index >= game.roundCount - 1 ? "Final scores when the clock runs out." : "The next category comes up when the clock runs out.");
 const nextLabel = (game) => (game.practice?.done ? "Start the game" : game.tutorial ? "Next" : game.index >= game.roundCount - 1 ? "See final scores" : "Next category");
 export function DeepCutDisplay({ game, onAction }) {
   const round = game.round, playing = game.status !== "lobby" && round, phase = round?.phase;
@@ -233,6 +236,7 @@ export function DeepCutDisplay({ game, onAction }) {
             {phase === "answer" && <Answered game={game} />}
             {phase === "judge" && <Judging game={game} />}
             {phase === "reveal" && <Chart game={game} />}
+            {game.hostless && phase === "reveal" && !game.practice?.done && <p className="dc-note dc-auto-next">{autoNext(game)}</p>}
             {!game.hostless && phase === "reveal" && !game.practice?.done && <button className="primary dc-next" onClick={() => onAction("next", { at: nextAt(game) })}>{nextLabel(game)}</button>}
           </div>
           <Scoreboard game={game} />

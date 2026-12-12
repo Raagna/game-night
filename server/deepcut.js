@@ -73,7 +73,7 @@ export function cleanCategory(raw) {
     const [name, views, others] = Array.isArray(entry) ? entry : [entry?.name, entry?.views, entry?.others]
     const clean = text(name, 80), count = Math.trunc(Number(views))
     if (!clean || !(count >= 0)) return null
-    return { name: clean, views: count, others: (Array.isArray(others) ? others : []).slice(0, 7).map((o) => text(o, 60)).filter(Boolean) }
+    return { name: clean, views: count, others: (Array.isArray(others) ? others : []).slice(0, 12).map((o) => text(o, 60)).filter(Boolean) }
   }).filter(Boolean).sort((a, b) => b.views - a.views)
   if (!prompt || entries.length < 3) return null
   return { id: text(raw?.id, 40) || prompt, prompt, entries }
@@ -106,7 +106,7 @@ export function createDeepCutGames({ io, games, emitGame, schedule, clearGameTim
   function publicRound(game) {
     const round = game.round, phase = round.phase
     return {
-      phase, deadline: round.deadline, prompt: round.category.prompt, categoryId: round.category.id, size: round.category.entries.length,
+      phase, deadline: round.deadline, total: round.total, prompt: round.category.prompt, categoryId: round.category.id, size: round.category.entries.length,
       answered: Object.keys(round.answers), at: nextAt(game),
       judging: phase === 'judge' ? round.judging.map(({ key, text, by, ruling, up, down }) => ({ key, text, by, ruling, up: up.length, down: down.length, votes: Object.fromEntries([...up.map((id) => [id, true]), ...down.map((id) => [id, false])]) })) : null,
       result: phase === 'reveal' ? round.result : null,
@@ -132,13 +132,14 @@ export function createDeepCutGames({ io, games, emitGame, schedule, clearGameTim
   function setPhase(game, phase, ms) {
     game.round.phase = phase
     game.round.deadline = ms ? Date.now() + ms : null
+    game.round.total = ms || null // the clock's full length, since a reveal's depends on how many answers it shows
     clearGameTimers(game)
     if (ms) TIMERS.phase(game, ms)
   }
 
   // ---------- Rounds ----------
   function startRound(game, category = game.rounds[game.index]) {
-    game.round = { category, answers: {}, judging: [], result: null, phase: 'answer', deadline: null }
+    game.round = { category, answers: {}, judging: [], result: null, phase: 'answer', deadline: null, total: null }
     event(game, 'round')
     setPhase(game, 'answer', DEEPCUT_TIMES.answerMs)
   }
@@ -245,6 +246,7 @@ export function createDeepCutGames({ io, games, emitGame, schedule, clearGameTim
     clearGameTimers(game)
     game.practice.done = true
     game.round.deadline = game.hostless ? Date.now() + DEEPCUT_TIMES.practiceEndMs : null
+    game.round.total = game.hostless ? DEEPCUT_TIMES.practiceEndMs : null
     if (game.hostless) TIMERS.practiceEnd(game, DEEPCUT_TIMES.practiceEndMs)
   }
   function endTutorial(game) {
