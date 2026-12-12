@@ -1,7 +1,7 @@
 import { test, describe, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { encodeRoom } from './snapshot.js'
-import { createAnimeGames, cleanShow, formatsFor, pointsAt, answerIsRight, pickFood, foodKey, ANIME_TIMES, POINTS, FORMATS, SNIPPET_MS } from './anime.js'
+import { createAnimeGames, cleanShow, formatsFor, pointsAt, answerIsRight, pickFood, foodKey, ANIME_TIMES, POINTS, FORMATS } from './anime.js'
 import { registerTutorial, inTutorial } from './tutorial.js'
 
 // Anime Clue Drop without sockets or real timers: scheduled clocks run when a test calls fire(), and the clock is
@@ -298,7 +298,7 @@ describe('the host', () => {
     assert.equal(game.status, 'lobby')
     assert.equal(game.rounds.length, 3)
   })
-  test('an Intros round plays longer snippets, and its link never reaches the screens', () => {
+  test('an Intros round plays the song on from the top, and its link never reaches the screens', () => {
     // Five formats repeat to six wedges: faces, description, songs, intro, outro, faces. 0.55 lands on the fourth.
     const h = harness({ random: () => 0.55 }), game = newGame(h, { rounds: 1 })
     game.round.choices = [{ category: 'Shounen', show: cleanShow(CLIPS) }]
@@ -310,19 +310,71 @@ describe('the host', () => {
     assert.equal(h.api.publicGame(game).round.clipSeq, seq, 'the TV can start loading during the countdown')
     assert.equal(h.api.clipFor(game), 'https://a.animethemes.moe/Naruto-OP1.ogg')
     h.fire()
-    const lengths = []
     for (let i = 0; i < FORMATS.intro.steps.length; i++) {
       const json = JSON.stringify(h.api.publicGame(game))
       for (const word of ['Naruto', 'animethemes', 'ROCK']) assert.ok(!json.includes(word), word)
-      lengths.push(h.api.publicGame(game).round.clue.snippetMs)
-      if (i < FORMATS.intro.steps.length - 1) h.fire('animeStep')
+      assert.equal(h.api.publicGame(game).round.pausedAt, null, 'nothing stops the song until somebody buzzes')
+      if (i < FORMATS.intro.steps.length - 1) { assert.equal(h.api.publicGame(game).round.clue.extra, null); h.fire('animeStep') }
     }
-    assert.deepEqual(lengths, SNIPPET_MS)
-    assert.equal(h.api.publicGame(game).round.clue.extra.year, 2002, 'the year and studio come with the whole song')
+    assert.equal(h.api.publicGame(game).round.clue.extra.year, 2002, 'the year and studio come up at the last step')
     h.api.hostAction(game, 'next', {})
     assert.equal(game.round.phase, 'answer')
     assert.deepEqual(h.api.publicGame(game).round.answer.clip, { kind: 'op', song: 'R★O★C★K★S' })
     assert.equal(h.api.clipFor(game), 'https://a.animethemes.moe/Naruto-OP1.ogg', 'the song plays on under the answer')
+  })
+  test('a buzz on an Intros clue stops the song and the clock, one player answers at a time, and it carries on after', () => {
+    const h = harness({ random: () => 0.55 }), game = newGame(h, { rounds: 1 })
+    game.round.choices = [{ category: 'Shounen', show: cleanShow(CLIPS) }]
+    send(h, game, game.round.picker, 'anime:pick', { index: 0 })
+    h.fire(); h.fire()
+    assert.equal(game.round.format, 'intro')
+    const clueAt = game.round.clueAt, deadline = game.round.deadline
+    now += 5000
+    assert.equal(send(h, game, 'p0', 'anime:buzz').ok, true)
+    let round = h.api.publicGame(game).round
+    assert.equal(round.pausedAt, now, 'the TV pauses the song')
+    assert.equal(round.deadline, null, 'the clock stands still')
+    assert.equal(round.pausedLeft, deadline - now)
+    assert.deepEqual(Object.keys(h.timers), ['animeTyping'], 'only the answer’s own clock runs')
+    const busy = send(h, game, 'p1', 'anime:buzz')
+    assert.equal(busy.ok, false, 'one at a time')
+    assert.match(busy.error, /Player 0 is answering/)
+    now += 4000
+    assert.equal(send(h, game, 'p0', 'anime:answer', { text: 'Bleach' }).right, false)
+    round = h.api.publicGame(game).round
+    assert.equal(round.pausedAt, null, 'the song carries on')
+    assert.equal(game.round.clueAt, clueAt + 4000, 'the time it stood still doesn’t count')
+    assert.equal(round.deadline, deadline + 4000)
+    assert.equal(h.timers.anime.ms, deadline - (now - 4000), 'the phase clock has what it had left')
+    assert.equal(h.timers.animeStep.ms, clueAt + 4000 + FORMATS.intro.steps[1] - now, 'and so do the steps')
+    now += 1000
+    assert.equal(send(h, game, 'p1', 'anime:buzz').ok, true)
+    assert.equal(game.round.players.p1.ms, 6000, 'buzz times count the song’s time, not the pause')
+    assert.equal(send(h, game, 'p1', 'anime:answer', { text: 'Naruto' }).right, true)
+    assert.equal(score(game, 'p1'), pointsAt(6000))
+    assert.equal(game.round.pausedAt, null)
+  })
+  test('running out of time to answer an Intros clue carries the song on too', () => {
+    const h = harness({ random: () => 0.55 }), game = newGame(h, { rounds: 1 })
+    game.round.choices = [{ category: 'Shounen', show: cleanShow(CLIPS) }]
+    send(h, game, game.round.picker, 'anime:pick', { index: 0 })
+    h.fire(); h.fire()
+    send(h, game, 'p0', 'anime:buzz')
+    h.fire('animeTyping')
+    assert.equal(game.round.players.p0.state, 'wrong')
+    assert.equal(game.round.pausedAt, null)
+    assert.ok(h.timers.anime && h.timers.animeStep)
+    h.api.hostAction(game, 'next', {})
+    assert.equal(game.round.phase, 'answer')
+  })
+  test('other formats still take buzzes from everyone at once, with the clock running', () => {
+    const h = harness(), game = newGame(h, { rounds: 1 })
+    toClue(h, game)
+    assert.equal(game.round.format, 'faces')
+    assert.equal(send(h, game, 'p0', 'anime:buzz').ok, true)
+    assert.equal(send(h, game, 'p1', 'anime:buzz').ok, true)
+    assert.equal(game.round.pausedAt, null)
+    assert.ok(game.round.deadline)
   })
   test('with song clips off, the wheel has no Intros or Outros', () => {
     const h = harness({ random: () => 0.55 }), game = newGame(h, { rounds: 1, clips: false })

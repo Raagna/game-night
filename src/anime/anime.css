@@ -174,7 +174,7 @@ body:has(.ac), body:has(.ac-setup) {
 .ac-song span { font: 600 clamp(1.1rem, 1.8vw, 1.6rem) var(--ac-body); }
 .ac-song.is-waiting b { color: rgb(14 12 28 / 0.25); }
 .ac-extra { margin: 0; padding: 6px 14px; background: var(--ac-ink); color: var(--ac-cream); font: 700 1.3rem var(--ac-font); letter-spacing: 0.06em; }
-/* Intros and Outros: a speaker of bars that moves while the clip plays, and the snippets so far. */
+/* Intros and Outros: a speaker of bars that moves while the clip plays, and whether it's playing or paused. */
 .ac-clip { display: grid; gap: 22px; justify-items: center; }
 .ac-clip-kind { margin: 0; font: 800 1.1rem var(--ac-font); letter-spacing: 0.2em; text-transform: uppercase; color: var(--ac-red); }
 .ac-eq { display: flex; align-items: flex-end; gap: 10px; height: clamp(90px, 16vh, 150px); }
@@ -188,10 +188,9 @@ body:has(.ac), body:has(.ac-setup) {
 /* A song or a picture from another site that didn't load. */
 .ac-clip-failed { margin: 0; font: 700 1.25rem/1.25 var(--ac-body); }
 .ac-no-picture { padding: 6px; font: 700 1rem/1.2 var(--ac-body); color: rgb(14 12 28 / 0.62); }
-.ac-clip-steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; }
-.ac-clip-steps li { padding: 6px 14px; border: 3px solid var(--ac-ink); font: 800 1.15rem var(--ac-font); letter-spacing: 0.06em; text-transform: uppercase; color: rgb(14 12 28 / 0.4); font-variant-numeric: tabular-nums; }
-.ac-clip-steps li.is-done { color: var(--ac-ink); background: var(--ac-cream-2); }
-.ac-clip-steps li.is-now { color: var(--ac-cream); background: var(--ac-ink); }
+.ac-clip-state { margin: 0; padding: 6px 14px; border: 3px solid var(--ac-ink); font: 800 1.15rem var(--ac-font); letter-spacing: 0.06em; text-transform: uppercase; }
+.ac-clip-state.is-paused { color: var(--ac-cream); background: var(--ac-ink); }
+.ac-clock.is-paused { opacity: 0.6; }
 .ac-now-playing { grid-column: 1 / -1; margin: 18px 0 0; display: grid; gap: 2px; }
 .ac-now-playing small { font: 800 0.95rem var(--ac-font); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ac-red); }
 .ac-now-playing b { font: 800 clamp(1.4rem, 2.6vw, 2.2rem)/1.05 var(--ac-font); }

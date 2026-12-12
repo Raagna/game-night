@@ -8,8 +8,10 @@
 // 4. Clue: the clue gives more away as the seconds go by (FORMATS below), and buzzing is open from the start.
 //    Points fall from 1000 to 100 over the first fallMs.
 // 5. Buzz and answer: buzzing stops your own clock (the server times it, so phone lag doesn't count) and you have
-//    typeMs to type the anime or any of its characters. Everyone can buzz, one at a time each: a right answer scores
+//    typeMs to type the anime or any of its characters. Everyone can buzz, once each: a right answer scores
 //    by your buzz time; a wrong one (or running out of time to type) costs 100 and locks you out of the round.
+//    Intros and Outros take one buzz at a time: the song, the points and the clock stop while that player types, and
+//    carry on from where they stopped once they've answered (as Spin & Solve's toss-up tiles do).
 // 6. Answer: the TV shows the show, its star, and who got it how fast. The picking player gets PICKER_BONUS when
 //    somebody else got it, so nobody picks something impossible.
 //
@@ -35,8 +37,9 @@ export const ROUND_COUNTS = [6, 10, 15]
 // How each format gives more away. `steps` lists when each part comes up, in ms from the start of the clue.
 // Faces: a growing wall of characters, least known first, ending with the star. Descriptions: one vague line, up the
 // whole time. Theme Songs: the opening's title and artist, then the ending's, then the year and studio.
-// Intros and Outros: the TV plays the opening (or ending) from the top, a longer snippet each step (SNIPPET_MS), then
-// the whole song with the year and studio. The audio streams from AnimeThemes while the game is on (see the README).
+// Intros and Outros: the TV plays the opening (or ending) from the top and lets it run, stopping only while somebody
+// answers; the year and studio come up at the last step. The audio streams from AnimeThemes while the game is on (see
+// the README).
 // Food: up to three screenshots of food from the show, one more each step, then the dish's name with the year and
 // studio. The pictures come from the Tumblr blog FOOD_BLOG through its API (server/food.js), only for shows it has
 // posted, and the TV credits the blog. Scenes wait for a source that allows them.
@@ -44,14 +47,14 @@ export const FORMATS = {
   faces: { name: 'Faces', steps: [0, 5000, 10000, 15000, 20000, 25000] },
   description: { name: 'Descriptions', steps: [0] },
   songs: { name: 'Theme Songs', steps: [0, 10000, 20000] },
-  intro: { name: 'Intros', steps: [0, 6000, 14000, 24000] },
-  outro: { name: 'Outros', steps: [0, 6000, 14000, 24000] },
+  intro: { name: 'Intros', steps: [0, 24000] },
+  outro: { name: 'Outros', steps: [0, 24000] },
   food: { name: 'Food', steps: [0, 8000, 16000, 24000] },
 }
-// How long the TV plays at each step of an Intros or Outros clue, from the start of the song; null plays on.
-export const SNIPPET_MS = [2000, 5000, 9000, null]
 export const AUDIO_HOST = 'https://a.animethemes.moe/'
 const CLIP_FORMATS = { intro: 'op', outro: 'ed' }
+// Intros and Outros: one player answers at a time, and the clue stops while they do.
+export const oneAtATime = (format) => !!CLIP_FORMATS[format]
 export const MAX_ANSWER_LENGTH = 60
 export const MAX_FACES = 6
 const MAX_NAMES = 40
@@ -193,7 +196,7 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
     if (round.format === 'songs') return { songs: [show.songs.op, step >= 1 ? show.songs.ed : null].filter(Boolean), extra: step >= 2 ? { year: show.year, studio: show.studio } : null }
     if (CLIP_FORMATS[round.format]) {
       const last = FORMATS[round.format].steps.length - 1
-      return { snippetMs: SNIPPET_MS[step] ?? null, extra: step >= last ? { year: show.year, studio: show.studio } : null }
+      return { extra: step >= last ? { year: show.year, studio: show.studio } : null }
     }
     if (round.format === 'food') {
       // The pictures only: each post's link carries its caption (which names the show), so it waits for the answer.
@@ -224,8 +227,10 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
       choices: round.phase === 'pick' ? round.choices.map((choice) => choice.category) : null,
       wheel: round.wheel, format: round.phase === 'pick' ? null : round.format, landing: round.phase === 'pick' ? null : round.landing, spinSeq: round.spinSeq,
       clueAt: round.clueAt, step: round.step, steps: round.format ? FORMATS[round.format].steps : null,
+      // While somebody answers an Intros or Outros clue: when it stopped, and how long the clue had left.
+      pausedAt: round.pausedAt ?? null, pausedLeft: round.pausedLeft ?? null,
       clue: round.phase === 'clue' || revealed ? publicClue(round) : null,
-      // Which clip the TV can load (from the countdown on, so the first snippet doesn't wait): the round's spin number.
+      // Which clip the TV can load (from the countdown on, so the song starts with the clue): the round's spin number.
       clipSeq: clipFor(game) ? round.spinSeq : null,
       players: statuses, skips: round.skips, closed: !!round.closed,
       answer: revealed ? { title: round.show.title, year: round.show.year, studio: round.show.studio, star: round.show.characters.at(-1) || null, faces: round.show.characters.filter((c) => c.image).slice(-MAX_FACES).map(({ name, image }) => ({ name, image })), songs: round.show.songs, clip: answerClip(round) && { kind: answerClip(round).kind, song: answerClip(round).song }, description: round.show.description, food: round.format === 'food' ? round.show.food : null, skipped: round.skipped, pickerBonus: round.pickerBonus } : null,
@@ -268,6 +273,25 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
     const typing = Object.values(game.round.players).filter((p) => p.state === 'typing')
     if (typing.length) TIMERS.typing(game, Math.max(0, Math.min(...typing.map((p) => p.until)) - Date.now()))
   }
+  // Intros and Outros stop while somebody answers: the phase clock and the steps are put away with the time they had
+  // left, and the TV pauses the song. Carrying on moves the clue's start on by the time it stood still, so the points,
+  // the steps and the song all pick up where they stopped.
+  function pauseClue(game) {
+    const round = game.round, now = Date.now()
+    round.pausedAt = now
+    round.pausedLeft = round.deadline ? Math.max(0, round.deadline - now) : 0
+    round.deadline = null
+    clearGameTimers(game)
+  }
+  function resumeClue(game) {
+    const round = game.round, now = Date.now()
+    round.clueAt += now - round.pausedAt
+    round.deadline = now + round.pausedLeft
+    round.pausedAt = null
+    round.pausedLeft = null
+    TIMERS.phase(game, round.deadline - now)
+    armStep(game)
+  }
 
   // ---------- The round ----------
   const choicesFor = (game) => (inTutorial(game) ? game.config.practice : game.rounds[game.index])
@@ -282,7 +306,7 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
   }
   function startRound(game) {
     const choices = choicesFor(game)
-    game.round = { phase: 'pick', deadline: null, picker: nextPicker(game), choices, category: null, show: null, format: null, wheel: null, spinSeq: (game.round?.spinSeq || 0), clueAt: null, step: 0, players: {}, skips: [], skipped: false, pickerBonus: null }
+    game.round = { phase: 'pick', deadline: null, picker: nextPicker(game), choices, category: null, show: null, format: null, wheel: null, spinSeq: (game.round?.spinSeq || 0), clueAt: null, step: 0, pausedAt: null, pausedLeft: null, players: {}, skips: [], skipped: false, pickerBonus: null }
     event(game, 'pick', { picker: game.round.picker })
     setPhase(game, 'pick', timesFor(game).pickMs)
   }
@@ -322,6 +346,8 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
   function endRound(game) {
     const round = game.round
     clearGameTimers(game)
+    round.pausedAt = null
+    round.pausedLeft = null
     // Anyone still typing when the round ends gets their answer cut off (no penalty).
     for (const p of Object.values(round.players)) if (p.state === 'typing') { p.state = 'cut'; delete p.until }
     const someoneElse = Object.entries(round.players).some(([id, p]) => p.state === 'right' && id !== round.picker)
@@ -365,10 +391,13 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
     const round = game.round
     if (game.status !== 'playing' || round?.phase !== 'clue' || round.closed) return { ok: false, error: 'Buzzing is closed.' }
     if (round.players[playerId]) return { ok: false, error: round.players[playerId].state === 'typing' ? 'Type your answer!' : 'You’re done for this round.' }
+    const one = oneAtATime(round.format), answering = one && Object.keys(round.players).find((id) => round.players[id].state === 'typing')
+    if (answering) return { ok: false, error: `${game.players.get(answering)?.name || 'Someone'} is answering. Wait for your turn.` }
     const now = Date.now()
     round.players[playerId] = { state: 'typing', ms: Math.max(0, now - round.clueAt), until: now + ANIME_TIMES.typeMs }
     round.skips = round.skips.filter((id) => id !== playerId)
     event(game, 'buzz', { playerId })
+    if (one) pauseClue(game)
     armTyping(game)
     return { ok: true }
   }
@@ -405,8 +434,10 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
     const round = game.round
     if (round.closed && !Object.values(round.players).some((p) => p.state === 'typing')) return endRound(game)
     if (round.closed) { clearGameTimers(game); return armTyping(game) }
-    // Keep the phase clock and clue steps; re-arm only the typing clock.
+    // Keep the phase clock and clue steps; re-arm only the typing clock. A stopped Intros or Outros clue carries on
+    // once nobody is typing.
     armTyping(game)
+    if (round.pausedAt != null && !Object.values(round.players).some((p) => p.state === 'typing')) resumeClue(game)
     checkDone(game)
   }
   function toggleSkip(game, playerId) {

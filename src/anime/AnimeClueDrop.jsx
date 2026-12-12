@@ -9,7 +9,7 @@ import { useSound, useEventSounds, playWinnersTune, playDing, playBuzz, playTick
 import { playPegs, pegTimes, SPIN_EASE, playBuzzIn, useClockTicks } from "../wheel/sounds";
 import { Coach } from "../Tutorial";
 import HostControls from "../HostControls";
-import { ANIME_TIMES, ANIME_PRACTICE_TIMES, FORMATS, FOOD_BLOG, POINTS, ROUND_COUNTS, MAX_ANSWER_LENGTH, SNIPPET_MS, cleanShow, foodKey, formatsFor, pointsAt } from "../../server/anime.js";
+import { ANIME_TIMES, ANIME_PRACTICE_TIMES, FORMATS, FOOD_BLOG, POINTS, ROUND_COUNTS, MAX_ANSWER_LENGTH, cleanShow, foodKey, formatsFor, oneAtATime, pointsAt } from "../../server/anime.js";
 import "./anime.css";
 
 // ---------- The pack and dealing ----------
@@ -164,7 +164,8 @@ export function AnimeMark({ className = "" }) {
 function Logo({ small = false }) {
   return <div className={`ac-logo${small ? " is-small" : ""}`}><AnimeMark /><span>Anime<br />Clue Drop</span></div>;
 }
-function Clock({ game, deadline = game.round?.deadline, total = phaseMs(game) }) {
+// While somebody answers an Intros or Outros clue, the round's clock stands still at what it had left.
+function Clock({ game, deadline = game.round?.deadline, total = phaseMs(game), frozen = deadline === game.round?.deadline ? game.round?.pausedLeft ?? null : null }) {
   const serverNow = game.serverNow, [remaining, setRemaining] = useState(0);
   useEffect(() => {
     if (!deadline) return;
@@ -173,9 +174,9 @@ function Clock({ game, deadline = game.round?.deadline, total = phaseMs(game) })
     update(); const timer = setInterval(update, 250);
     return () => clearInterval(timer);
   }, [deadline, serverNow]);
-  if (!deadline) return null;
-  const secs = Math.ceil(remaining / 1000), left = total ? Math.min(1, remaining / total) : 1;
-  return <div className={`ac-clock${secs <= 5 ? " is-low" : ""}`} role="timer" aria-label={`${secs} seconds left`} style={{ "--left": left }}><b>{clockText(secs)}</b></div>;
+  if (!deadline && frozen == null) return null;
+  const ms = deadline ? remaining : frozen, secs = Math.ceil(ms / 1000), left = total ? Math.min(1, ms / total) : 1;
+  return <div className={`ac-clock${secs <= 5 ? " is-low" : ""}${deadline ? "" : " is-paused"}`} role="timer" aria-label={deadline ? `${secs} seconds left` : `Stopped at ${secs} seconds`} style={{ "--left": left }}><b>{clockText(secs)}</b></div>;
 }
 const SpeakerIcon = ({ off }) => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -197,8 +198,9 @@ function JoinCorner({ code }) {
   );
 }
 // Intros and Outros: the TV plays the round's song clip. It loads from the countdown (the server sends it on to the
-// file on AnimeThemes), then each step of the clue plays the song again from the top for that step's snippet; the
-// last step and the answer let it play on. The sound switch mutes it like every other sound.
+// file on AnimeThemes), starts from the top with the clue and plays on, pausing only while somebody answers (the
+// server stops the clue's clock with it) and carrying on from there; the answer lets it play on. The sound switch
+// mutes it like every other sound.
 function useClip(game) {
   const round = game.round, seq = game.status === "playing" ? round?.clipSeq ?? null : null, [muted] = useSound();
   const audio = useRef(null), [playing, setPlaying] = useState(false), [failed, setFailed] = useState(false);
@@ -211,20 +213,13 @@ function useClip(game) {
     return () => { a.removeEventListener("error", fail); setFailed(false); a.pause(); a.removeAttribute("src"); a.load(); audio.current = null; setPlaying(false); };
   }, [game.code, seq]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (audio.current) audio.current.muted = muted; }, [muted, seq]);
-  const phase = round?.phase, step = round?.step, snippetMs = round?.clue?.snippetMs ?? null;
+  const phase = round?.phase, paused = phase === "clue" && round?.pausedAt != null;
   useEffect(() => {
     const a = audio.current;
     if (!a || (phase !== "clue" && phase !== "answer")) return;
-    let stop = null;
-    // The snippet's length counts from when sound actually starts, so a slow load doesn't cut it short.
-    const startTimer = () => { if (snippetMs) stop = setTimeout(() => a.pause(), snippetMs); };
-    if (phase === "clue" || a.paused) {
-      a.currentTime = 0;
-      if (phase === "clue") a.addEventListener("playing", startTimer, { once: true });
-      a.play().catch(() => {}); // blocked until someone taps the page: the sound button says "Click for sound"
-    }
-    return () => { clearTimeout(stop); a.removeEventListener("playing", startTimer); };
-  }, [seq, phase, step, snippetMs]);
+    if (paused) a.pause();
+    else if (a.paused) a.play().catch(() => {}); // blocked until someone taps the page: the sound button says "Click for sound"
+  }, [seq, phase, paused]);
   return { playing, failed };
 }
 function useTvSounds(game) {
@@ -281,9 +276,9 @@ function FormatWheel({ round, onTv }) {
 
 // ---------- The clue ----------
 function PointsMeter({ game }) {
-  const round = game.round, now = useServerTime(game);
-  useTick(round.phase === "clue", 100);
-  const elapsed = round.clueAt ? Math.max(0, now() - round.clueAt) : 0, points = pointsAt(elapsed), left = Math.max(0, 1 - elapsed / ANIME_TIMES.fallMs);
+  const round = game.round, now = useServerTime(game), paused = round.pausedAt != null;
+  useTick(round.phase === "clue" && !paused, 100);
+  const elapsed = round.clueAt ? Math.max(0, (paused ? round.pausedAt : now()) - round.clueAt) : 0, points = pointsAt(elapsed), left = Math.max(0, 1 - elapsed / ANIME_TIMES.fallMs);
   return (
     <div className="ac-meter" role="img" aria-label={`A right answer now scores ${points}`}>
       <span className="ac-meter-bar" style={{ "--left": left }} />
@@ -322,15 +317,14 @@ function Songs({ clue }) {
     </div>
   );
 }
-function Clip({ round, playing, failed }) {
-  const steps = FORMATS[round.format].steps.length, clue = round.clue || {};
+function Clip({ game, playing, failed }) {
+  const round = game.round, clue = round.clue || {};
+  const answering = round.pausedAt != null && Object.keys(round.players || {}).find((id) => round.players[id].state === "typing");
   return (
     <div className={`ac-clip${playing ? " is-playing" : ""}`}>
       <p className="ac-clip-kind">{round.format === "intro" ? "Opening" : "Ending"}</p>
       <div className="ac-eq" aria-hidden="true">{[55, 80, 40, 95, 65, 85, 45, 70, 50].map((h, i) => <span key={i} style={{ "--i": i, "--h": `${h}%` }} />)}</div>
-      <ol className="ac-clip-steps" aria-label="Snippets">
-        {SNIPPET_MS.slice(0, steps).map((ms, i) => <li key={i} className={i < round.step ? "is-done" : i === round.step ? "is-now" : ""}>{ms ? `${ms / 1000} s` : "Full song"}</li>)}
-      </ol>
+      <p className={`ac-clip-state${answering ? " is-paused" : ""}`} role="status">{answering ? <>Paused: <b>{nameOf(game, answering)}</b> is answering</> : Object.keys(round.players || {}).length ? "Playing on" : "Playing from the top"}</p>
       {failed && <p className="ac-clip-failed" role="status">This song didn’t load. Press Skip on your phones to move on.</p>}
       {clue.extra && <p className="ac-extra">{[clue.extra.year, clue.extra.studio].filter(Boolean).join(" · ")}</p>}
     </div>
@@ -369,7 +363,7 @@ function ClueStage({ game, clip }) {
       {round.format === "faces" && <Faces clue={clue} />}
       {round.format === "description" && <p className="ac-description">{clue.description}</p>}
       {round.format === "songs" && <Songs clue={clue} />}
-      {(round.format === "intro" || round.format === "outro") && <Clip round={round} {...clip} />}
+      {(round.format === "intro" || round.format === "outro") && <Clip game={game} {...clip} />}
       {round.format === "food" && clue.pictures && <Food clue={clue} />}
     </div>
   );
@@ -607,7 +601,7 @@ export function AnimeSetup({ onCreate }) {
           </label>
           <label className="game-mode">
             <input type="checkbox" checked={clips} onChange={(e) => setClips(e.target.checked)} />
-            <span><b>Song clips</b><small>Adds Intros and Outros to the wheel: the TV plays a show’s opening or ending, a longer bit each time. The songs stream from AnimeThemes, so the TV needs the internet and its sound on.</small></span>
+            <span><b>Song clips</b><small>Adds Intros and Outros to the wheel: the TV plays a show’s opening or ending from the top, and it pauses while somebody answers. The songs stream from AnimeThemes, so the TV needs the internet and its sound on.</small></span>
           </label>
           <label className="game-mode">
             <input type="checkbox" checked={foodOn} disabled={!foodReady} onChange={(e) => setFood(e.target.checked)} />
@@ -660,10 +654,12 @@ function PhoneClue({ game, playerId }) {
   if (mine?.state === "right") return <div className="ac-mine is-right"><Check /><p>Got it! <b>{game.tutorial ? `would be ${signed(mine.points)}` : signed(mine.points)}</b></p><small>Buzzed at {seconds(mine.ms)}. Waiting for the others…</small></div>;
   if (mine?.state === "wrong") return <div className="ac-mine is-wrong"><Cross /><p>Not this time <b>{game.tutorial ? `would be ${signed(mine.points)}` : signed(mine.points)}</b></p><small>You’re out of this round. The answer’s coming up.</small></div>;
   const left = stillIn(game).filter((p) => round.players[p.id]?.state !== "typing").length;
+  // Intros and Outros take one buzz at a time: the buzzer waits while somebody else answers.
+  const answering = oneAtATime(round.format) && Object.keys(round.players || {}).find((id) => round.players[id].state === "typing");
   return (
     <div className="ac-buzz-wrap">
-      <button className="ac-buzz" disabled={busy || round.closed} onClick={() => { try { navigator.vibrate?.(60); } catch {} send("anime:buzz"); }}>
-        <span>Buzz</span><small>{round.closed ? "Time’s up" : "I know it!"}</small>
+      <button className="ac-buzz" disabled={busy || round.closed || !!answering} onClick={() => { try { navigator.vibrate?.(60); } catch {} send("anime:buzz"); }}>
+        <span>Buzz</span><small>{round.closed ? "Time’s up" : answering ? `${nameOf(game, answering)} is answering…` : "I know it!"}</small>
       </button>
       {error && <p className="notice" role="alert">{error}</p>}
       <button type="button" className={`secondary ac-skip${skipped ? " is-on" : ""}`} aria-pressed={!!skipped} onClick={() => send("anime:skip")}>{skipped ? "Undo skip" : "Skip"}</button>
