@@ -88,7 +88,8 @@ body:has(.pp), body:has(.pp-setup) {
 .pp-join-corner b { font: 700 1.7rem/1 var(--pp-font); letter-spacing: 0.12em; color: var(--pp-sand); }
 
 /* ---------- TV ---------- */
-.pp-tv { min-height: calc(100vh - 32px); padding: 22px 30px 34px; display: flex; flex-direction: column; gap: 18px; }
+/* The bottom padding keeps the source line above the rail (Sound, Back to settings) fixed along the TV's bottom edge. */
+.pp-tv { min-height: calc(100vh - 32px); padding: 22px 30px 60px; display: flex; flex-direction: column; gap: 18px; }
 .pp-tv-bar { display: flex; align-items: center; gap: 22px; }
 .pp-tv-title { flex: 1; margin: 0; font: 700 2.4rem/1.05 var(--pp-font); letter-spacing: 0.02em; }
 .pp-tv-title small { display: block; font: 600 1rem/1.3 var(--pp-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--pp-dim); }
@@ -144,8 +145,9 @@ body:has(.pp), body:has(.pp-setup) {
 
 .pp-scores { padding: 16px 18px; border-radius: 10px; background: rgb(7 26 32 / 0.55); border: 1px solid rgb(233 220 192 / 0.14); }
 .pp-scores h2 { margin: 0 0 8px; font: 700 1rem/1 var(--pp-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--pp-dim); }
-.pp-scores ol { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.pp-scores ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .pp-scores li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid rgb(233 220 192 / 0.1); font-size: 1.15rem; }
+.pp-scores li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pp-scores li b { font: 700 1.3rem/1 var(--pp-font); font-variant-numeric: tabular-nums; color: var(--pp-sand); }
 .pp-scores .is-away { opacity: 0.5; }
 .pp-source { margin: auto 0 0; font-size: 0.85rem; color: rgb(147 179 186 / 0.75); text-align: center; }
@@ -208,15 +210,17 @@ body:has(.pp), body:has(.pp-setup) {
 .pp-end { display: flex; flex-direction: column; align-items: center; gap: 18px; }
 .pp-end.pp-tv { justify-content: center; }
 .pp-winner { margin: 0; font: 700 clamp(2.4rem, 5vw, 4.4rem)/1 var(--pp-font); color: var(--pp-sand); text-align: center; }
-.pp-standings { display: grid; gap: 8px; width: min(640px, 100%); margin: 0; padding: 0; list-style: none; counter-reset: pp-rank; }
-.pp-standings li { counter-increment: pp-rank; display: grid; grid-template-columns: 2.2em 1fr auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 10px 16px; border-radius: 10px; background: rgb(233 220 192 / 0.08); }
-.pp-standings li::before { content: counter(pp-rank); grid-row: span 2; font: 700 1.5rem/1 var(--pp-font); color: var(--pp-dim); }
+.pp-standings { display: grid; gap: 8px; width: min(640px, 100%); margin: 0; padding: 0; list-style: none; }
+.pp-standings li { display: grid; grid-template-columns: 2.2em 1fr auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 10px 16px; border-radius: 10px; background: rgb(233 220 192 / 0.08); }
+.pp-standings li::before { content: attr(data-place); grid-row: span 2; font: 700 1.5rem/1 var(--pp-font); color: var(--pp-dim); }
 .pp-standings b { font: 700 1.4rem/1.1 var(--pp-font); }
 .pp-standings small { grid-column: 2; color: var(--pp-dim); }
 .pp-standings em { grid-column: 3; grid-row: 1 / span 2; font: 700 1.8rem/1 var(--pp-font); font-style: normal; font-variant-numeric: tabular-nums; color: var(--pp-sand); }
 .pp-standings .is-winner { background: linear-gradient(170deg, var(--pp-paper), var(--pp-sand)); color: var(--pp-ink); }
 .pp-standings .is-winner small, .pp-standings .is-winner::before { color: #3d5b62; }
 .pp-standings .is-winner em { color: var(--pp-sea); }
+/* A bigger room goes in two columns on the TV, so Play again stays on screen. */
+.pp-tv .pp-standings.is-many { grid-template-rows: repeat(6, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 560px); justify-content: center; width: 100%; }
 .pp-standings .is-me { outline: 2px solid var(--pp-gold); }
 .pp-end-buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; }
 .pp-end-buttons a { color: var(--pp-sand); }

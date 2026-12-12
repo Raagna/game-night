@@ -104,6 +104,8 @@ function playStrike() { tone(110, 0.6, "sawtooth", 0.13); }
 // What the round is waiting for, in a headline and a line of detail.
 function phaseText(game) {
   const round = game.round, faceoff = round.faceoff, [first, second] = faceoff.playerIds;
+  // Every phone was away when the round started. The face-off is set up as soon as someone is back.
+  if (["faceoffRead", "faceoff"].includes(round.phase) && !first && !second) return { title: "Waiting for players", detail: "Nobody’s phone is connected" };
   switch (round.phase) {
     case "faceoffRead":
       return { title: "Face-off", detail: `${nameOf(game, first)} vs ${nameOf(game, second)} — get ready to buzz` };
@@ -121,7 +123,7 @@ function phaseText(game) {
     case "guessing":
       return { title: `Up: ${teamName(game, round.control)}`, detail: `${nameOf(game, round.guesserId)}’s turn to guess` };
     case "steal":
-      return { title: `${teamName(game, round.stealTeam)} can steal!`, detail: `One answer takes all ${points(round.bank)} points` };
+      return { title: `${teamName(game, round.stealTeam)} can steal!`, detail: round.bank ? `One answer takes all ${points(round.bank)} points` : "One answer on the board wins the round" };
     case "roundEnd":
       if (round.winner == null) return { title: "Question skipped", detail: "No points this round" };
       if (game.tutorial) return { title: `${teamName(game, round.winner)} ${round.winner === round.stealTeam ? "stole" : "won"} the practice round`, detail: `${points(round.awarded)} points in a real round. Practice scores stay at 0.` };
@@ -619,7 +621,7 @@ function PlayerAction({ game, player }) {
             <button className={"buzzer" + (round.phase === "faceoff" ? " ready" : "")} disabled={round.phase !== "faceoff"} onClick={() => { tone(420, 0.1, "square"); socket.emit("survey:buzz", { code: game.code, playerId: me }); }}>BUZZ!</button>
           </>
         );
-      return status(`${nameOf(game, faceoff.playerIds[0])} and ${nameOf(game, faceoff.playerIds[1])} are facing off`);
+      return status(faceoff.playerIds.some(Boolean) ? `${nameOf(game, faceoff.playerIds[0])} and ${nameOf(game, faceoff.playerIds[1])} are facing off` : "The face-off is about to start");
     case "faceoffAnswer":
       if (faceoff.answeringId === me)
         return game.hostless ? <GuessBox key={`fo-${faceoff.misses}-${faceoff.firstHit?.index}`} game={game} playerId={me} label={faceoff.firstHit ? `Beat “${round.answers[faceoff.firstHit.index]?.text}”` : "Face-off — what’s on the board?"} /> : sayIt;

@@ -51,6 +51,27 @@ function answerAll(h, game, texts) {
 }
 const labels = (groups) => groups.map((group) => [group.label, group.members.length])
 
+describe('a player kicked mid-round', () => {
+  test('during the reveal, the groups still to come stay hidden', () => {
+    const h = harness(), game = newGame(h, { hostless: true })
+    ;['ants', 'bees', 'cows', 'dogs'].forEach((text, i) => say(h, game, `p${i}`, text))
+    h.fire(); h.fire()
+    assert.deepEqual(h.api.publicGame(game).round.groups.map((g) => g.label), ['ants', 'bees'])
+    host(h, game, 'kickPlayer', { playerId: 'p0' })
+    assert.deepEqual(h.api.publicGame(game).round.groups.map((g) => g.label), ['bees'])
+  })
+  test('a merge idea about their answer goes with them', () => {
+    const h = harness(), game = newGame(h, { hostless: true })
+    answerAll(h, game, ['ants', 'bees', 'cows', 'dogs'])
+    const [ants, bees] = game.round.groups.map((g) => g.id)
+    h.socketFor(game, 'p1')('minds:propose', { groups: [ants, bees] })
+    host(h, game, 'kickPlayer', { playerId: 'p0' })
+    assert.equal(game.round.proposal, null)
+    h.fire()
+    assert.equal(game.round.phase, 'scored', 'the review doesn’t wait for that vote')
+  })
+})
+
 describe('matching answers', () => {
   test('case, spaces, punctuation, articles and plurals are set aside', () => {
     assert.ok(sameAnswer('Pancakes', 'a pancake'))
@@ -65,6 +86,10 @@ describe('matching answers', () => {
     assert.ok(sameAnswer('Mac & cheese', 'mac n cheese'))
     assert.ok(sameAnswer('crème brûlée', 'creme brulee'))
     assert.ok(sameAnswer('two', '2'))
+  })
+  test('plurals in -es match whether or not the word itself ends in an e', () => {
+    for (const [one, many] of [['house', 'houses'], ['prize', 'prizes'], ['maze', 'mazes'], ['mango', 'mangoes'], ['mango', 'mangos'], ['hero', 'heroes'], ['shoe', 'shoes'], ['toe', 'toes'], ['ache', 'aches'], ['axe', 'axes'], ['bus', 'buses'], ['quiz', 'quizzes'], ['mouse', 'mice']]) assert.ok(sameAnswer(one, many), `${one} = ${many}`)
+    for (const [a, b] of [['horse', 'house'], ['cap', 'cape'], ['pin', 'pine'], ['toe', 'to']]) assert.ok(!sameAnswer(a, b), `${a} is not ${b}`)
   })
   test('small typos in longer words still match', () => {
     assert.ok(sameAnswer('spaghetti', 'spagetti'))
@@ -438,4 +463,11 @@ describe('the prompt pack', () => {
       assert.ok(prompt.length <= 140, prompt)
     }
   })
+})
+
+test('a phone event with a null or missing payload is ignored, not thrown', () => {
+  const h = harness(), game = newGame(h), handlers = new Map()
+  h.api.register({ id: 's0', data: {}, emit() {}, on: (event, fn) => handlers.set(event, fn) })
+  assert.ok(handlers.size > 0)
+  for (const [event, fn] of handlers) for (const payload of [null, undefined, 'text']) assert.doesNotThrow(() => fn(payload, () => {}), `${event} ${payload}`)
 })

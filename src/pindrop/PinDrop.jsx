@@ -42,7 +42,11 @@ const GIBS = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best";
 const BASE_TILES = `${GIBS}/BlueMarble_ShadedRelief_Bathymetry/default/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg`;
 const BORDER_TILES = `${GIBS}/Reference_Features/default/default/GoogleMapsCompatible_Level9/{z}/{y}/{x}.png`;
 const ATTRIBUTION = 'Imagery: <a href="https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api" target="_blank" rel="noreferrer">NASA GIBS</a>, Blue Marble · Borders © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
-const MAX_ZOOM = 10;
+const MAX_ZOOM = 10, MIN_ZOOM = 1;
+// How far the map can be dragged: not past its top and bottom edge, and a few worlds either way.
+const MAP_BOUNDS = [[-85, -720], [85, 720]];
+// Room round a reveal, in px: a pin and its name stand above their spot, the answer's name hangs below its own.
+const REVEAL_ROOM = { paddingTopLeft: [40, 90], paddingBottomRight: [40, 50] };
 // How close the TV flies in on the answer before pulling back to show every pin.
 const ANSWER_ZOOM = { world: 5, usa: 6, canada: 5 };
 // Ten push-pin colours, one per player (the server hands out the index). Every pin also carries its player's name.
@@ -166,8 +170,8 @@ function AtlasMap({ pack, labels = false, tv = false, className = "", interactiv
   props.current = { onPin, locked };
   useEffect(() => {
     const m = L.map(el.current, {
-      worldCopyJump: true, minZoom: 1, maxZoom: MAX_ZOOM, zoomSnap: 0.25, zoomDelta: 1, wheelPxPerZoomLevel: 90,
-      maxBounds: [[-85, -720], [85, 720]], maxBoundsViscosity: 1, zoomControl: false, attributionControl: true,
+      worldCopyJump: true, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM, zoomSnap: 0.25, zoomDelta: 1, wheelPxPerZoomLevel: 90,
+      maxBounds: MAP_BOUNDS, maxBoundsViscosity: 1, zoomControl: false, attributionControl: true,
       dragging: interactive, touchZoom: interactive, doubleClickZoom: interactive, scrollWheelZoom: interactive, boxZoom: false, keyboard: interactive,
     });
     // Zoom buttons bottom right: each pin's name label sits above its pin, so the labels crowd the top corners, where
@@ -205,6 +209,8 @@ function AtlasMap({ pack, labels = false, tv = false, className = "", interactiv
     const m = map.current, group = layer.current;
     if (!m) return;
     group.clearLayers();
+    // A reveal may look past the map's edge, or a pin in the far north or south would stand outside the picture.
+    m.setMinZoom(reveal ? 0 : MIN_ZOOM); m.setMaxBounds(reveal ? null : MAP_BOUNDS);
     if (!reveal) { m.fitBounds(PINDROP_PACKS[pack]?.view || PINDROP_PACKS.world.view, { animate: false }); return; }
     const answer = { lat: reveal.answer.lat, lng: reveal.answer.lng };
     const placed = reveal.pins.map((p) => ({ ...p, lng: nearLng(p.lng, answer.lng) }));
@@ -217,10 +223,10 @@ function AtlasMap({ pack, labels = false, tv = false, className = "", interactiv
       L.polyline(line, { color: p.color, weight: 3.5, dashArray: "9 7", interactive: false, className: "pd-line" }).addTo(group);
       L.marker([p.lat, p.lng], { icon: pinIcon(p.color, p.name, p.detail, " is-dropped"), keyboard: false, interactive: false }).addTo(group);
     };
-    const fitAll = (animate) => { if (placed.length) m.flyToBounds(bounds.pad(0.12), { maxZoom: 7, padding: [40, 40], duration: animate ? 1.6 : 0, animate }); };
+    const fitAll = (animate) => { if (placed.length) m.flyToBounds(bounds, { maxZoom: 7, ...REVEAL_ROOM, duration: animate ? 1.6 : 0, animate }); };
     if (!flight) {
       showTarget(); placed.forEach(showPin);
-      if (placed.length) m.fitBounds(bounds.pad(0.15), { maxZoom: 7, padding: [24, 24], animate: false }); else m.setView([answer.lat, answer.lng], ANSWER_ZOOM[pack] || 5, { animate: false });
+      if (placed.length) m.fitBounds(bounds, { maxZoom: 7, ...REVEAL_ROOM, animate: false }); else m.setView([answer.lat, answer.lng], ANSWER_ZOOM[pack] || 5, { animate: false });
       return;
     }
     // Fly to the answer, mark it, drop the pins one by one, then pull back to show them all.
@@ -502,11 +508,13 @@ function PinStatus({ game }) {
 // The reveal's breakdown: every player, closest first, with distance and points.
 function Breakdown({ game }) {
   const rows = resultRows(game), practice = !!game.tutorial;
+  // Pins the same distance off share a place.
+  const rank = (pin) => 1 + rows.filter((row) => row.pin && row.pin.km < pin.km).length;
   return (
     <ol className="pd-breakdown" aria-label="This round">
-      {rows.map(({ player, pin, closest }, i) => (
+      {rows.map(({ player, pin, closest }) => (
         <li key={player.id} className={`is-${tier(pin)}${closest ? " is-closest" : ""}`}>
-          <span className="pd-rank">{pin ? i + 1 : "–"}</span>
+          <span className="pd-rank">{pin ? rank(pin) : "–"}</span>
           <PinGlyph color={pinHex(player)} />
           <span className="pd-bd-name">{player.name}{pin && !pin.locked && <small> · not locked, still counted</small>}</span>
           <span className="pd-bd-km">{pin ? distance(game, pin.km) : "No pin"}</span>
@@ -559,6 +567,26 @@ function RoundControls({ game, onAction }) {
     </div>
   );
 }
+// Nobody scrolls a TV. When the side panel is taller than the screen (a small TV, or a lot of players), it turns over
+// between its top and its bottom every few seconds, until someone scrolls it themselves.
+const TURN_OVER_MS = 5000;
+function useTurnOver(ref, key) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    let down = false;
+    el.scrollTop = 0;
+    const timer = setInterval(() => {
+      if (el.scrollHeight - el.clientHeight < 8) return;
+      down = !down;
+      el.scrollTo({ top: down ? el.scrollHeight : 0, behavior: reduced ? "auto" : "smooth" });
+    }, TURN_OVER_MS);
+    const stop = () => clearInterval(timer);
+    el.addEventListener("wheel", stop, { passive: true }); el.addEventListener("pointerdown", stop);
+    return () => { stop(); el.removeEventListener("wheel", stop); el.removeEventListener("pointerdown", stop); };
+  }, [key]);
+}
 const lastRound = (game) => !game.tutorial && game.index >= game.roundCount - 1;
 function nextLabel(game) {
   const round = game.round, step = game.tutorial?.step;
@@ -572,7 +600,8 @@ export function PinDropDisplay({ game, onAction }) {
   useTvSounds(game);
   useClockTicks(round?.phase === "answer" ? round.deadline : null, game.serverNow);
   const revealed = useMemo(() => revealFor(game), [game.round?.phase, game.round?.clue?.id, game.index, !!game.tutorial, game.round?.results]);
-  const lobby = game.status === "lobby" || !round;
+  const lobby = game.status === "lobby" || !round, side = useRef(null);
+  useTurnOver(side, lobby ? "lobby" : `${roundKey(game)}:${round.phase}`);
   return (
     <main className={`display pd pd-tv${reveal ? " is-reveal" : ""}${lobby ? " is-lobby" : ""}`}>
       <SoundToggle />
@@ -591,7 +620,7 @@ export function PinDropDisplay({ game, onAction }) {
             {/* While pins go in, the TV's map is blank, so the photo is a big print pinned to it. */}
             {!reveal && <PhotoClue key={round.clue.photo?.url} photo={round.clue.photo} className="is-print" sizes="(max-width: 900px) 70vw, 40vw" />}
           </div>
-          <aside className="pd-side">
+          <aside className="pd-side" ref={side}>
             <ClueCard game={game} reveal={reveal} />
             {reveal ? <Breakdown game={game} /> : <PinStatus game={game} />}
             {!game.hostless && step !== "done" && <button className={`${reveal ? "primary" : "secondary"} pd-next`} onClick={() => onAction("next")}>{nextLabel(game)}</button>}

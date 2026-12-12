@@ -70,6 +70,7 @@ export function createPopulousGames({ io, games, emitGame, schedule, clearGameTi
     }
   }
   function publicGame(game) {
+    seatReturning(game)
     if (inTutorial(game)) setTutorialStep(game, practiceStep(game))
     return {
       kind: 'populous', code: game.code, status: game.status, hostless: game.hostless, hostConnected: !!game.hostSocketId, pack: game.config.pack,
@@ -97,9 +98,19 @@ export function createPopulousGames({ io, games, emitGame, schedule, clearGameTi
   // ---------- Rounds ----------
   function startRound(game, deck = game.rounds[game.index]) {
     const playing = connectedIds(game)
-    game.round = { deck, run: newRun(playing), playing, phase: 'vote', deadline: null, winners: null, gained: {} }
+    game.round = { deck, run: newRun(playing), playing, roster: [...game.players.keys()], phase: 'vote', deadline: null, winners: null, gained: {} }
     event(game, 'round')
     setPhase(game, 'vote', POPULOUS_TIMES.voteMs)
+  }
+  // A phone that was asleep when the round began (they lock while their player watches the last one end) is dealt in if
+  // it's back before the first reveal. Only someone new to the game waits for the next round.
+  function seatReturning(game) {
+    const round = game.round
+    if (game.status !== 'playing' || round?.phase !== 'vote' || round.run.step > 0) return
+    for (const id of connectedIds(game)) if (round.roster?.includes(id) && !round.playing.includes(id)) {
+      round.playing.push(id); round.run.alive.push(id); round.run.streaks[id] = 0
+      round.run.solo = round.playing.length === 1
+    }
   }
   function vote(game, playerId, call) {
     const round = game.round
@@ -127,13 +138,19 @@ export function createPopulousGames({ io, games, emitGame, schedule, clearGameTi
     event(game, 'reveal', { truth: result.truth, spared: result.spared, out: inTutorial(game) ? 0 : result.wrong.length })
     setPhase(game, 'reveal', game.hostless || inTutorial(game) ? POPULOUS_TIMES.revealMs : null)
   }
+  // Everyone still in has gone, with others left watching: none of them called and none is back. Nobody can drop out of
+  // a run like that, so without this the rest would sit through the whole deck.
+  function deserted(game) {
+    const { run } = game.round, live = connectedIds(game)
+    return live.length > 0 && !Object.keys(run.last?.votes || {}).length && !run.alive.some((id) => live.includes(id))
+  }
   // The phase clock ran out, or the host tapped Next.
   function advance(game) {
     const round = game.round
     if (round.phase === 'vote') return reveal(game)
     if (round.phase === 'reveal') {
       const cardsLeft = round.deck.length - 1 - round.run.step
-      if (inTutorial(game) ? cardsLeft <= 0 : runOver(round.run, cardsLeft)) return endRound(game)
+      if (inTutorial(game) ? cardsLeft <= 0 : runOver(round.run, cardsLeft) || deserted(game)) return endRound(game)
       event(game, 'next')
       return setPhase(game, 'vote', POPULOUS_TIMES.voteMs)
     }

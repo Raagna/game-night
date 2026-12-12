@@ -45,6 +45,43 @@ import { DeepCutSetup, DeepCutDisplay, DeepCutPlayer, DeepCutController, DeepCut
 // rejoinKey: this phone's private key back into its seat (the player ID alone is public; see player:join on the server).
 const PLAYER_KEYS = ["playerId", "rejoinKey", "gameCode", "playerName"];
 const clearPlayerSession = () => PLAYER_KEYS.forEach((key) => sessionStorage.removeItem(key));
+// The room is gone but the player isn't: the join screen keeps their name, so they only type the new code.
+const leaveRoomKeepName = () => { const name = sessionStorage.playerName; clearPlayerSession(); if (name) sessionStorage.playerName = name; };
+// While a game is on, ask the phone (or TV) not to lock: a locked phone drops off the game, and players who are out
+// of a round put their phones down. The lock lapses whenever the page is hidden, so it's asked for again on return.
+function useWakeLock(on) {
+  useEffect(() => {
+    if (!on || !navigator.wakeLock) return;
+    let lock = null, done = false;
+    const ask = () => {
+      if (done || lock || document.visibilityState !== "visible") return;
+      navigator.wakeLock.request("screen").then((got) => {
+        if (done) return got.release().catch(() => {});
+        lock = got; got.addEventListener("release", () => { lock = null; });
+      }).catch(() => {});
+    };
+    ask();
+    document.addEventListener("visibilitychange", ask);
+    return () => { done = true; document.removeEventListener("visibilitychange", ask); lock?.release().catch(() => {}); };
+  }, [on]);
+}
+// A screen that hits a bug while drawing shows this instead of going blank for the rest of the game. Reloading puts
+// a phone back in its seat and a TV back on its game (both are kept in sessionStorage).
+class ScreenGuard extends React.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error) { console.error(error); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <main className="join">
+        <Brand text="GAME NIGHT" />
+        <p className="player-status" role="alert">Something went wrong on this screen. Reload it to get back to the game.</p>
+        <button className="primary" onClick={() => location.reload()}>Reload</button>
+      </main>
+    );
+  }
+}
 let dailyDoubleAudio, dailyDoubleStop;
 function playDailyDouble() { try { dailyDoubleAudio ||= new Audio(`${import.meta.env.BASE_URL}audio/daily-double.mp3`); clearTimeout(dailyDoubleStop); dailyDoubleAudio.pause(); dailyDoubleAudio.currentTime=0; dailyDoubleAudio.play().catch(()=>{}); dailyDoubleStop=setTimeout(()=>{ dailyDoubleAudio.pause(); dailyDoubleAudio.currentTime=0 },4000) } catch {} }
 const byCategory = (questions) =>
@@ -107,7 +144,7 @@ const JEOPARTY_COACH = {
   answer: {
     tv: ({ game, name }) => game.hostless ? `${name(game.answeringPlayerId || game.buzzedPlayer)} buzzed in and has 10 seconds to type a response. “What is…” is optional.` : `${name(game.answeringPlayerId || game.buzzedPlayer)} buzzed in and answers out loud. The host rules on it.`,
     controller: ({ game, name }) => `${name(game.answeringPlayerId || game.buzzedPlayer)} buzzed in. Tap Correct or Incorrect: in a real round that adds or takes away the clue’s value.`,
-    phone: ({ game, me, name }) => (game.answeringPlayerId || game.buzzedPlayer) === me ? (game.hostless ? "Type your response. You don’t need “What is…”, and a small typo is fine." : "Say your response out loud. The host rules Correct or Incorrect.") : `${name(game.answeringPlayerId || game.buzzedPlayer)} is answering. If they miss, the buzzers open again for everyone else.`,
+    phone: ({ game, me, name }) => (game.answeringPlayerId || game.buzzedPlayer) === me ? (game.hostless ? "Type your response. You don’t need “What is…”, and a small typo is fine." : "Say your response out loud. The host rules Correct or Incorrect.") : `${name(game.answeringPlayerId || game.buzzedPlayer)} is answering. ${game.activeQuestion?.dailyDouble ? "On a Daily Double, nobody else gets a turn." : "If they miss, the buzzers open again for everyone else."}`,
   },
   wager: {
     tv: ({ game, name }) => `A Daily Double! Only ${name(game.activeQuestion?.dailyPlayerId)} plays it, and first they wager: $5 up to their score, or up to $${dailyMax(game)} if that’s more.`,
@@ -530,7 +567,7 @@ function Display({ game, host = false, onAction }) {
       <header className="display-bar">
         <Brand text="JEOPARTY!" />
         {game.status !== "lobby" && <JoinCorner code={game.code} />}
-        <ClueTimer deadline={game.status === "fastmoney" ? game.fastMoney?.deadline : game.activeQuestion ? game.answerDeadline || game.clueDeadline || game.preBuzzDeadline || game.finalDeadline : null} serverNow={game.serverNow} frozenMs={game.clockPaused ? game.pausedRemaining : null} />
+        <ClueTimer deadline={game.status === "fastmoney" ? game.fastMoney?.deadline : game.activeQuestion ? game.answerDeadline || game.clueDeadline || game.preBuzzDeadline || game.turnDeadline || game.finalDeadline : game.turnDeadline} serverNow={game.serverNow} frozenMs={game.clockPaused ? game.pausedRemaining : null} />
       </header>
       <Coach game={game} coach={JEOPARTY_COACH} place="tv" />
       {game.status === "lobby" ? (
@@ -604,7 +641,7 @@ function Display({ game, host = false, onAction }) {
           )}
         </>
       )}
-      {game.status !== "lobby" && <Scores players={game.players} turnPlayerId={game.activeQuestion ? null : game.turnPlayerId} />}
+      {game.status !== "lobby" && <Scores players={game.players} turnPlayerId={game.status === "fastmoney" ? game.fastMoney?.activePlayerId : game.activeQuestion ? null : game.turnPlayerId} />}
       {host && game.hostless && game.players.length > 0 && <HostTools game={game} onAction={onAction} />}
     </main>
   );
@@ -814,13 +851,11 @@ function FinalControls({ game, onAction }) {
   );
 }
 function FinalPlayer({ game, playerId, p }) {
-  const [wager, setWager] = useState("0"),
+  const [wager, setWager] = useState(""),
     [response, setResponse] = useState(""),
     [error, setError] = useState(""),
     [confirming, setConfirming] = useState(false);
   const submitted = game.finalResponses.find((x) => x.playerId === playerId);
-  if (p.score < 1)
-    return <p className="status-card">You need a positive score to play Final Jeoparty.</p>;
   if (submitted && game.hostless && game.reveal)
     return <div className="status-card"><p>The answer was <b>{game.activeQuestion?.question?.answer}</b></p><p className={submitted.correct ? "final-correct" : "final-incorrect"}>{submitted.correct ? `Correct! +$${submitted.wager}` : `Incorrect. −$${submitted.wager}`}</p></div>;
   if (submitted)
@@ -830,6 +865,9 @@ function FinalPlayer({ game, playerId, p }) {
         {!game.hostless && game.finalTimeUp && <><br />{submitted.revealed ? "Your response is on the main screen." : "Waiting for the host to reveal responses."}</>}
       </p>
     );
+  // After the two above: someone who wagered everything and missed is at $0 by now, but they did play.
+  if (p.score < 1)
+    return <p className="status-card">You need a positive score to play Final Jeoparty.</p>;
   if (game.finalTimeUp || game.reveal)
     return <p className="status-card">Time’s up! No response was locked in.</p>;
   const hold = (on) => socket.emit("player:holdClock", { code: game.code, playerId, hold: on });
@@ -853,6 +891,7 @@ function FinalPlayer({ game, playerId, p }) {
           inputMode="numeric"
           min="0"
           max={Math.max(0, p.score)}
+          placeholder="0"
           value={wager}
           onChange={(e) => setWager(e.target.value)}
         />
@@ -873,11 +912,13 @@ function FinalPlayer({ game, playerId, p }) {
     </div>
   );
 }
+// The wager starts blank, with the minimum as a placeholder: typing 100 after a filled-in "5" made it 5100, which
+// the server takes as the most they can wager.
 function DailyWager({ game, playerId, player }) {
-  const [wager,setWager]=useState("5"); const max=Math.max(player.score,...(game.board||[]).flatMap((c)=>c.questions.map((q)=>q.value||0)),5)
+  const [wager,setWager]=useState(""); const max=Math.max(player.score,...(game.board||[]).flatMap((c)=>c.questions.map((q)=>q.value||0)),5)
   if(game.activeQuestion.judged?.includes(playerId) || game.reveal) return <><p className="status-card">Answer locked in</p><p className="player-status">{game.reveal ? "Answer revealed" : "Waiting for the ruling"}</p></>
   if(game.activeQuestion.dailyReady) return <><p className="status-card">Wager locked: ${game.activeQuestion.dailyWager.toLocaleString()}</p><p className="player-status">{game.buzzedPlayer ? "You buzzed in." : game.buzzerOpen ? "Buzz in!" : game.hostless ? "Your buzzer opens in 10 seconds." : "Waiting for the host to open your buzzer."}</p><button className={"buzzer " + (game.buzzerOpen ? "ready" : "")} disabled={!!game.buzzedPlayer || !game.buzzerOpen} onClick={()=>socket.emit("player:buzz",{code:game.code,playerId})}>BUZZ!</button></>
-  return <div className="final-form"><p className="daily-title">Daily Double!</p><label className="field"><span>Wager ($5 to ${max.toLocaleString()})</span><input type="number" inputMode="numeric" min="5" max={max} value={wager} onChange={e=>setWager(e.target.value)}/></label><button className="primary" onClick={()=>socket.emit("player:dailyWager",{code:game.code,playerId,wager})}>Lock wager</button></div>
+  return <div className="final-form"><p className="daily-title">Daily Double!</p><label className="field"><span>Wager ($5 to ${max.toLocaleString()})</span><input type="number" inputMode="numeric" min="5" max={max} placeholder="5" value={wager} onChange={e=>setWager(e.target.value)}/></label><button className="primary" onClick={()=>socket.emit("player:dailyWager",{code:game.code,playerId,wager})}>Lock wager</button></div>
 }
 function HostlessBoard({ game, playerId }) {
   const chooser=game.players.find((player)=>player.id===game.turnPlayerId), canSelect=chooser?.id===playerId;
@@ -980,7 +1021,8 @@ function SkipTally({ game }) {
 }
 function SkipVote({ game, playerId }) {
   const active = game.activeQuestion;
-  if (!active || active.final || active.dailyDouble || game.reveal) return null;
+  // A player who missed the clue has no say in skipping it, so they get no button.
+  if (!active || active.final || active.dailyDouble || game.reveal || game.incorrectPlayerIds?.includes(playerId)) return null;
   const votes = game.skipVotes || [];
   const needed = game.players.filter((player) => player.connected && !game.incorrectPlayerIds?.includes(player.id));
   const voted = votes.includes(playerId);
@@ -1050,13 +1092,15 @@ function Join({ onJoined, initialError, presetCode = "" }) {
 }
 function EndGame({ game, host, display = false }) {
   const ranked=[...game.players].sort((a,b)=>b.score-a.score), top=ranked.slice(0,3), rest=ranked.slice(3);
+  const place=(p)=>1+ranked.filter((q)=>q.score>p.score).length; // tied scores share a place
+  const title=!ranked.length ? "Final standings" : ranked[1]?.score===ranked[0].score ? "It’s a tie!" : `${ranked[0].name} wins!`;
   return (
     <main className="end table-jeopardy">
       {display && <SoundToggle />}
       <Brand text="JEOPARTY!" />
-      <h1><Flap text={game.players.length ? `${[...game.players].sort((a, b) => b.score - a.score)[0].name} wins!` : "Final standings"} wrap intro /></h1>
-      <ol className="podium">{top.map((p,i)=><li className={`place place-${i+1}`} key={p.id}><span className="rank">{i+1}</span><b>{p.name}</b><Flap className="money" text={dollars(p.score)} intro /></li>)}</ol>
-      {rest.length>0&&<ol className="remaining-players" start="4">{rest.map((p)=><li key={p.id}><span>{p.name}</span><Money value={dollars(p.score)} /></li>)}</ol>}
+      <h1><Flap text={title} wrap intro /></h1>
+      <ol className="podium">{top.map((p)=><li className={`place place-${place(p)}`} key={p.id}><span className="rank">{place(p)}</span><b>{p.name}</b><Flap className="money" text={dollars(p.score)} intro /></li>)}</ol>
+      {rest.length>0&&<ol className="remaining-players" start="4">{rest.map((p)=><li key={p.id} style={{ counterSet: `rank ${place(p)}` }}><span>{p.name}</span><Money value={dollars(p.score)} /></li>)}</ol>}
       {host ? (
         <button className="primary" onClick={() => { sessionStorage.removeItem("displayCode"); location.assign("./"); }}>
           New game
@@ -1068,7 +1112,8 @@ function EndGame({ game, host, display = false }) {
   );
 }
 // ---------- Back to settings ----------
-const CLOSED_MESSAGE = "The host closed that game to change the settings. Scan the new QR code, or enter the new code to join again.";
+const CLOSED_MESSAGE = "That game was closed to change the settings. Scan the new QR code, or enter the new code to join again.";
+const KICKED_MESSAGE = "You were removed from that game. To play again, enter its code with a new name.";
 // The server closes a room nobody has played in for hours (reason "idle"; ROOM_IDLE_MS in server/index.js).
 const IDLE_MESSAGE = "That game was closed after hours without play. Ask the host to start a new one, then enter its code.";
 const closedMessage = (reason) => (reason === "idle" ? IDLE_MESSAGE : CLOSED_MESSAGE);
@@ -1173,6 +1218,7 @@ function App() {
   const gameCode = useRef(null), gameKind = useRef(null), lastFail = useRef(null), hostTaps = useRef({});
   gameCode.current = game?.code;
   gameKind.current = game ? game.kind || "jeopardy" : gameKind.current;
+  useWakeLock(!!game && game.status !== "complete");
   // The host closed the room (from this screen or the other host screen).
   const roomClosed = useRef(null);
   roomClosed.current = (reason) => {
@@ -1186,7 +1232,7 @@ function App() {
       setControllerNote(controllerClosedNote(reason));
       setGame(null);
     } else {
-      clearPlayerSession(); setPlayerId(undefined); setGame(null);
+      leaveRoomKeepName(); setPlayerId(undefined); setGame(null);
       setJoinError(closedMessage(reason));
       history.replaceState({}, "", location.pathname);
     }
@@ -1228,7 +1274,7 @@ function App() {
         if (err) return socket.disconnect().connect();
         if (r.ok && r.rejoined) { setPlayerId(r.playerId); setGame(r.game); }
         else {
-          clearPlayerSession(); setPlayerId(undefined); setGame(null);
+          leaveRoomKeepName(); setPlayerId(undefined); setGame(null);
           setJoinError(r.closed ? closedMessage(r.reason) : RESTART_MESSAGE);
         }
         setRestoring(false);
@@ -1240,7 +1286,12 @@ function App() {
       if (document.visibilityState === "hidden") return;
       if (!socket.connected) socket.connect(); else resync();
     };
-    const kicked = () => { clearPlayerSession(); location.assign("./"); };
+    // Removed from the room (Host tools' Kick or Remove): say so on the join screen, rather than going quietly home.
+    const kicked = () => {
+      clearPlayerSession(); setPlayerId(undefined); setGame(null);
+      setJoinError(KICKED_MESSAGE);
+      history.replaceState({}, "", location.pathname);
+    };
     const closed = (info) => roomClosed.current(info?.reason);
     socket.on("game:update", setGame);
     socket.on("player:kicked", kicked);
@@ -1288,7 +1339,7 @@ function App() {
   const note = host && !game && !restoring && tvNote && (
     <div className="connection-banner server-note" role="status">{tvNote}<button type="button" onClick={() => setTvNote("")}>OK</button></div>
   );
-  return <>{!game && <ServerWaking />}{note}{setupSlot}{dock}{renderScreen()}</>;
+  return <>{!game && <ServerWaking />}{note}{setupSlot}{dock}<ScreenGuard>{renderScreen()}</ScreenGuard></>;
 
   function renderScreen() {
   if (!game) {

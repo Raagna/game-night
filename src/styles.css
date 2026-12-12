@@ -554,9 +554,13 @@ select { background-color: var(--well); }
 .sv-sound { left: calc(var(--frame) + 20px); }
 .back-to-settings.is-tv { left: calc(var(--frame) + 20px); }
 body:has(.sv-sound) .back-to-settings.is-tv { left: calc(var(--frame) + 200px); }
-/* In the lobby, Start game is the one lit cell in the middle of the rail. */
-@media (min-width: 721px) {
-  .lobby > .primary { position: fixed; z-index: 6; left: 50%; bottom: calc(var(--frame) + 8px); transform: translateX(-50%); margin: 0; }
+/* On a Jeoparty TV with a long clue and a full score row, the rail's labels sit over the scores: give them a backing. */
+body:has(.display.table-jeopardy) :is(.sv-sound, .back-to-settings.is-tv, .controller-link) { background: rgb(14 15 17 / 0.9); }
+/* In the lobby, Start game is the one lit cell in the middle of the rail (on a short or narrow window it stays in the
+   page, where the rail can't cover it). Its centre never comes left of frame + 550px, which clears Sound plus Back to
+   settings (they end near frame + 400px; Start is about 260px wide), so on a 1024px TV it sits just right of centre. */
+@media (min-width: 1001px) and (min-height: 560px) {
+  .lobby > .primary { position: fixed; z-index: 6; left: max(50%, calc(var(--frame) + 550px)); bottom: calc(var(--frame) + 8px); transform: translateX(-50%); margin: 0; }
   .lobby > .primary:active:not(:disabled) { transform: translate(-50%, 1px); }
 }
 .controller-link:hover, .back-to-settings:hover, .sv-sound:hover { background: var(--flap-face); color: var(--paint); }
@@ -712,11 +716,12 @@ body:has(.sv-sound) .back-to-settings.is-tv { left: calc(var(--frame) + 200px); 
 
 /* Keying a code in: six flap cells. The real input sits over them, so typing, pasting and the keyboard all work;
    each letter flips into its cell, and a lamp bar marks the cell the next letter goes to. */
-.code-entry { position: relative; display: inline-flex; width: fit-content; font-size: 2.6rem; }
+.code-entry { position: relative; isolation: isolate; display: inline-flex; width: fit-content; font-size: 2.6rem; }
 .code-entry .flap-cells { gap: 0.1em; }
 .code-entry .flap-c { width: 0.86em; height: 1.24em; }
+/* z-index: the flap cells are positioned and come after the input, so without it they cover it and take the clicks. */
 .code-entry input {
-  position: absolute; inset: 0; width: 100%; height: 100%;
+  position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%;
   opacity: 0; border: 0; padding: 0; font-size: 16px; cursor: text;
 }
 .code-entry .code-at {
@@ -745,6 +750,13 @@ body:has(.sv-sound) .back-to-settings.is-tv { left: calc(var(--frame) + 200px); 
 .place-1 .rank { color: var(--table); }
 .place-1 b { font-size: 2rem; color: var(--table); }
 .place-1 .money { font-size: 2.2rem; }
+/* On a phone the winner's name stays on one line, and the buttons under the standings stay on screen. */
+@media (max-width: 480px) {
+  .place { grid-template-columns: 1.6rem 1fr auto; gap: 8px; padding: 8px 10px; }
+  .place b, .place-1 b { font-size: 1.2rem; }
+  .place .money, .place-1 .money { font-size: 1.15rem; }
+  .end h1 .flap { font-size: min(1em, 7.4vw); }
+}
 .remaining-players { list-style: none; width: 100%; max-width: 620px; margin: 0; padding: 0; text-align: left; counter-reset: rank 3; display: grid; gap: 4px; }
 .remaining-players li { display: flex; align-items: center; gap: 14px; padding: 8px 14px; background: var(--flap-face); counter-increment: rank; font: 600 1.1rem var(--flap-font); letter-spacing: 0.06em; text-transform: uppercase; }
 .remaining-players li::before { content: counter(rank); color: var(--steel); width: 2.6rem; text-align: center; }
@@ -888,13 +900,14 @@ body:has(.sv-sound) .back-to-settings.is-tv { left: calc(var(--frame) + 200px); 
 
 /* ---------- Fast Money ---------- */
 .fm { max-width: 1120px; margin: 2vh auto 0; display: grid; justify-items: center; gap: 18px; }
-.fm-title { display: flex; justify-content: center; font-size: clamp(2rem, 4.6vw, 3.6rem); }
+.fm-title { display: flex; justify-content: center; font-size: clamp(2rem, min(4.6vw, 6vh), 3.6rem); }
 .fm-title .flap-c { color: var(--table); }
 .fm-lede { max-width: 62ch; font-size: clamp(1.15rem, 1.8vw, 1.5rem); line-height: 1.45; text-wrap: balance; color: var(--steel-hi); }
 .fm-lede b { color: var(--paint); }
 .fm-player { font: 600 1.25rem var(--flap-font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--steel-hi); }
 .fm-player b { color: var(--paint); }
-.fm-clue { font: 600 clamp(1.9rem, 4vw, 3.6rem)/1.15 var(--flap-font); letter-spacing: 0.02em; text-transform: uppercase; max-width: 26ch; text-wrap: balance; animation: rise 360ms cubic-bezier(0.16, 1, 0.3, 1); }
+/* Sized by the screen's height too, so a long clue on a 720p TV leaves the score row clear of the rail. */
+.fm-clue { font: 600 clamp(1.9rem, min(4vw, 5.4vh), 3.6rem)/1.15 var(--flap-font); letter-spacing: 0.02em; text-transform: uppercase; max-width: min(36ch, 100%); text-wrap: balance; animation: rise 360ms cubic-bezier(0.16, 1, 0.3, 1); }
 .fm-warning { padding: 10px 18px; border-radius: var(--radius-sm); border: 1px solid var(--red); color: var(--red-text); font: 600 1.05rem var(--flap-font); letter-spacing: 0.1em; text-transform: uppercase; }
 .fm-progress { list-style: none; display: flex; gap: 8px; margin: 0; padding: 0; }
 .fm-progress li { width: 16px; height: 16px; border: 2px solid var(--steel-mid); }
@@ -1117,12 +1130,14 @@ body:has(> #root > main.table-jeopardy) .back-to-settings.is-controller:hover { 
 
 /* The games, as departures: the game's lamp and name on flaps, how many play, and a Set up cell that lights. */
 .hub-board { margin-top: clamp(14px, 2.6vh, 26px); }
-.hub-cols, .hub-row { display: grid; grid-template-columns: 2.4rem minmax(0, auto) minmax(0, 1fr) auto; align-items: center; column-gap: 20px; }
-.hub-cols { padding: 0 14px 8px; }
-.hub-cols span:first-child { grid-column: 2; }
-.hub-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+/* Two columns, filled top to bottom (--half rows in the first), so the list still reads in order. */
+.hub-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px clamp(12px, 1.6vw, 24px); }
+@media (min-width: 960px) {
+  .hub-rows { grid-auto-flow: column; grid-template-rows: repeat(var(--half), auto); grid-auto-columns: minmax(0, 1fr); }
+}
 .hub-row {
-  min-height: clamp(52px, 6.8vh, 66px); padding: 6px 8px 6px 14px;
+  display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) auto; align-items: center; gap: 4px clamp(12px, 1.4vw, 20px);
+  min-height: clamp(52px, 6.8vh, 66px); padding: 8px 8px 8px 14px;
   border-radius: 2px;
   background: var(--well);
   /* The row's edge is lit in its game's lamp. */
@@ -1130,10 +1145,11 @@ body:has(> #root > main.table-jeopardy) .back-to-settings.is-controller:hover { 
   color: var(--paint); text-decoration: none;
   transition: background-color 160ms ease-out;
 }
-.hub-motif { justify-self: center; width: 30px; height: 30px; }
-.hub-row .hub-name { font-size: clamp(1.2rem, 2.35vw, 2.15rem); }
-.hub-count { font: 500 clamp(1rem, 1.35vw, 1.25rem) var(--flap-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--steel-hi); }
+.hub-motif { grid-row: 1 / span 2; justify-self: center; width: 30px; height: 30px; }
+.hub-row .hub-name { font-size: clamp(1.2rem, 1.9vw, 2.15rem); }
+.hub-count { grid-column: 2; font: 500 clamp(0.95rem, 1.1vw, 1.2rem) var(--flap-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--steel-hi); }
 .hub-go {
+  grid-column: 3; grid-row: 1 / span 2;
   display: inline-flex; align-items: center; gap: 10px;
   min-height: 46px; padding: 0 18px; border-radius: var(--radius-sm);
   border: 1px solid var(--steel-mid); color: var(--steel-hi);
@@ -1184,11 +1200,12 @@ body:has(> #root > main.table-jeopardy) .back-to-settings.is-controller:hover { 
 
 @media (max-width: 1020px) {
   .instruction-card { grid-template-columns: 1fr; }
-  .hub-cols, .hub-row { grid-template-columns: 2rem minmax(0, 1fr) auto; }
-  .hub-count { grid-column: 2; }
-  .hub-row .hub-go { grid-row: 1 / span 2; grid-column: 3; }
-  .hub-row { row-gap: 4px; padding-block: 10px; }
-  .hub-cols span:nth-child(3) { display: none; }
+  .hub-row { grid-template-columns: 2rem minmax(0, 1fr) auto; }
+}
+/* Two narrow columns: the Set up cell is just its arrow, so the names keep their cells. */
+@media (min-width: 960px) and (max-width: 1240px) {
+  .hub-go { padding: 0 12px; }
+  .hub-go .hub-go-text { display: none; }
 }
 @media (max-width: 760px) {
   .hub { padding: 18px 12px 40px; }
@@ -1200,10 +1217,9 @@ body:has(> #root > main.table-jeopardy) .back-to-settings.is-controller:hover { 
   .hub-join-note { flex-basis: 100%; font-size: 0.95rem; }
   .hub-join .code-entry { font-size: min(2.6rem, 11.5vw); }
   .hub-join .primary { flex: 1; min-width: 0; }
-  .hub-cols { display: none; }
   .hub-row { grid-template-columns: 1.4rem minmax(0, 1fr) auto; column-gap: 12px; padding: 10px 8px 10px 10px; }
   .hub-motif { width: 20px; height: 20px; }
-  .hub-row .hub-name { font-size: min(1.2rem, 4.7vw); }
+  .hub-row .hub-name { font-size: min(1.2rem, 4.2vw); }
   .hub-count { font-size: 0.82rem; letter-spacing: 0.06em; }
   .hub-go { min-height: 44px; padding: 0 12px; }
   .hub-go .hub-go-text { display: none; }

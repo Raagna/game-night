@@ -38,20 +38,20 @@ async function until(socket, check, ms = 15000) {
 }
 const scoreOf = (state, playerId) => state.players.find((player) => player.id === playerId).score
 
-// A started game with two players, Ana and Ben. `clues` is one category; on the first board one clue is always a
+// A started game with two players, Ana and Ben (or `names`). `clues` is one category; on the first board one clue is always a
 // Daily Double. Returns the host socket, each player's socket by id, and whose turn it is.
-async function setup({ hostless = true, clues = [{ question: 'Capital of France?', answer: 'Paris', value: 2000 }], final = null } = {}) {
+async function setup({ hostless = true, clues = [{ question: 'Capital of France?', answer: 'Paris', value: 2000 }], final = null, names = ['Ana', 'Ben'], ...config } = {}) {
   const host = await connect()
-  const created = await ask(host, 'host:create', { boards: [[{ name: 'Test', questions: clues }]], hostless, final })
-  const code = created.code, players = {}
-  for (const name of ['Ana', 'Ben']) {
+  const created = await ask(host, 'host:create', { boards: [[{ name: 'Test', questions: clues }]], hostless, final, ...config })
+  const code = created.code, players = {}, keys = {}
+  for (const name of names) {
     const socket = await connect(), joined = await ask(socket, 'player:join', { code, name })
-    players[joined.playerId] = socket
+    players[joined.playerId] = socket; keys[joined.playerId] = joined.rejoinKey
   }
   host.emit('host:action', { code, action: 'start' })
   const state = await until(host, (s) => s.status === 'playing' && s.turnPlayerId)
   const turn = state.turnPlayerId, other = Object.keys(players).find((id) => id !== turn)
-  return { host, code, players, turn, other, me: players[turn] }
+  return { host, code, players, keys, turn, other, me: players[turn] }
 }
 // The Daily Double is picked (by the player whose turn it is, or by the host in a hosted game) and they lock in a wager.
 async function dailyDouble(game, wager) {
@@ -103,6 +103,8 @@ describe('a Daily Double scores once, however often a phone submits', { concurre
     spam(game, 'Paris')
     await sleep(800)
     assert.equal(scoreOf(game.me.state, game.turn), 1000)
+    assert.equal(game.me.state.lastEvent.type, 'correct')
+    assert.equal(game.me.state.lastEvent.playerId, game.turn, 'their own phone shows the right-answer signal')
   })
   test('submits from the other player, or sent under the answering player’s id from another phone, are ignored', async () => {
     const game = await setup()
@@ -182,9 +184,134 @@ describe('the host’s Correct / Incorrect counts once', { concurrency: true }, 
     host.emit('host:action', { code, action: 'finalStop' })
     await until(host, (s) => s.finalTimeUp)
     for (let i = 0; i < 50; i++) host.emit('host:action', { code, action: 'score', payload: { playerId: turn, amount: 1 } })
+    // Wait for the first one to land (a busy machine can take a while), then give the other 49 time to add more.
+    await until(host, (s) => scoreOf(s, turn) !== 3000)
     await sleep(500)
     assert.equal(scoreOf(host.state, turn), 4000)
   })
+})
+
+// Three players, and four clues (one of them the Daily Double).
+const THREE = { names: ['Ana', 'Ben', 'Cal'], clues: Array.from({ length: 4 }, (_, i) => ({ question: `Q${i}?`, answer: `answer${i}`, value: 200 * (i + 1) })) }
+async function openClue(game, dailyDouble = false) {
+  const { host, code, turn, me } = game, index = (await until(host, (s) => s.board)).board[0].questions.findIndex((q) => q.dailyDouble === dailyDouble)
+  me.emit('player:select', { code, playerId: turn, categoryIndex: 0, questionIndex: index })
+  await until(host, (s) => s.activeQuestion)
+  return index
+}
+const say = (game, playerId, event, more = {}) => game.players[playerId].emit(event, { code: game.code, playerId, ...more })
+async function buzzAndAnswer(game, playerId, response) {
+  say(game, playerId, 'player:buzz'); await until(game.host, (s) => s.answeringPlayerId === playerId)
+  say(game, playerId, 'player:answer', { response }); await until(game.host, (s) => s.answeringPlayerId === null)
+}
+describe('players who drop out of a hostless game, or do nothing', { concurrency: true }, () => {
+  test('a player who missed the clue and dropped doesn’t use up somebody else’s chance at it', async () => {
+    const game = await setup(THREE), { host } = game, [first, second, third] = Object.keys(game.players)
+    const index = await openClue(game); await until(host, (s) => s.buzzerOpen)
+    await buzzAndAnswer(game, first, 'nope')
+    game.players[first].close(); await until(host, (s) => !s.players.find((p) => p.id === first).connected)
+    await buzzAndAnswer(game, second, 'nope')
+    await until(host, (s) => s.incorrectPlayerIds.length === 2)
+    assert.equal(host.state.reveal, false, 'the third player can still answer')
+    await buzzAndAnswer(game, third, `answer${index}`)
+    assert.equal(scoreOf(host.state, third), THREE.clues[index].value)
+  })
+  const kick = (game, playerId) => game.host.emit('host:action', { code: game.code, action: 'kickPlayer', payload: { playerId } })
+  test('the player who picked a clue drops for good: its buzzers stay open for the others', async () => {
+    const game = await setup(THREE), { host, turn } = game
+    await openClue(game); game.players[turn].close()
+    await until(host, (s) => s.turnPlayerId !== turn, 25000)
+    assert.equal(host.state.buzzerOpen, true)
+    assert.equal(host.state.answeringPlayerId, null, 'nobody is made to answer')
+  })
+  test('the answering player is kicked: the buzzers open again', async () => {
+    const game = await setup(THREE), { host, turn } = game
+    await openClue(game); await until(host, (s) => s.buzzerOpen)
+    say(game, turn, 'player:buzz'); await until(host, (s) => s.answeringPlayerId === turn)
+    kick(game, turn); await until(host, (s) => s.players.length === 2)
+    assert.equal(host.state.answeringPlayerId, null)
+    assert.equal(host.state.buzzerOpen, true)
+    assert.ok(host.state.clueDeadline > Date.now(), 'the clue’s clock runs again')
+  })
+  test('the only player is kicked while answering: the clue closes by itself', async () => {
+    const game = await setup({ ...THREE, names: ['Ana'] }), { host, turn } = game
+    await openClue(game); await until(host, (s) => s.buzzerOpen)
+    say(game, turn, 'player:buzz'); await until(host, (s) => s.answeringPlayerId === turn)
+    kick(game, turn); await until(host, (s) => !s.activeQuestion, 8000)
+  })
+  test('the Daily Double player is gone before the answer comes down: the game goes back to the board', async () => {
+    const game = await setup(THREE), { host, turn } = game
+    await dailyDouble(game, 500); await answerDailyDouble(game, 'nope'); await until(host, (s) => s.reveal)
+    kick(game, turn); await until(host, (s) => s.players.length === 2)
+    await until(host, (s) => !s.activeQuestion, 8000)
+    assert.ok(game.players[host.state.turnPlayerId] && host.state.turnPlayerId !== turn, 'someone still here has the pick')
+  })
+  test('the Daily Double player is gone after wagering: the next one wagers before any buzzer opens', async () => {
+    const game = await setup(THREE), { host, turn } = game
+    await dailyDouble(game, 500); kick(game, turn)
+    const state = await until(host, (s) => s.activeQuestion.dailyPlayerId !== turn)
+    assert.equal(state.activeQuestion.dailyReady, false)
+    await sleep(11000)
+    assert.equal(host.state.buzzerOpen, false)
+  })
+  test('everyone drops for good, then the one without the pick comes back: they get it', async () => {
+    const game = await setup(), { host, code, turn, other } = game
+    game.players[turn].close(); game.players[other].close()
+    await sleep(21000)
+    const back = await connect(), reply = await ask(back, 'player:join', { code, returningPlayerId: other, rejoinKey: game.keys[other] })
+    assert.equal(reply.rejoined, true)
+    assert.equal(reply.game.turnPlayerId, other)
+  })
+  test('a player back within the grace period keeps the pick, whoever is back first', async () => {
+    const game = await setup(), { host, code, turn, other } = game
+    game.players[turn].close(); game.players[other].close()
+    await until(host, (s) => s.players.every((p) => !p.connected))
+    const reply = await ask(await connect(), 'player:join', { code, returningPlayerId: other, rejoinKey: game.keys[other] })
+    assert.equal(reply.game.turnPlayerId, turn)
+  })
+  test('a game started with nobody in gives the first to join the pick', async () => {
+    const host = await connect(), { code } = await ask(host, 'host:create', { boards: [[{ name: 'Test', questions: THREE.clues }]], hostless: true })
+    host.emit('host:action', { code, action: 'start' }); await until(host, (s) => s.status === 'playing')
+    const reply = await ask(await connect(), 'player:join', { code, name: 'Ana' })
+    assert.equal(reply.game.turnPlayerId, reply.playerId)
+  })
+  test('a clue is picked for a player who doesn’t pick one', async () => {
+    const game = await setup(THREE), { host } = game
+    assert.ok(host.state.turnDeadline > Date.now())
+    const state = await until(host, (s) => s.activeQuestion, 48000)
+    assert.equal(state.activeQuestion.dailyDouble ? state.turnDeadline > Date.now() : state.turnDeadline === null, true)
+  })
+  test('the $5 minimum is locked in for a player who doesn’t wager', async () => {
+    const game = await setup(THREE), { host } = game
+    await openClue(game, true)
+    const state = await until(host, (s) => s.activeQuestion.dailyReady, 48000)
+    assert.equal(state.activeQuestion.dailyWager, 5)
+    assert.ok(state.preBuzzDeadline > Date.now(), 'the buzzer is on its way')
+  })
+  test('the game waits while nobody is connected, and the clock starts again for the first one back', async () => {
+    const game = await setup(), { host, code, turn } = game
+    for (const socket of Object.values(game.players)) socket.close()
+    await until(host, (s) => s.turnDeadline === null, 48000)
+    assert.equal(host.state.activeQuestion, null)
+    const reply = await ask(await connect(), 'player:join', { code, returningPlayerId: turn, rejoinKey: game.keys[turn] })
+    assert.ok(reply.game.turnDeadline > Date.now())
+  })
+  test('a hosted game has no such clock', async () => {
+    const { host } = await setup({ hostless: false })
+    assert.equal(host.state.turnDeadline, null)
+  })
+})
+
+test('a double tap on Answer in Fast Money doesn’t pass the next clue', async () => {
+  const clues = ['a', 'b', 'c'].map((x) => ({ category: 'Fast', question: `${x}?`, answer: `answer ${x}` }))
+  const game = await setup({ names: ['Ana'], fastMoney: { clues } }), { host, code, turn } = game
+  host.emit('host:action', { code, action: 'final' })
+  await until(host, (s) => s.fastMoney?.phase === 'playing')
+  say(game, turn, 'player:fastMoney', { response: 'answer a', index: 0 })
+  say(game, turn, 'player:fastMoney', { response: '', index: 0 })
+  await sleep(300)
+  assert.deepEqual(host.state.fastMoney.progress[turn], ['answered', 'pending', 'pending'])
+  assert.equal(host.state.fastMoney.current.index, 1)
 })
 
 test('a submit to a clue that isn’t open changes nothing', async () => {

@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "concurrently \"vite --host 0.0.0.0\" \"node server/index.js\"",
+    "dev": "concurrently \"vite --host 0.0.0.0\" \"node --env-file-if-exists=.env server/index.js\"",
     "client": "vite --host 0.0.0.0",
-    "server": "node server/index.js",
+    "server": "node --env-file-if-exists=.env server/index.js",
     "build": "vite build",
     "test": "node --test \"server/*.test.js\"",
     "check:puzzles": "node scripts/check-wheel-puzzles.mjs"

@@ -33,6 +33,12 @@ export function dealCategories(pack, groups, count, played = []) {
   const fresh = shuffle(pool.filter((c) => !played.includes(c.id))), seen = shuffle(pool.filter((c) => played.includes(c.id)));
   return [...fresh, ...seen].slice(0, count);
 }
+// Deals a game and remembers its categories, dropping the oldest so there's always a game's worth to deal afresh.
+function dealGame(pack, groups, count) {
+  const played = readJSON(PLAYED_KEY, []), dealt = dealCategories(pack, groups, count, played);
+  saveJSON(PLAYED_KEY, [...new Set([...dealt.map((c) => c.id), ...played])].slice(0, Math.max(0, pack.categories.length - count)));
+  return dealt;
+}
 const dealPractice = (pack) => pack.categories.find((c) => c.id === PRACTICE_IDS.find((id) => pack.categories.some((x) => x.id === id))) || null;
 
 // ---------- Small helpers ----------
@@ -122,7 +128,7 @@ function Answered({ game }) {
 function Judging({ game }) {
   const items = game.round.judging || [];
   return (
-    <section className="dc-judging" aria-label="Answers not on the list">
+    <section className={`dc-judging${items.length > 4 ? " is-many" : ""}`} aria-label="Answers not on the list">
       <h3>Not on the list. Does it count?</h3>
       <ul>
         {items.map((item) => (
@@ -140,7 +146,7 @@ function Chart({ game, compact = false }) {
   if (!result) return null;
   const rows = result.rows, n = rows.length;
   return (
-    <section className={`dc-chart${compact ? " is-compact" : ""}`} aria-label="The answers, from most read to least">
+    <section className={`dc-chart${compact ? " is-compact" : n + result.wrong.length > 4 ? " is-many" : ""}`} aria-label="The answers, from most read to least">
       <ol>
         {rows.map((row, i) => (
           <li key={row.name + i} className={`${i === n - 1 && n > 1 ? "is-deepest" : ""}${row.offList ? " is-off" : ""}`} style={{ "--i": i, "--bar": barShare(row.views, result.top) }}>
@@ -250,8 +256,7 @@ export function DeepCutSetup({ onCreate }) {
   const available = pack && groups ? pack.categories.filter((c) => groups.includes(c.group) && !PRACTICE_IDS.includes(c.id)).length : 0;
   const toggle = (g) => setGroups((list) => (list.includes(g) ? list.filter((x) => x !== g) : [...list, g]));
   const start = () => {
-    const dealt = dealCategories(pack, groups, rounds, readJSON(PLAYED_KEY, []));
-    saveJSON(PLAYED_KEY, [...new Set([...dealt.map((c) => c.id), ...readJSON(PLAYED_KEY, [])])].slice(0, Math.max(0, pack.categories.length - rounds)));
+    const dealt = dealGame(pack, groups, rounds);
     setBusy(true); setNotice("");
     onCreate({ game: "deepcut", rounds: dealt, practice: practice ? dealPractice(pack) : null, hostless, tutorial: practice }, (e) => { setBusy(false); setNotice(e); });
   };
@@ -313,9 +318,9 @@ function AnswerForm({ game, playerId }) {
   );
 }
 function VoteList({ game, playerId }) {
-  const [error, setError] = useState(""), [mine, setMine] = useState({});
+  const [error, setError] = useState("");
   const items = (game.round.judging || []).filter((item) => !item.by.includes(playerId));
-  const vote = (key, up) => socket.timeout(5000).emit("deepcut:vote", { code: game.code, playerId, key, up }, (err, r) => { if (err) setError("Couldn’t reach the game. Try again."); else if (!r?.ok) setError(r?.error || "That didn’t go through."); else { setError(""); setMine((m) => ({ ...m, [key]: m[key] === up ? undefined : up })); } });
+  const vote = (key, up) => socket.timeout(5000).emit("deepcut:vote", { code: game.code, playerId, key, up }, (err, r) => { if (err) setError("Couldn’t reach the game. Try again."); else if (!r?.ok) setError(r?.error || "That didn’t go through."); else setError(""); });
   if (!items.length) return <p className="dc-status">The others are voting on your answer. Fingers crossed.</p>;
   return (
     <div className="dc-votes">
@@ -323,8 +328,8 @@ function VoteList({ game, playerId }) {
       {items.map((item) => (
         <div key={item.key} className="dc-vote-row">
           <b>{item.text}</b>
-          <button aria-pressed={mine[item.key] === true} className="is-up" onClick={() => vote(item.key, true)}><Thumb up /><span className="sr-only">Counts</span></button>
-          <button aria-pressed={mine[item.key] === false} className="is-down" onClick={() => vote(item.key, false)}><Thumb /><span className="sr-only">Doesn’t count</span></button>
+          <button aria-pressed={item.votes[playerId] === true} className="is-up" onClick={() => vote(item.key, true)}><Thumb up /><span className="sr-only">Counts</span></button>
+          <button aria-pressed={item.votes[playerId] === false} className="is-down" onClick={() => vote(item.key, false)}><Thumb /><span className="sr-only">Doesn’t count</span></button>
         </div>
       ))}
       {error && <p className="notice" role="alert">{error}</p>}
@@ -349,7 +354,7 @@ export function DeepCutPlayer({ game, playerId }) {
   return (
     <main className="player dc dc-phone">
       <header className="dc-phone-bar"><Logo small /><span>{player.name}<b>{player.score}</b></span></header>
-      {round && <p className="dc-phone-round">{roundLabel(game)}<Clock game={game} total={phaseTotal(game)} /></p>}
+      {round && <div className="dc-phone-round">{roundLabel(game)}<Clock game={game} total={phaseTotal(game)} /></div>}
       {body}
       <Coach game={game} coach={DEEPCUT_COACH} place="phone" playerId={playerId} />
     </main>
@@ -365,7 +370,7 @@ export function DeepCutController({ game, onAction }) {
     <main className="controller dc dc-phone">
       {header}
       <Coach game={game} coach={DEEPCUT_COACH} place="controller" />
-      <p className="dc-phone-round">{roundLabel(game)}<Clock game={game} total={phaseTotal(game)} /></p>
+      <div className="dc-phone-round">{roundLabel(game)}<Clock game={game} total={phaseTotal(game)} /></div>
       <p className="dc-q">{round.prompt}</p>
       {phase === "answer" && <><p className="dc-hint">{round.answered.length} of {game.players.filter((p) => p.connected).length} answered</p><button className="wide on" onClick={() => onAction("next", { at: nextAt(game) })}>Close answers</button></>}
       {phase === "judge" && (
@@ -391,6 +396,7 @@ export function DeepCutController({ game, onAction }) {
 // ---------- End ----------
 export function DeepCutEnd({ game, host, display, onAction, playerId }) {
   const standings = ranked(game), best = standings[0]?.score;
+  const place = (p) => 1 + standings.filter((q) => q.score > p.score).length; // tied scores share a place
   const title = !standings.length ? "Game over" : standings.filter((p) => p.score === best).length > 1 ? "It’s a tie!" : `${standings[0].name} wins!`;
   useEffect(() => { const done = game.events?.findLast((e) => e.type === "complete"); if (display && done && game.serverNow - done.at < 15000) return playWinnersTune(); }, [display]);
   const cuts = (game.history || []).filter((h) => h.best);
@@ -399,16 +405,16 @@ export function DeepCutEnd({ game, host, display, onAction, playerId }) {
       {display && <SoundToggle />}
       <Logo small={!display} />
       <h1 className="dc-winner">{title}</h1>
-      <ol className="dc-standings">{standings.map((p) => <li key={p.id} className={`${p.score === best ? "is-winner" : ""}${p.id === playerId ? " is-me" : ""}`}><b>{p.name}</b><em>{p.score}</em></li>)}</ol>
+      <ol className={`dc-standings${standings.length > 5 ? " is-many" : ""}`}>{standings.map((p) => <li key={p.id} data-place={place(p)} className={`${p.score === best ? "is-winner" : ""}${p.id === playerId ? " is-me" : ""}`}><b>{p.name}</b><em>{p.score}</em></li>)}</ol>
       {display && cuts.length > 0 && (
         <section className="dc-cuts" aria-label="The deepest cut of each round">
           <h2>Deepest cuts</h2>
-          <ul>{cuts.map((h, i) => <li key={i}><small>{h.prompt}</small><b>{h.best.name}</b><span>{formatViews(h.best.views)} views · {namesOf(game, h.best.by)}</span></li>)}</ul>
+          <ul>{cuts.map((h, i) => <li key={i}><small>{h.prompt}</small><b>{h.best.name}</b><span>{h.best.offList ? "not on the list, accepted" : `${formatViews(h.best.views)} views`} · {namesOf(game, h.best.by)}</span></li>)}</ul>
         </section>
       )}
       {host ? (
         <div className="dc-end-buttons">
-          <button className="primary" onClick={() => loadPack().then((pack) => { const groups = readJSON(SETTINGS_KEY, {}).groups || [...new Set(pack.categories.map((c) => c.group))]; onAction("replay", { rounds: dealCategories(pack, groups, game.roundCount, readJSON(PLAYED_KEY, [])) }); })}>Play again with new categories</button>
+          <button className="primary" onClick={() => loadPack().then((pack) => { const groups = readJSON(SETTINGS_KEY, {}).groups || [...new Set(pack.categories.map((c) => c.group))]; onAction("replay", { rounds: dealGame(pack, groups, game.roundCount) }); })}>Play again with new categories</button>
           <a href="./" onClick={() => sessionStorage.removeItem("displayCode")}>Back to Game Night</a>
         </div>
       ) : <div className="dc-end-buttons"><p>Thanks for playing!</p><button className="primary" onClick={() => { clearPlayerSession(); location.assign("./"); }}>Join another game</button></div>}

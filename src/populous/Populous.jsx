@@ -33,14 +33,15 @@ export const PACKS = {
   canada: { name: "Canada", note: "Provinces, territories and cities of 50,000 or more.", test: (p) => p.code === "CA" && p.kind !== "country" },
   close: { name: "Close calls", note: "World places, each within about 10% of the last. Hard!", test: (p) => p.kind === "country" || (p.kind === "city" && p.population >= 1e6), close: true },
 };
-// A run of places. Each next place is a different size from the last; usually within five times it (so it's a real
-// question), and in Close calls within about 10%.
+// A run of places. Each next place shows a different figure from the last (1.41 million after 1.41 million would look
+// like a tie that drops half the room out), and is usually within five times it (so it's a real question), or in Close
+// calls within about 10%.
 export function dealDeck(pool, size, close = false) {
   const left = shuffle(pool), deck = [left.pop()];
   while (deck.length < size && left.length) {
-    const last = deck.at(-1).population, ratio = (p) => Math.max(p.population, last) / Math.min(p.population, last);
+    const last = deck.at(-1).population, figure = formatPopulation(last), ratio = (p) => Math.max(p.population, last) / Math.min(p.population, last);
     const bands = close ? [1.1, 1.25, Infinity] : [Math.random() < 0.75 ? 5 : Infinity, Infinity];
-    const i = bands.map((band) => left.findIndex((p) => p.population !== last && ratio(p) <= band)).find((i) => i >= 0);
+    const i = bands.map((band) => left.findIndex((p) => ratio(p) <= band && formatPopulation(p.population) !== figure)).find((i) => i >= 0);
     if (i == null) break;
     deck.push(left.splice(i, 1)[0]);
   }
@@ -276,15 +277,17 @@ export function PopulousSetup({ onCreate }) {
 // ---------- Player phone ----------
 export function PopulousPlayer({ game, playerId }) {
   const player = game.players.find((p) => p.id === playerId), round = game.round, [error, setError] = useState("");
-  const voteKey = `${game.index}:${round?.step}`, [mine, setMine] = useState(null);
-  useEffect(() => setMine(null), [voteKey]);
+  // The call this phone sent for this pair, kept so a reload still shows it. It's only lit while the server has a call
+  // from this player, so one made in the practice doesn't look like one in round one.
+  const callKey = `gameNight.populous.call.${game.code}.${game.tutorial ? "practice" : game.index}.${round?.step}`, [sent, setSent] = useState({});
+  const mine = !round?.voted.includes(playerId) ? null : sent.key === callKey ? sent.call : sessionStorage.getItem(callKey);
   if (!player) return <main className="player pp pp-phone"><p className="pp-status">You’re no longer in this game.</p></main>;
-  const call = (c) => socket.timeout(5000).emit("populous:vote", { code: game.code, playerId, call: c }, (err, r) => { if (err) setError("Couldn’t reach the game. Try again."); else if (!r?.ok) setError(r?.error || "That didn’t go through."); else { setError(""); setMine(c); } });
+  const call = (c) => socket.timeout(5000).emit("populous:vote", { code: game.code, playerId, call: c }, (err, r) => { if (err) setError("Couldn’t reach the game. Try again."); else if (!r?.ok) setError(r?.error || "That didn’t go through."); else { setError(""); setSent({ key: callKey, call: c }); try { sessionStorage.setItem(callKey, c); } catch {} } });
   let body;
   if (game.status === "lobby" || !round) body = <p className="pp-status">You’re in! The game starts when everyone’s here.</p>;
   else if (!round.playing.includes(playerId)) body = <p className="pp-status">You’ll play from the next round. Watch the TV!</p>;
   // A player who just dropped out still sees this reveal; after it, they watch.
-  else if (!round.alive.includes(playerId) && !game.tutorial && !(round.phase === "reveal" && round.last?.wrong?.includes(playerId))) body = <p className="pp-status">You’re out of this round with a streak of {round.streaks[playerId] || 0}. Watch who lasts!</p>;
+  else if (!round.alive.includes(playerId) && !game.tutorial && !(round.phase === "reveal" && round.last?.wrong?.includes(playerId))) body = <p className="pp-status">{round.phase === "end" ? `Round over. Your streak: ${round.streaks[playerId] || 0}.` : `You’re out of this round with a streak of ${round.streaks[playerId] || 0}. Watch who lasts!`}</p>;
   else if (round.phase === "vote") body = (
     <div className="pp-vote">
       <p className="pp-q">Does <b>{round.next?.name}</b> have more people than <b>{round.shown.name}</b> ({formatPopulation(round.shown.population)})?</p>
@@ -298,7 +301,7 @@ export function PopulousPlayer({ game, playerId }) {
   return (
     <main className="player pp pp-phone">
       <header className="pp-phone-bar"><Logo small /><span>{player.name}<b>{player.score}</b></span></header>
-      {round && <p className="pp-phone-round">{roundLabel(game)}{round.phase === "vote" && <Clock game={game} total={POPULOUS_TIMES.voteMs} />}</p>}
+      {round && <div className="pp-phone-round">{roundLabel(game)}{round.phase === "vote" && <Clock game={game} total={POPULOUS_TIMES.voteMs} />}</div>}
       {body}
       <Coach game={game} coach={POPULOUS_COACH} place="phone" playerId={playerId} />
     </main>
@@ -314,7 +317,7 @@ export function PopulousController({ game, onAction }) {
     <main className="controller pp pp-phone">
       {header}
       <Coach game={game} coach={POPULOUS_COACH} place="controller" />
-      <p className="pp-phone-round">{roundLabel(game)}<Clock game={game} total={phaseTotal(game)} /></p>
+      <div className="pp-phone-round">{roundLabel(game)}<Clock game={game} total={phaseTotal(game)} /></div>
       <p className="pp-q">{round.shown.name} ({formatPopulation(round.shown.population)}) vs {round.next?.name}{round.phase !== "vote" ? ` (${formatPopulation(round.next?.population)})` : ""}</p>
       <p className="pp-hint">{round.phase === "vote" ? `${round.voted.length} of ${round.alive.length} called · ` : ""}{round.alive.length} still in</p>
       <button className="wide on" onClick={() => onAction("next", { at: nextAt(game) })}>{label}</button>
@@ -327,6 +330,7 @@ export function PopulousController({ game, onAction }) {
 // ---------- End ----------
 export function PopulousEnd({ game, host, display, onAction, playerId }) {
   const standings = ranked(game), best = standings[0]?.score;
+  const place = (p) => 1 + standings.filter((q) => q.score > p.score).length; // tied scores share a place
   const title = !standings.length ? "Game over" : standings.filter((p) => p.score === best).length > 1 ? "It’s a tie!" : `${standings[0].name} wins!`;
   useEffect(() => { const done = game.events?.findLast((e) => e.type === "complete"); if (display && done && game.serverNow - done.at < 15000) return playWinnersTune(); }, [display]);
   const longest = Object.fromEntries(game.players.map((p) => [p.id, Math.max(0, ...(game.history || []).map((h) => h.streaks[p.id] || 0))]));
@@ -335,7 +339,7 @@ export function PopulousEnd({ game, host, display, onAction, playerId }) {
       {display && <SoundToggle />}
       <Logo small={!display} />
       <h1 className="pp-winner">{title}</h1>
-      <ol className="pp-standings">{standings.map((p) => <li key={p.id} className={`${p.score === best ? "is-winner" : ""}${p.id === playerId ? " is-me" : ""}`}><b>{p.name}</b><small>longest streak {longest[p.id]} · rounds won {(game.history || []).filter((h) => h.winners.includes(p.id)).length}</small><em>{p.score}</em></li>)}</ol>
+      <ol className={`pp-standings${standings.length > 5 ? " is-many" : ""}`}>{standings.map((p) => <li key={p.id} data-place={place(p)} className={`${p.score === best ? "is-winner" : ""}${p.id === playerId ? " is-me" : ""}`}><b>{p.name}</b><small>longest streak {longest[p.id]} · rounds won {(game.history || []).filter((h) => h.winners.includes(p.id)).length}</small><em>{p.score}</em></li>)}</ol>
       {host ? (
         <div className="pp-end-buttons">
           <button className="primary" onClick={() => loadPack().then((pack) => onAction("replay", { rounds: dealGame(pack, game.pack, game.roundCount), pack: game.pack }))}>Play again with new places</button>

@@ -465,8 +465,8 @@ body:has(main.tt) .back-to-settings.is-controller { color: var(--steel); }
   color: var(--tt-amber); text-shadow: 0 0 0.3em rgb(255 178 46 / 0.55);
   animation: tt-power 420ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
-.tt-screen-mark { position: absolute; z-index: 1; top: 8px; right: 10px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--tt-amber); color: #1a1000; }
-.tt-screen-mark svg { width: 17px; height: 17px; }
+.tt-screen-mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--tt-amber); color: #1a1000; }
+.tt-screen-mark svg { width: 15px; height: 15px; }
 .tt-monitor-foot { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 26px; }
 .tt-monitor-num { display: grid; place-items: center; min-width: 26px; height: 22px; padding: 0 6px; border-radius: 4px; background: linear-gradient(180deg, #c9d3e8, #8292b5); color: #0a1640; font: 700 0.95rem/1 var(--flap-font); }
 .tt-monitor-foot em { font: 700 0.92rem var(--flap-font); font-style: normal; letter-spacing: 0.16em; text-transform: uppercase; color: var(--steel); }
@@ -557,6 +557,12 @@ body:has(main.tt) .back-to-settings.is-controller { color: var(--steel); }
 .tt .tt-word.is-small .tt-word-screen { min-height: 120px; }
 .tt .tt-word.is-small .tt-word-text { font-size: clamp(1.3rem, calc(100cqi / (var(--w) * 0.56)), 3.2rem); }
 .tt .tt-tally { font-size: 1.9rem; gap: 8px 12px; }
+/* A short phone screen: a lower monitor, so "Oops, I said it" is on screen too. */
+@media (max-height: 700px) {
+  .tt .tt-word { padding: 8px 12px 14px; }
+  .tt-word-screen { min-height: 96px; }
+  .player.tt .tt-card-wrap { gap: 10px; margin-top: 8px; }
+}
 .tt .tt-tally .label { color: var(--steel-hi); }
 /* Got it, Pass and the foul key, as console buttons. */
 .tt .tt-got-btn { border-radius: 14px; background: linear-gradient(180deg, var(--tt-amber-hi), var(--tt-amber) 55%); box-shadow: 0 6px 0 #9c5d06, inset 0 1px 0 rgb(255 255 255 / 0.5); }

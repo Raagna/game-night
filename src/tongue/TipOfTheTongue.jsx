@@ -12,7 +12,7 @@ import "./tongue.css";
 import { Money } from "../Flap";
 import { Coach } from "../Tutorial";
 import HostControls from "../HostControls";
-import { TeamSpinner, SpinLobbyTools, RemoveName, teamReady } from "../TeamSpinner";
+import { TeamSpinner, SpinLobbyTools, RemoveName, teamReady, useLanded } from "../TeamSpinner";
 
 // ---------- Dealing the words ----------
 const WORDS_PER_TURN = 7;
@@ -172,9 +172,8 @@ function MonitorWall({ words, label }) {
         <li key={i} className={`tt-monitor is-${word.status}`} style={{ "--n": Math.max(5, ...String(word.text || "").split(" ").map((w) => w.length)) }}>
           <span className="tt-screen">
             {word.text ? <span className="tt-screen-word" key={word.text}>{word.text}</span> : <span className="tt-screen-idle">?</span>}
-            {word.status === "got" ? <span className="tt-screen-mark"><Check /></span> : word.status === "foul" ? <span className="tt-screen-mark"><XIcon /></span> : null}
           </span>
-          <span className="tt-monitor-foot"><span className="tt-monitor-num">{i + 1}</span>{STATUS[word.status] ? <em>{STATUS[word.status]}</em> : <em className="sr-only">Not yet</em>}</span>
+          <span className="tt-monitor-foot"><span className="tt-monitor-num">{i + 1}</span>{word.status === "got" ? <span className="tt-screen-mark"><Check /></span> : word.status === "foul" ? <span className="tt-screen-mark"><XIcon /></span> : null}{STATUS[word.status] ? <em>{STATUS[word.status]}</em> : <em className="sr-only">Not yet</em>}</span>
         </li>
       ))}
     </ol>
@@ -343,7 +342,8 @@ const SPIN_AIM = "Teams of two, a three when odd";
 const teamTag = (game) => (team) => <span className="tt-team-num" aria-hidden="true">{teamNumber(game, team)}</span>;
 function Lobby({ game, onAction }) {
   const ready = game.teams.some((team) => teamReady(game, team));
-  const nextTeam = (team) => { const i = game.teams.indexOf(team); return game.teams[i + 1]?.id || "new"; };
+  // From the last team: a new one, or back to the first for someone already on their own.
+  const nextTeam = (team) => { const i = game.teams.indexOf(team); return game.teams[i + 1]?.id || (team.members.length > 1 ? "new" : game.teams[0].id); };
   const solo = game.teams.find((team) => team.members.length < 2);
   return (
     <div className="lobby tt-lobby">
@@ -535,7 +535,8 @@ function PlayerAction({ game, playerId }) {
     </div>
   );
 }
-export function TonguePlayer({ game, playerId }) {
+export function TonguePlayer({ game: current, playerId }) {
+  const game = useLanded(current);
   const player = game.players.find((p) => p.id === playerId), turn = game.turn, team = teamOfPlayer(game, playerId);
   const myMove = turn && ((turn.phase === "ready" || turn.phase === "play") && turn.clueGiverId === playerId || (turn.phase === "choose" && team?.id === turn.teamId));
   useEffect(() => { if (myMove) { try { navigator.vibrate?.(150); } catch {} } }, [myMove, turn?.phase]);
@@ -625,6 +626,8 @@ export function TongueController({ game, onAction }) {
 export function TongueEnd({ game, host, display, onAction }) {
   const standings = ranked(game), top = standings.slice(0, 3), rest = standings.slice(3);
   const tie = standings.length > 1 && standings[0].score === standings[1].score;
+  // Teams on the same score share a place.
+  const place = (i) => (i > 0 && standings[i].score === standings[i - 1].score ? place(i - 1) : i + 1);
   useEffect(() => {
     const finished = game.events?.findLast((e) => e.type === "complete");
     if (display && finished && game.serverNow - finished.at < 15000) return playWinnersTune();
@@ -636,8 +639,8 @@ export function TongueEnd({ game, host, display, onAction }) {
       <h1 className="tt-winner">{!standings.length ? "Game over" : tie ? "It’s a tie!" : <><span>{standings[0].name}</span> wins!</>}</h1>
       <ol className="podium">
         {top.map((t, i) => (
-          <li className={`place place-${i + 1}`} key={t.id}>
-            <span className="rank">{i + 1}</span>
+          <li className={`place place-${place(i)}`} key={t.id}>
+            <span className="rank">{place(i)}</span>
             <span className="tt-place-name"><b>{t.name}</b><small>{pairNames(game, t)}</small></span>
             <Segments className="tt-place-score" value={t.score} digits={2} label={`${t.score} points`} />
           </li>

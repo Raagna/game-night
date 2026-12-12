@@ -6,21 +6,22 @@ import { registerTutorial, publicTutorial, inTutorial } from './tutorial.js'
 
 // A game server without sockets or real timers: scheduled clocks run when a test calls fire().
 function harness() {
-  const games = new Map(), timers = {}, sockets = new Map(), rooms = new Map()
+  const games = new Map(), timers = {}, sockets = new Map(), rooms = new Map(), clock = { now: 1_000_000 }
   const io = { sockets: { sockets, adapter: { rooms } } }
   const api = createTongueGames({
     io, games, emitGame: () => {}, cancelLeave: () => {},
     // Every clock must have a TIMERS entry, and the game must be storable, or a restart (server/snapshot.js) would lose it.
     schedule: (game, name, ms, fn, kind = name) => { assert.ok(api.TIMERS?.[kind], `the ${name} clock has no TIMERS.${kind}`); encodeRoom(game); timers[name] = { ms, fn, kind } },
     clearGameTimers: () => { for (const name in timers) delete timers[name] },
-    random: () => 0,
+    random: () => 0, now: () => clock.now,
   })
   const handlersFor = (socket) => { const handlers = new Map(); api.register({ ...socket, on: (event, fn) => handlers.set(event, fn) }); return handlers }
   return {
-    api, games, timers,
+    api, games, timers, clock,
     fire: () => { const timer = timers.tongue; assert.ok(timer, 'no clock running'); delete timers.tongue; timer.fn() },
-    // A phone event on that player's own connection; returns the acknowledgement.
-    act: (game, playerId, event, payload = {}) => {
+    // A phone event on that player's own connection, a second after the last; returns the acknowledgement.
+    act: (game, playerId, event, payload = {}, gap = 1000) => {
+      clock.now += gap
       const player = game.players.get(playerId)
       let reply
       handlersFor({ id: player.socketId, data: {} }).get(`tongue:${event}`)({ code: game.code, playerId, ...payload }, (result) => { reply = result })
@@ -110,6 +111,17 @@ test('typed guesses are checked; passes go to the back; fouls are thrown out', (
   assert.deepEqual(game.turn.words.map((w) => w.status), ['got', 'passed', 'foul', 'missed', 'missed', 'missed', 'missed'])
 })
 
+test('a double tap on Got it or Pass counts once', () => {
+  const h = harness(), game = newGame(h, { guessing: 'aloud' })
+  h.act(game, 'p0', 'start')
+  h.act(game, 'p0', 'word', { action: 'got' }); h.act(game, 'p0', 'word', { action: 'got' }, 150)
+  assert.equal(game.turn.points, 1)
+  h.act(game, 'p0', 'word', { action: 'pass' }, 150); h.act(game, 'p0', 'word', { action: 'pass' }, 150)
+  assert.equal(game.turn.words.filter((word) => word.status === 'passed').length, 1)
+  h.act(game, 'p0', 'word', { action: 'got' })
+  assert.equal(game.turn.points, 2)
+})
+
 test('clearing all seven banks a point for every second left', () => {
   const h = harness(), game = newGame(h, { guessing: 'aloud', hostless: true })
   h.act(game, 'p0', 'start')
@@ -156,6 +168,74 @@ test('a clue-giver who leaves hands over to a teammate', () => {
   game.players.get('p2').socketId = null
   h.api.playerLeft(game, 'p2')
   assert.equal(game.turn.clueGiverId, 'p3')
+})
+
+test('a phone that drops for a moment as a round starts keeps its team in, and only leaving ends the game', () => {
+  const h = harness(), game = newGame(h, { players: 2, hostless: true })
+  h.fire(); h.fire() // ready, play
+  game.players.get('p1').socketId = null // locked, still inside the reconnect grace
+  h.fire() // the result is over: round two
+  assert.equal(game.status, 'playing')
+  assert.equal(game.roundIndex, 1)
+  assert.equal(game.turn.clueGiverId, 'p1', 'it’s still their go at the clues')
+  // Back, then away again: each time gets its own grace.
+  game.players.get('p1').socketId = 's1'; h.api.publicGame(game)
+  h.fire(); h.fire()
+  game.players.get('p1').socketId = null
+  h.fire()
+  assert.equal(game.turn.phase, 'choose')
+  // Not back within the grace: there's nobody left to play with.
+  h.api.playerLeft(game, 'p1')
+  assert.equal(game.status, 'complete')
+})
+
+test('a player who left and came back counts again in the next round', () => {
+  const h = harness(), game = newGame(h, { players: 4, hostless: true })
+  game.players.get('p3').socketId = null; h.api.playerLeft(game, 'p3')
+  h.fire(); h.fire(); h.fire() // team 1's turn
+  assert.equal(game.roundIndex, 1, 'team 2 is short a player, so it sits the round out')
+  game.players.get('p3').socketId = 's3'; h.api.publicGame(game)
+  h.fire(); h.fire(); h.fire()
+  assert.equal(game.roundIndex, 2)
+  assert.deepEqual(game.order, ['t1', 't2'])
+})
+
+test('nobody is left on a team of their own: not the first team at the start, nor someone who joins mid-game', () => {
+  const h = harness(), game = newGame(h, { players: 3, start: false, hostless: true })
+  h.api.hostAction(game, 'movePlayer', { playerId: 'p0', teamId: 't2' })
+  assert.deepEqual(game.teams.map((t) => t.members), [['p1'], ['p2', 'p0']])
+  h.api.hostAction(game, 'start', {})
+  assert.deepEqual(game.teams.map((t) => t.members), [['p2', 'p0', 'p1']])
+  const late = { id: 'late', name: 'Late', score: 0, socketId: 'sl' }
+  game.players.set(late.id, late); h.api.playerJoined(game, late)
+  assert.equal(game.teams.length, 2, 'waiting for a partner, in case someone else joins')
+  h.fire(); h.fire(); h.fire()
+  assert.equal(game.roundIndex, 1)
+  assert.deepEqual(game.teams.map((t) => t.members), [['p2', 'p0', 'p1', 'late']], 'nobody did, so they’re on a team for the next round')
+})
+
+test('two names added by hand don’t end up as a team with no phone, which would never play', () => {
+  const h = harness(), game = newGame(h, { players: 2, start: false, hostless: true })
+  h.api.hostAction(game, 'addName', { name: 'Grandma' }); h.api.hostAction(game, 'addName', { name: 'Grandpa' })
+  h.api.hostAction(game, 'start', {})
+  const phones = (team) => team.members.filter((id) => !game.players.get(id).noPhone).length
+  assert.deepEqual(game.teams.map((team) => [team.members.length, phones(team)]), [[2, 1], [2, 1]])
+  assert.deepEqual(game.order, ['t1', 't2'], 'both teams play')
+  // With no phone to spare, they join the teams that have one.
+  const short = newGame(h, { players: 1, start: false, hostless: true })
+  for (const name of ['A', 'B', 'C']) h.api.hostAction(short, 'addName', { name })
+  h.api.hostAction(short, 'start', {})
+  assert.deepEqual(short.teams.map((team) => team.members.length), [4])
+})
+
+test('someone whose partner left the lobby joins another team at the start instead of sitting the game out', () => {
+  const h = harness(), game = newGame(h, { players: 4, start: false, hostless: true })
+  game.players.get('p3').socketId = null; h.api.playerLeft(game, 'p3')
+  h.api.hostAction(game, 'start', {})
+  assert.equal(game.status, 'playing')
+  assert.equal(game.teams.length, 1)
+  assert.ok(game.teams[0].members.includes('p2'))
+  assert.deepEqual(game.order, ['t1'])
 })
 
 test('in the lobby the host can move players between teams', () => {

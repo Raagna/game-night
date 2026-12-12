@@ -279,7 +279,7 @@ function latestNews(game) {
     case "wrongSolve": return { tone: "bad", text: e.text ? `“${e.text}” isn’t it` : `${who} didn’t get it` };
     case "skipped": return { tone: "bad", text: `${possessive(who)} turn was skipped` };
     // Replaces the news of the move that was taken back.
-    case "undo": return { tone: "good", text: "The host took back the last move" };
+    case "undo": return { tone: "good", text: game.hostless ? "The last move was taken back" : "The host took back the last move" };
     default: return null;
   }
 }

@@ -259,7 +259,7 @@ html:has(.wb-tv) { font-size: clamp(16px, 1.05vw, 26px); }
 
 .wb-lobby { display: grid; justify-items: center; gap: clamp(14px, 2.4vh, 24px); max-width: 1100px; margin: 0 auto; }
 .wb-join { display: flex; align-items: center; justify-content: center; gap: clamp(24px, 4vw, 60px); flex-wrap: wrap; }
-.wb-join-code { display: grid; justify-items: start; gap: 14px; text-align: left; max-width: 640px; }
+.wb-join-code { display: grid; justify-items: start; gap: 14px; text-align: left; max-width: 760px; }
 .wb-join-code > h1 { font-size: 1.15rem; }
 .wb-join-code > p { font: 500 1.1rem/1.4 var(--wb-text); color: var(--wb-soft); }
 .wb-join-code > p b { color: #fff; }
@@ -404,6 +404,8 @@ html:has(.wb-tv) { font-size: clamp(16px, 1.05vw, 26px); }
 .wb-mini > p span { font: 700 0.8rem var(--wb-font); letter-spacing: 0.12em; text-transform: uppercase; }
 .wb-row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; }
 .wb-row2 > .wb-btn { padding: 0 14px; }
+/* The no-no question spans the row, which would otherwise keep all of auto-fit's columns and crush Undo into one. */
+.wb-row2:has(> .wb-nono-confirm) { grid-template-columns: minmax(0, 1fr); }
 .wb-award { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 .wb-wide { width: 100%; margin-top: 18px; }
 .controller .wb-tools-row { margin-top: 14px; }
@@ -466,7 +468,7 @@ html:has(.wb-tv) { font-size: clamp(16px, 1.05vw, 26px); }
 
 /* ---------- End ---------- */
 .wb.end { display: grid; justify-items: center; align-content: start; gap: 20px; padding: 28px 18px 96px; text-align: center; }
-.wb-winner { margin-top: 4vh; font: 700 clamp(2.6rem, 7vw, 6rem)/1 var(--wb-font); text-transform: uppercase; text-shadow: 0 0.06em 0 var(--wb-ink); text-wrap: balance; animation: wb-steal-in 600ms cubic-bezier(0.2, 1.4, 0.4, 1); }
+.wb-winner { flex-wrap: wrap; gap: 0 0.24em; margin-top: 4vh; font: 700 clamp(2.6rem, 7vw, 6rem)/1 var(--wb-font); text-transform: uppercase; text-shadow: 0 0.06em 0 var(--wb-ink); text-wrap: balance; animation: wb-steal-in 600ms cubic-bezier(0.2, 1.4, 0.4, 1); }
 .wb-winner .wb-teamname { background: var(--team); text-shadow: none; transform: rotate(-2deg); }
 .wb-podium { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; width: min(100%, 720px); }
 .wb-place { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 18px; border-radius: 20px; border: 4px solid var(--wb-ink); background: var(--team); color: var(--wb-ink); box-shadow: var(--wb-shadow); text-align: left; }
@@ -515,6 +517,16 @@ html:has(.wb-tv) { font-size: clamp(16px, 1.05vw, 26px); }
 .wb-setup-go .wb-btn { min-width: 220px; }
 .wb-notice { padding: 10px 14px; border-radius: 12px; border: 3px solid var(--wb-ink); background: var(--wb-red); color: #fff; font-weight: 600; }
 
+/* A phone with a short screen, or with the browser's bars showing: the bid keys have to fit under the card without
+   scrolling, since the shot clock is ten seconds. */
+@media (max-height: 760px) {
+  .wb-card.is-phone.is-compact { grid-template-columns: 1fr 1fr; font-size: 1rem; }
+  .wb-card.is-phone.is-compact .wb-word-row { min-height: 36px; height: 100%; }
+  .wb-card.is-phone.is-compact ~ .wb-bidtag.is-phone { padding: 4px 22px 4px 40px; }
+  .wb-card.is-phone.is-compact ~ .wb-bidtag.is-phone > b { font-size: 2.4rem; }
+  .wb-pad:has(> .wb-card.is-compact) { gap: 10px; margin-top: 6px; }
+  .wb-meta { margin-top: 8px; }
+}
 @media (max-width: 560px) {
   .wb-setup { padding-inline: 14px; }
   .wb-field { padding: 14px; }

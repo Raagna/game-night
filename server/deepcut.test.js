@@ -50,6 +50,17 @@ describe('scoring and matching', () => {
     assert.equal(matchEntry(entries, 'Shrek'), -1)
     assert.equal(name('the up'), 'Up')
   })
+  test('a near miss goes to the nearest name, not the best-known one that’s close', () => {
+    const { entries } = cleanCategory({ prompt: 'A US state', entries: [['North Carolina', 9, []], ['South Carolina', 5, []], ['Texas', 3, []]] })
+    const name = (text) => entries[matchEntry(entries, text)]?.name
+    assert.equal(name('Soth Carolina'), 'South Carolina')
+    assert.equal(name('Norht Carolina'), 'North Carolina')
+  })
+  test('an entry’s own name comes before another’s other names, and + and # count', () => {
+    const { entries } = cleanCategory({ prompt: 'A programming language', entries: [['C', 9, []], ['C++', 8, []], ['C Sharp', 7, ['C#']], ['Oriental', 6, ['Javanese']], ['Javanese', 2, []]] })
+    const name = (text) => entries[matchEntry(entries, text)]?.name
+    assert.deepEqual(['c', 'C++', 'c plus plus', 'C#', 'Javanese'].map(name), ['C', 'C++', 'C++', 'C Sharp', 'Javanese'])
+  })
   test('a category needs a prompt and a few answers', () => {
     assert.equal(cleanCategory({ prompt: 'X', entries: [['a', 1]] }), null)
     assert.equal(cleanCategory(PIXAR).entries[0].name, 'Toy Story', 'sorted from most viewed')
@@ -85,6 +96,8 @@ describe('a game', () => {
     assert.equal(score(game, 'p0'), POINTS.wrong)
     assert.equal(score(game, 'p1'), pointsFor(300))
     assert.equal(h.api.publicGame(game).round.result.rows.at(-1).offList, true)
+    h.api.hostAction(game, 'endGame', {})
+    assert.equal(h.api.publicGame(game).history[0].best.offList, true, 'the end screen doesn’t show a view count nobody looked up')
   })
   test('without a host the other players vote; one tap takes a vote back', () => {
     const h = harness(), game = newGame(h, { hostless: true })
@@ -94,7 +107,10 @@ describe('a game', () => {
     assert.equal(vote('p0', true).ok, false, 'not on your own answer')
     vote('p1', true); vote('p1', true)
     assert.equal(game.round.judging[0].up.length, 0)
-    vote('p1', true); vote('p2', false)
+    assert.deepEqual(h.api.publicGame(game).round.judging[0].votes, {})
+    vote('p1', true)
+    assert.deepEqual(h.api.publicGame(game).round.judging[0].votes, { p1: true }, 'a phone that reloads can show its vote')
+    vote('p2', false)
     assert.equal(game.round.phase, 'reveal')
     assert.equal(score(game, 'p0'), POINTS.wrong, 'a tie turns it down')
   })

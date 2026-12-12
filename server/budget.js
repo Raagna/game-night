@@ -110,7 +110,7 @@ export function createBudgetGames({ io, games, emitGame, schedule, clearGameTime
     return {
       id: turn.id, number: turn.number, phase: turn.phase, deadline: turn.deadline,
       givers: turn.givers, starterId: turn.starterId, bid: turn.bid, passes: turn.passes,
-      control: turn.control, clueGiverId: turn.clueGiverId, judgeId: turn.judgeId, stealTeamId: turn.stealTeamId,
+      control: turn.control, clueGiverId: turn.clueGiverId, judgeId: turn.judgeId, stealTeamId: turn.stealTeamId, failReason: turn.failReason ?? null,
       budget: turn.budget, used: turn.used, lastCount: turn.lastCount,
       // Each word's status is safe for everyone; its text only once it's been said (or the card is over).
       marks: turn.words.map((word) => word.status),
@@ -119,6 +119,7 @@ export function createBudgetGames({ io, games, emitGame, schedule, clearGameTime
     }
   }
   function publicGame(game) {
+    fillRoles(game)
     // The practice card's step is its phase, so the coach always matches the screen.
     if (inTutorial(game) && game.turn) setTutorialStep(game, game.turn.phase)
     return {
@@ -346,7 +347,18 @@ export function createBudgetGames({ io, games, emitGame, schedule, clearGameTime
     const stand = live(game, team.members).find((id) => id !== playerId) ?? null
     turn.givers[team.id] = stand
     if (turn.clueGiverId === playerId) turn.clueGiverId = stand
-    if (turn.judgeId === playerId) turn.judgeId = stand
+    // Not in the steal: the judge's job there is to keep quiet about a card they've seen, which a teammate hasn't.
+    if (turn.judgeId === playerId && turn.phase !== 'steal') turn.judgeId = stand
+  }
+  // A job nobody was there to take (a whole team's phones locked as the card was dealt, or the only phone on a team away
+  // for too long) goes to the first of them back. Coming back only re-sends the game, so this runs from publicGame.
+  function fillRoles(game) {
+    const turn = game.turn
+    if (game.status !== 'playing' || !turn || turn.phase === 'done') return
+    for (const team of game.teams) turn.givers[team.id] ??= live(game, team.members)[0] ?? null
+    if (!turn.control) return
+    turn.clueGiverId ??= turn.givers[turn.control]
+    if (turn.phase === 'play') turn.judgeId ??= turn.givers[otherTeam(game, turn.control).id]
   }
   function playerLeft(game, playerId) {
     const player = game.players.get(playerId)
@@ -357,7 +369,8 @@ export function createBudgetGames({ io, games, emitGame, schedule, clearGameTime
   const removeFromTeams = (game, playerId) => { for (const team of game.teams) team.members = team.members.filter((id) => id !== playerId) }
   function moveToTeam(game, playerId, teamId) {
     const team = teamById(game, teamId) || otherTeam(game, teamOf(game, playerId)?.id)
-    if (game.status !== 'lobby' || !game.players.has(playerId) || !team) return false
+    // Not while they're on the spinner's wheel, which is about to place them.
+    if (game.status !== 'lobby' || !game.players.has(playerId) || !team || game.spin?.pool.includes(playerId)) return false
     removeFromTeams(game, playerId)
     team.members.push(playerId)
     return true

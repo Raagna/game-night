@@ -122,7 +122,7 @@ function AnswerBox({ game, playerId }) {
   const fm = game.fastMoney, [response, setResponse] = useState("");
   const send = (pass) => {
     tone(pass ? 330 : 660, .08, "square", .05);
-    socket.emit("player:fastMoney", { code: game.code, playerId, response: pass ? "" : response, pass });
+    socket.emit("player:fastMoney", { code: game.code, playerId, response: pass ? "" : response, pass, index: fm.current.index });
     setResponse("");
   };
   return (

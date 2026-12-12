@@ -41,16 +41,19 @@ const MAX_PLAYERS = 12
 const ARTICLES = new Set(['a', 'an', 'the', 'some'])
 const IRREGULAR = {
   mice: 'mouse', geese: 'goose', men: 'man', women: 'woman', children: 'child', teeth: 'tooth', feet: 'foot', people: 'person',
-  wolves: 'wolf', leaves: 'leaf', halves: 'half', shelves: 'shelf', scarves: 'scarf', calves: 'calf', loaves: 'loaf',
+  wolves: 'wolf', leaves: 'leaf', halves: 'half', shelves: 'shelf', scarves: 'scarf', calves: 'calf', loaves: 'loaf', quizzes: 'quiz',
   knives: 'knife', wives: 'wife', lives: 'life', thieves: 'thief', elves: 'elf', hooves: 'hoof', n: 'and',
 }
-// A crude singular: it only has to turn both sides of a comparison into the same thing.
-export function singular(word) {
-  if (/^\d+$/.test(word)) return word
-  if (Object.hasOwn(IRREGULAR, word)) return IRREGULAR[word]
+// A crude singular: it only has to turn both sides of a comparison into the same thing. "-es" comes off as a whole
+// after the letters that take it ("boxes", "mangoes"), so those letters lose a final "e" too: "houses" and "house"
+// both come out as "hous".
+export function singular(raw) {
+  if (/^\d+$/.test(raw)) return raw
+  const word = Object.hasOwn(IRREGULAR, raw) ? IRREGULAR[raw] : raw
   if (word.length > 4 && word.endsWith('ies')) return word.slice(0, -3) + 'y'
   if (word.length > 4 && word.endsWith('ie')) return word.slice(0, -2) + 'y'
-  if (word.length > 4 && /(ss|x|ch|sh|z|us)es$/.test(word)) return word.slice(0, -2)
+  if (word.length > 4 && /(ss|x|ch|sh|z|us|o)es$/.test(word)) return word.slice(0, -2)
+  if (word.length > 3 && /(ss|x|ch|sh|z|us|o)e$/.test(word)) return word.slice(0, -1)
   if (word.length > 3 && word.endsWith('s') && !/(ss|us|is|ous)$/.test(word)) return word.slice(0, -1)
   return word
 }
@@ -429,8 +432,10 @@ export function createMindsGames({ io, games, emitGame, schedule, clearGameTimer
     if (round.groups && round.phase !== 'scored') {
       for (const group of round.groups) group.members = group.members.filter((id) => id !== playerId)
       round.groups = round.groups.filter((group) => group.members.length)
-      round.order = round.order.filter((id) => round.groups.some((group) => group.id === id))
-      round.shown = Math.min(round.shown, round.order.length)
+      // A shown group that goes takes its place in the count with it, so the next hidden one isn't shown early.
+      round.shown = round.order.slice(0, round.shown).filter((id) => groupById(round, id)).length
+      round.order = round.order.filter((id) => groupById(round, id))
+      if (round.proposal?.groups.some((id) => !groupById(round, id))) round.proposal = null
     }
     if (game.wolfId === playerId) game.wolfId = null
   }
@@ -490,18 +495,21 @@ export function createMindsGames({ io, games, emitGame, schedule, clearGameTimer
 
   function register(socket) {
     const reply = (game, ack, result) => { ack?.(result); if (result.ok) emitGame(game) }
-    socket.on('minds:answer', ({ code, playerId, text: raw } = {}, ack) => {
+    socket.on('minds:answer', (data, ack) => {
+      const { code, playerId, text: raw } = data ?? {} // a null payload mustn't throw
       const game = mindsGame(code)
       if (!isLive(game, playerId, socket)) return ack?.({ ok: false, error: 'You’re not in this game.' })
       reply(game, ack, answer(game, playerId, raw))
     })
-    socket.on('minds:propose', ({ code, playerId, groups } = {}, ack) => {
+    socket.on('minds:propose', (data, ack) => {
+      const { code, playerId, groups } = data ?? {} // a null payload mustn't throw
       const game = mindsGame(code)
       if (!isLive(game, playerId, socket)) return ack?.({ ok: false, error: 'You’re not in this game.' })
       const [a, b] = Array.isArray(groups) ? groups.map(String) : []
       reply(game, ack, propose(game, playerId, a, b))
     })
-    socket.on('minds:vote', ({ code, playerId, yes } = {}, ack) => {
+    socket.on('minds:vote', (data, ack) => {
+      const { code, playerId, yes } = data ?? {} // a null payload mustn't throw
       const game = mindsGame(code)
       if (!isLive(game, playerId, socket)) return ack?.({ ok: false, error: 'You’re not in this game.' })
       reply(game, ack, vote(game, playerId, yes))

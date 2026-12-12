@@ -1,5 +1,5 @@
 // Game Night: the site's main page, built as the departure board. Each game is a row (its lamp, its name on
-// flaps, how many play, and a Set up cell); players with a code key it into the six cells under the board (most
+// flaps, how many play, and a Set up cell), in two columns where there's room; players with a code key it into the six cells under the board (most
 // players skip this page entirely by scanning the QR code on the host's screen).
 import React, { useState } from "react";
 import Flap, { Brand } from "./Flap";
@@ -69,7 +69,7 @@ const GAMES = [
     id: "anime",
     name: "Anime Clue Drop",
     tag: "1–10 players",
-    blurb: "Pick a category, spin for the format, then watch the clue build: a wall of faces, a vague one-liner, the theme songs. Buzz in with the anime or any character’s name. The faster you buzz, the more you score.",
+    blurb: "Pick a category, spin for the format, then watch the clue build: a wall of faces, a vague one-liner, the theme songs, the opening itself, the food on screen. Buzz in with the anime or any character’s name. The faster you buzz, the more you score.",
   },
   {
     id: "populous",
@@ -171,8 +171,7 @@ export default function Hub() {
       </header>
       <section className="hub-board" aria-labelledby="hub-board-title">
         <h2 id="hub-board-title" className="sr-only">Host a game on this screen</h2>
-        <div className="hub-cols label" aria-hidden="true"><span>Game</span><span>Players</span></div>
-        <ul className="hub-rows">
+        <ul className="hub-rows" style={{ "--half": Math.ceil(GAMES.length / 2) }}>
           {GAMES.map((game) => (
             <li key={game.id}>
               <a className={`hub-row row--${game.id}`} href={`?host&game=${game.id}`} aria-label={`Set up ${game.name}, ${game.tag}`}>

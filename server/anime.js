@@ -24,7 +24,7 @@
 // rules, nothing scoring. The coach text is ANIME_COACH in src/anime/AnimeClueDrop.jsx.
 //
 // Nothing here imports node: modules, because the screens import the constants straight from this file.
-import { answersMatch } from './text.js'
+import { answersMatch, normalizeAnswer, stripAccents } from './text.js'
 import { beginTutorial, setTutorialStep, endTutorial as leaveTutorial, inTutorial, skipCarried } from './tutorial.js'
 
 export const ANIME_TIMES = { pickMs: 15000, spinMs: 4200, countdownMs: 3000, fallMs: 30000, tailMs: 10000, typeMs: 12000, answerMs: 12000 }
@@ -37,13 +37,16 @@ export const ROUND_COUNTS = [6, 10, 15]
 // whole time. Theme Songs: the opening's title and artist, then the ending's, then the year and studio.
 // Intros and Outros: the TV plays the opening (or ending) from the top, a longer snippet each step (SNIPPET_MS), then
 // the whole song with the year and studio. The audio streams from AnimeThemes while the game is on (see the README).
-// Food and Scenes (pictures) wait for a source that allows them.
+// Food: up to three screenshots of food from the show, one more each step, then the dish's name with the year and
+// studio. The pictures come from the Tumblr blog FOOD_BLOG through its API (server/food.js), only for shows it has
+// posted, and the TV credits the blog. Scenes wait for a source that allows them.
 export const FORMATS = {
   faces: { name: 'Faces', steps: [0, 5000, 10000, 15000, 20000, 25000] },
   description: { name: 'Descriptions', steps: [0] },
   songs: { name: 'Theme Songs', steps: [0, 10000, 20000] },
   intro: { name: 'Intros', steps: [0, 6000, 14000, 24000] },
   outro: { name: 'Outros', steps: [0, 6000, 14000, 24000] },
+  food: { name: 'Food', steps: [0, 8000, 16000, 24000] },
 }
 // How long the TV plays at each step of an Intros or Outros clue, from the start of the song; null plays on.
 export const SNIPPET_MS = [2000, 5000, 9000, null]
@@ -51,9 +54,15 @@ export const AUDIO_HOST = 'https://a.animethemes.moe/'
 const CLIP_FORMATS = { intro: 'op', outro: 'ed' }
 export const MAX_ANSWER_LENGTH = 60
 export const MAX_FACES = 6
+const MAX_NAMES = 40
 const MAX_PLAYERS = 10
 const MAX_ROUNDS = 20
 export const IMAGE_HOST = 'https://s4.anilist.co/'
+export const FOOD_BLOG = { name: 'anime-food-daily-postings', url: 'https://anime-food-daily-postings.tumblr.com/' }
+export const MAX_FOOD_PICTURES = 3
+const FOOD_IMAGE = /^https:\/\/\d+\.media\.tumblr\.com\/[\w./-]+$/
+// How a show's name is compared with the anime a Food post names: case, accents and punctuation don't count.
+export const foodKey = (name) => String(name ?? '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 
 const text = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
 const textList = (list, n, max) => [...new Set((Array.isArray(list) ? list : []).map((v) => text(v, max)).filter(Boolean))].slice(0, n)
@@ -69,7 +78,7 @@ function cleanAudio(raw) {
   return url.startsWith(AUDIO_HOST) && /^[\w.-]+\.ogg$/.test(url.slice(AUDIO_HOST.length)) ? { url, song: text(raw?.song, 80) } : null
 }
 export function cleanShow(raw, { clips = true } = {}) {
-  const title = text(raw?.title, 100), names = textList([raw?.title, ...(raw?.names || [])], 30, 100)
+  const title = text(raw?.title, 100), names = textList([raw?.title, ...(raw?.names || [])], MAX_NAMES, 100)
   if (!title || !names.length) return null
   const characters = (Array.isArray(raw?.characters) ? raw.characters : []).slice(0, 8).map((c) => {
     const image = text(c?.image, 300)
@@ -80,7 +89,21 @@ export function cleanShow(raw, { clips = true } = {}) {
     id: text(raw?.id, 20) || title, title, names, year: Math.trunc(Number(raw?.year)) || null, studio: text(raw?.studio, 60),
     characters, description, songs: { op: cleanSong(raw?.songs?.op), ed: cleanSong(raw?.songs?.ed) },
     audio: clips ? { op: cleanAudio(raw?.audio?.op), ed: cleanAudio(raw?.audio?.ed) } : { op: null, ed: null },
+    food: [],
   }
+}
+// A Food clue's pictures, from the posts about the show: the first picture of each post (in random order) before any
+// second ones, so three pictures come from three posts where there are three.
+export function pickFood(posts, random = Math.random) {
+  const order = (Array.isArray(posts) ? posts : []).map((post) => [random(), post]).sort((a, b) => a[0] - b[0]).map(([, post]) => post)
+  const out = []
+  for (let i = 0; out.length < MAX_FOOD_PICTURES && order.some((post) => post.images?.[i]); i++) {
+    for (const post of order) {
+      const image = text(post.images?.[i], 300)
+      if (out.length < MAX_FOOD_PICTURES && FOOD_IMAGE.test(image)) out.push({ image, dish: text(post.dish, 60), link: text(post.link, 300) || FOOD_BLOG.url })
+    }
+  }
+  return out
 }
 // The formats a show has clues for.
 export function formatsFor(show) {
@@ -90,21 +113,24 @@ export function formatsFor(show) {
   if (show.songs.op && show.songs.ed) out.push('songs')
   if (show.audio?.op) out.push('intro')
   if (show.audio?.ed) out.push('outro')
+  if (show.food?.length) out.push('food')
   return out
 }
-function cleanChoices(raw, clips) {
+// The Food pictures are the server's own (foodFor), never what the setup sent.
+function cleanChoices(raw, clips, foodFor) {
   return (Array.isArray(raw?.choices) ? raw.choices : []).slice(0, 3).map((choice) => {
     const show = cleanShow(choice?.show, { clips }), category = text(choice?.category, 40)
+    if (show) show.food = foodFor(show)
     return show && category && formatsFor(show).length ? { category, show } : null
   }).filter(Boolean)
 }
-function cleanConfig(config) {
-  // Song clips (Intros and Outros) are on unless the setup turns them off.
-  const clips = config?.clips !== false
-  const rounds = (Array.isArray(config?.rounds) ? config.rounds : []).slice(0, MAX_ROUNDS).map((round) => cleanChoices(round, clips)).filter((choices) => choices.length)
+function cleanConfig(config, foodFor = () => []) {
+  // Song clips (Intros and Outros) and Food pictures are on unless the setup turns them off.
+  const clips = config?.clips !== false, food = config?.food !== false
+  const rounds = (Array.isArray(config?.rounds) ? config.rounds : []).slice(0, MAX_ROUNDS).map((round) => cleanChoices(round, clips, food ? foodFor : () => [])).filter((choices) => choices.length)
   if (!rounds.length) throw new Error('A game needs at least one round.')
-  const practice = cleanChoices(config?.practice, clips)
-  return { rounds, practice: practice.length ? practice : null, hostless: !!config?.hostless, tutorial: !!config?.tutorial && practice.length > 0, difficulty: text(config?.difficulty, 12) || 'medium', clips }
+  const practice = cleanChoices(config?.practice, clips, () => [])
+  return { rounds, practice: practice.length ? practice : null, hostless: !!config?.hostless, tutorial: !!config?.tutorial && practice.length > 0, difficulty: text(config?.difficulty, 12) || 'medium', clips, food }
 }
 
 // ---------- Scoring and answers ----------
@@ -113,14 +139,34 @@ export function pointsAt(ms) {
   const fall = Math.min(1, Math.max(0, ms) / ANIME_TIMES.fallMs)
   return Math.max(POINTS.bottom, Math.round((POINTS.top - (POINTS.top - POINTS.bottom) * fall) / 10) * 10)
 }
-// The show's own titles, and every name of every character in the pack for it ("Luffy" and "One Piece" both count).
+// How a name is compared, on top of answersMatch's own rules (case, accents, punctuation, a typo or two): honorifics
+// don't count ("Kaguya-sama" is "Kaguya"), nor do doubled vowels in romaji ("Gojou", "Gojo"; "Yuuji", "Yuji"), nor a
+// season or movie tag at the end ("Attack on Titan Season 2").
+const HONORIFIC = /[-\s](san|kun|chan|sama|senpai|sensei|tan|dono)\b/g
+const SEASON_TAG = /\s*(\b(season|part|cour)\s*\d+|\b\d+(st|nd|rd|th)\s+season|\b(the\s+)?movie|\(tv\))\s*$/
+export const nameForm = (value) => stripAccents(text(value, 120)).toLowerCase().replace(HONORIFIC, '').replace(SEASON_TAG, '').replace(/ou/g, 'o').replace(/([aeiou])\1+/g, '$1').trim()
+const words = (value) => value.split(/[\s:;,.!?–—-]+/).map(normalizeAnswer).filter(Boolean)
+// The first words of a long title count ("Campfire Cooking" for "Campfire Cooking in Another World with my Absurd
+// Skill"): at least two whole words and ten letters, of a title five words long or more.
+function startsLongTitle(given, title) {
+  const said = words(given), full = words(title)
+  return full.length >= 5 && said.length >= 2 && said.length < full.length && said.join('').length >= 10 && said.every((word, i) => word === full[i])
+}
+// The show's own titles, and every name of every character in the pack for it ("Luffy" and "One Piece" both count),
+// a character's two-part name in either order ("Uzumaki Naruto").
 export function answerIsRight(show, answer) {
-  const given = text(answer, MAX_ANSWER_LENGTH)
-  if (!given) return false
-  return show.names.some((name) => answersMatch(given, name)) || show.characters.some((c) => c.names.some((name) => answersMatch(given, name)))
+  const given = nameForm(text(answer, MAX_ANSWER_LENGTH))
+  if (!normalizeAnswer(given)) return false
+  if (show.names.some((name) => { const form = nameForm(name); return answersMatch(given, form) || startsLongTitle(given, form) })) return true
+  return show.characters.some((c) => c.names.some((name) => {
+    const form = nameForm(name), parts = form.split(/\s+/)
+    return answersMatch(given, form) || (parts.length === 2 && answersMatch(given, `${parts[1]} ${parts[0]}`))
+  }))
 }
 
-export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave, random = Math.random }) {
+// foodFor(show): the Food posts the server has for a show (server/food.js); none without a Tumblr key.
+export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave, random = Math.random, foodFor = () => [] }) {
+  const foodPictures = (show) => pickFood(foodFor(show), random)
   const animeGame = (code) => { const game = games.get(code); return game?.kind === 'anime' ? game : undefined }
   const isLive = (game, playerId, socket) => { const player = game?.players.get(playerId); return !!player?.socketId && (!socket || player.socketId === socket.id) }
   const connected = (game) => [...game.players.values()].filter((player) => player.socketId)
@@ -132,7 +178,7 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
   const timesFor = (game) => (inTutorial(game) ? { ...ANIME_TIMES, ...ANIME_PRACTICE_TIMES } : ANIME_TIMES)
 
   function makeGame(code, rawConfig) {
-    const config = cleanConfig(rawConfig)
+    const config = cleanConfig(rawConfig, foodPictures)
     return { kind: 'anime', code, status: 'lobby', hostSocketId: null, hostless: config.hostless, players: new Map(), config, rounds: config.rounds, index: 0, round: null, pickTurn: 0, history: [], lastEvent: null, tutorial: null, practice: null }
   }
   function playerJoined() {}
@@ -148,6 +194,11 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
     if (CLIP_FORMATS[round.format]) {
       const last = FORMATS[round.format].steps.length - 1
       return { snippetMs: SNIPPET_MS[step] ?? null, extra: step >= last ? { year: show.year, studio: show.studio } : null }
+    }
+    if (round.format === 'food') {
+      // The pictures only: each post's link carries its caption (which names the show), so it waits for the answer.
+      const last = step >= FORMATS.food.steps.length - 1
+      return { pictures: show.food.slice(0, step + 1).map((p) => p.image), total: show.food.length, dish: last ? show.food.find((p) => p.dish)?.dish || null : null, extra: last ? { year: show.year, studio: show.studio } : null, credit: FOOD_BLOG.name }
     }
     return {}
   }
@@ -165,7 +216,8 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
     return round.phase === 'answer' ? answerClip(round)?.url || null : null
   }
   function publicRound(game) {
-    const round = game.round, revealed = round.phase === 'answer' || game.status === 'complete'
+    // A game ended early may have stopped at the pick, before the round had a show to reveal.
+    const round = game.round, revealed = !!round.show && (round.phase === 'answer' || game.status === 'complete')
     const statuses = Object.fromEntries(Object.entries(round.players).map(([id, p]) => [id, { state: p.state, ms: p.ms ?? null, points: p.points ?? null, ...(revealed ? { guess: p.guess ?? null } : {}), ...(p.state === 'typing' ? { until: p.until } : {}) }]))
     return {
       phase: round.phase, deadline: round.deadline, picker: round.picker, category: round.category,
@@ -176,13 +228,13 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
       // Which clip the TV can load (from the countdown on, so the first snippet doesn't wait): the round's spin number.
       clipSeq: clipFor(game) ? round.spinSeq : null,
       players: statuses, skips: round.skips, closed: !!round.closed,
-      answer: revealed ? { title: round.show.title, year: round.show.year, studio: round.show.studio, star: round.show.characters.at(-1) || null, faces: round.show.characters.filter((c) => c.image).slice(-MAX_FACES).map(({ name, image }) => ({ name, image })), songs: round.show.songs, clip: answerClip(round) && { kind: answerClip(round).kind, song: answerClip(round).song }, description: round.show.description, skipped: round.skipped, pickerBonus: round.pickerBonus } : null,
+      answer: revealed ? { title: round.show.title, year: round.show.year, studio: round.show.studio, star: round.show.characters.at(-1) || null, faces: round.show.characters.filter((c) => c.image).slice(-MAX_FACES).map(({ name, image }) => ({ name, image })), songs: round.show.songs, clip: answerClip(round) && { kind: answerClip(round).kind, song: answerClip(round).song }, description: round.show.description, food: round.format === 'food' ? round.show.food : null, skipped: round.skipped, pickerBonus: round.pickerBonus } : null,
     }
   }
   function publicGame(game) {
     if (inTutorial(game)) setTutorialStep(game, practiceStep(game))
     return {
-      kind: 'anime', code: game.code, status: game.status, hostless: game.hostless, hostConnected: !!game.hostSocketId, difficulty: game.config.difficulty, clips: game.config.clips,
+      kind: 'anime', code: game.code, status: game.status, hostless: game.hostless, hostConnected: !!game.hostSocketId, difficulty: game.config.difficulty, clips: game.config.clips, food: game.config.food,
       index: game.index, roundCount: game.rounds.length,
       players: [...game.players.values()].map(({ socketId, ...player }) => ({ ...player, connected: !!socketId })),
       round: game.round && publicRound(game), practice: game.practice ? { done: game.practice.done } : null,
@@ -436,6 +488,8 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
         cancelLeave(game.code, player.id)
         const socket = io.sockets.sockets.get(player.socketId)
         socket?.leave(game.code); socket?.emit('player:kicked')
+        // Everyone after them moves up a place, and so does the turn to pick.
+        if ([...game.players.keys()].indexOf(player.id) < game.pickTurn) game.pickTurn--
         game.players.delete(player.id)
         if (game.status === 'playing') checkDone(game)
         if (skipCarried(game)) return endTutorial(game)
@@ -443,7 +497,7 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
     }
     if (action === 'replay') {
       let config = game.config
-      try { if (payload.rounds) config = cleanConfig({ clips: game.config.clips, ...payload, hostless: game.hostless }) } catch {}
+      try { if (payload.rounds) config = cleanConfig({ clips: game.config.clips, food: game.config.food, ...payload, hostless: game.hostless }, foodPictures) } catch {}
       config = { ...config, tutorial: false }
       clearGameTimers(game)
       Object.assign(game, { status: 'lobby', config, rounds: config.rounds, index: 0, round: null, pickTurn: 0, history: [], lastEvent: null, tutorial: null, practice: null })
@@ -453,7 +507,8 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
   }
 
   function register(socket) {
-    const on = (name, handle) => socket.on(name, ({ code, playerId, ...payload } = {}, ack) => {
+    const on = (name, handle) => socket.on(name, (data, ack) => {
+      const { code, playerId, ...payload } = data ?? {} // a null payload mustn't throw
       const game = animeGame(code)
       if (!isLive(game, playerId, socket)) return ack?.({ ok: false, error: 'You’re not in this game.' })
       const result = handle(game, playerId, payload)

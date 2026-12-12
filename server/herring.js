@@ -52,6 +52,8 @@ const PRACTICE_LIE = { room: 'library', item: 'poker', mark: 'smoke' }
 const PRACTICE_ROOMS = ['library', 'kitchen']
 
 const text = (value, max) => String(value ?? '').trim().slice(0, max)
+// A guest's player ID (a 36-character UUID; see player:join in server/index.js).
+const guestId = (value) => text(value, 36)
 const KILLER_SIDE = new Set(['killer', 'accomplice'])
 
 function cleanConfig(config) {
@@ -92,9 +94,13 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
   // Once the case is dealt, nobody new can join: there's no card or role for them. The practice case doesn't count:
   // a guest who arrives during it watches, and is dealt in when the real case starts.
   const maxPlayers = (game) => (game.status === 'lobby' || game.tutorial ? MAX_PLAYERS : game.players.size)
+  // Once the cards are dealt the case is closed to newcomers, however many seats are free.
+  const fullMessage = (game) => (game.status === 'lobby' || game.tutorial || game.players.size >= MAX_PLAYERS ? null : 'This case has already started. Join the next one.')
   const rulingTurn = (game) => (game.status === 'playing' ? `${game.day}:${game.phase}${game.tutorial ? `:${game.practice?.stage || ''}` : ''}` : null)
 
   // ---------- Public view (the TV and everyone's Board tab) ----------
+  // A clue as everyone sees it: never whether the killer planted it.
+  const publicClue = ({ framed, ...clue }) => clue
   function publicGame(game) {
     if (game.tutorial) setTutorialStep(game, practiceStep(game))
     const c = game.case, done = game.status === 'complete'
@@ -117,10 +123,10 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
       statements: game.statements || {},
       // A ghost's real card is pinned up next to their statement.
       pinned: c ? Object.fromEntries((done ? Object.keys(c.cards) : out).map((id) => [id, c.cards[id]])) : {},
-      clues: (game.clues || []).map(({ framed, ...clue }) => clue),
-      morning: game.morning || null,
+      clues: (game.clues || []).map(publicClue),
+      morning: game.morning ? { ...game.morning, clue: game.morning.clue && publicClue(game.morning.clue) } : null,
       hunches: game.hunchBoard || null,
-      lab: game.lab ? { count: game.lab.count, target: game.lab.target, solved: game.lab.solved } : null,
+      lab: game.lab ? { count: game.lab.count, target: game.lab.target, solved: game.lab.solved, spoiled: Object.keys(game.lab.tainted).length } : null,
       // How many have finished tonight: a count, never who.
       night: game.phase === 'night' && game.night ? { done: liveFree(game).filter((id) => game.night.actions[id]?.hunch).length, of: liveFree(game).length } : null,
       accusations: game.accusations || {},
@@ -338,7 +344,7 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
   function nightAct(game, id, data) {
     if (game.status !== 'playing' || game.phase !== 'night' || !free(game, id)) return false
     const role = roleOf(game, id), action = game.night.actions[id] ||= {}
-    const target = text(data.target, 12), hunch = text(data.hunch, 12), frame = text(data.frame, 12)
+    const target = guestId(data.target), hunch = guestId(data.hunch), frame = guestId(data.frame)
     const valid = (other) => other && other !== id && free(game, other)
     if (data.target !== undefined) {
       if (data.target === null) delete action.target
@@ -505,10 +511,11 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
   }
   function accuse(game, id, targetId) {
     if (game.status !== 'playing' || game.phase !== 'investigate' || !free(game, id)) return false
-    if (targetId == null) { delete game.accusations[id]; return true }
-    const target = text(targetId, 12)
+    if (targetId == null) { delete game.accusations[id]; touch(game); return true }
+    const target = guestId(targetId)
     if (target === id || !free(game, target) || game.accusations[id] === target) return false
     game.accusations[id] = target
+    touch(game)
     event(game, 'accuse', { playerId: id, targetId: target })
     return true
   }
@@ -537,6 +544,7 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
     else if (ghost(game, id) && !game.ghostVotesUsed[id]) { trial.votes[id] = choice; trial.ghosts = [...(trial.ghosts || []), id]; game.ghostVotesUsed[id] = true }
     else return false
     event(game, 'voted', { playerId: id })
+    touch(game)
     if (liveFree(game).every((other) => trial.votes[other])) toVerdict(game)
     return true
   }
@@ -623,7 +631,7 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
     if (action === 'start' && game.status === 'lobby') { if (game.config.tutorial) startPractice(game); else start(game) }
     // Without a storyteller the practice runs itself, and only the players' vote skips it.
     if (action === 'next' && playing && !(game.tutorial && game.hostless)) advance(game)
-    if (action === 'putOnTrial' && playing && game.phase === 'investigate') toTrial(game, text(payload.playerId, 12))
+    if (action === 'putOnTrial' && playing && game.phase === 'investigate') toTrial(game, guestId(payload.playerId))
     if (action === 'rookie' && playing && game.phase === 'night' && game.night.rookieLie !== undefined) {
       const lie = payload.lie === 'truth' ? 'truth' : payload.lie && CATEGORIES.includes(payload.lie.category) && game.case.values[payload.lie.category].includes(payload.lie.value) ? { category: payload.lie.category, value: payload.lie.value } : null
       game.night.rookieLie = lie
@@ -680,7 +688,7 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
       else if (action === 'solve') { reply = solve(game, playerId, String(data.taskId || ''), data.answer); changed = reply.ok }
       else if (action === 'contaminate') changed = contaminate(game, playerId)
       else if (action === 'vote') changed = castVote(game, playerId, data.choice)
-      else if (action === 'lastWords') changed = game.phase === 'lastWords' && playerId === game.case.killerId && lastWords(game, text(data.guessId, 12) || null)
+      else if (action === 'lastWords') changed = game.phase === 'lastWords' && playerId === game.case.killerId && lastWords(game, guestId(data.guessId) || null)
       else if (action === 'ready') changed = practiceReady(game, playerId)
       if (changed && game.tutorial) practiceProgress(game)
       ack?.({ ...reply, ok: reply.ok && changed !== false })
@@ -688,5 +696,5 @@ export function createHerringGames({ io, games, emitGame, schedule, clearGameTim
     })
   }
 
-  return { MAX_PLAYERS, RULINGS, rulingTurn, maxPlayers, TIMERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, hostJoined: () => {}, register, privateView, grimoire, endTutorial }
+  return { MAX_PLAYERS, RULINGS, rulingTurn, maxPlayers, fullMessage, TIMERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, hostJoined: () => {}, register, privateView, grimoire, endTutorial }
 }

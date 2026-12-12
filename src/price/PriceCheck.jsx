@@ -128,7 +128,9 @@ const points = (value) => (value || 0).toLocaleString("en-US");
 const price = (game, cents) => formatPrice(cents, game.country);
 // "$4.99", "4,99", "1234" → cents.
 export function parseMoney(value) {
-  const clean = String(value || "").replace(/[$\s,]|[A-Z]{2}\$/gi, "");
+  const typed = String(value || "").replace(/[A-Z]{2}\$|[$\s]/gi, "");
+  // A comma before the last one or two digits is a decimal comma; any other separates thousands.
+  const clean = /,\d{1,2}$/.test(typed) ? typed.replace(/[.,](?=.*,)/g, "").replace(",", ".") : typed.replace(/,/g, "");
   if (!/^\d*\.?\d{0,2}$/.test(clean) || !/\d/.test(clean)) return null;
   return Math.round(parseFloat(clean) * 100);
 }
@@ -551,7 +553,8 @@ function ShowcaseStage({ game }) {
     <>
       <div className="pc-showcases">
         {round.contestants.map((id, i) => {
-          const row = rows.find((r) => r.id === id), bid = reveal ? round.bids[id] : null, locked = round.bidIn.includes(id);
+          // A finalist the host removed has no row of their own.
+          const row = rows.find((r) => r.id === id) || (reveal ? { kind: "none", verdict: "Left the game", detail: "", points: 0 } : null), bid = reveal ? round.bids[id] : null, locked = round.bidIn.includes(id);
           return (
             <section key={id} className={`pc-showcase${row ? ` is-${row.kind}` : ""}`}>
               <h2><span className="pc-showcase-num" aria-hidden="true">{i + 1}</span>{nameOf(game, id)}’s showcase</h2>
@@ -693,10 +696,12 @@ export function PriceSetup({ onCreate }) {
   useEffect(() => {
     let live = true;
     setPack(null); setDeal(null); setError("");
-    loadPack(country).then((loaded) => { if (!live) return; setPack(loaded); setDeal(dealGame(length, loaded.items, country)); }, (e) => live && setError(e.message));
+    loadPack(country).then((loaded) => { if (!live) return; setPack(loaded); }, (e) => live && setError(e.message));
     return () => { live = false; };
   }, [country]);
-  const chooseLength = (id) => { setLength(id); saveSetting(LENGTH_KEY, id); if (pack) setDeal(dealGame(id, pack.items, country)); };
+  // Dealt from the length showing now, which may have been chosen while the pack was still loading.
+  useEffect(() => { if (pack) setDeal(dealGame(length, pack.items, country)); }, [pack, length]);
+  const chooseLength = (id) => { setLength(id); saveSetting(LENGTH_KEY, id); };
   const chooseCountry = (id) => { if (id === country) return; setCountry(id); saveSetting(COUNTRY_KEY, id); };
   const start = () => {
     setNotice(""); setBusy(true);
@@ -911,7 +916,7 @@ function PlayerAction({ game, playerId }) {
   if (round.answered.includes(playerId)) return <p className="pc-status">Locked in. Waiting for everyone else…</p>;
   if (round.type === "showcase" && round.contestants.includes(playerId) && round.bidIn.includes(playerId)) return <p className="pc-status">Bid locked in. Fingers crossed!</p>;
   const Form = FORMS[round.type];
-  return <Form key={`${game.index}-${round.set ?? 0}-${round.rebids ?? 0}`} game={game} playerId={playerId} />;
+  return <Form key={`${game.tutorial ? "practice" : game.index}-${round.set ?? 0}-${round.rebids ?? 0}`} game={game} playerId={playerId} />;
 }
 
 export function PricePlayer({ game, playerId }) {
