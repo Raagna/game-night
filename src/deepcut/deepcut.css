@@ -171,6 +171,7 @@ body:has(.dc), body:has(.dc-setup) {
 @media (prefers-reduced-motion: reduce) { .dc-chart li, .dc-bar i, .dc-unsaid, .dc-blank { animation: none !important; } }
 
 .dc-note { margin: 0; font-size: 1.15rem; color: var(--dc-dim); text-align: center; }
+.dc-auto-next { margin-top: 0.75rem; }
 .dc-scores { padding: 16px 18px; border-radius: 8px; background: rgb(13 10 16 / 0.55); border: 1px solid rgb(246 236 220 / 0.1); }
 .dc-scores h2 { margin: 0 0 8px; font: 700 1rem/1 var(--dc-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dc-dim); }
 .dc-scores ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }

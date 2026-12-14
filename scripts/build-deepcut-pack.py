@@ -30,17 +30,40 @@ OUT = ROOT / "public" / "data" / "deepcut-pack.json"
 USER_AGENT = "GameNight-DeepCut-pack/1.0 (https://github.com/Raagna/game-night)"
 MAX_PER_CATEGORY = 300
 MIN_ENTRIES = 15
-MAX_NAMES = 6
+MAX_NAMES = 12
 
 # Each category: id, the prompt on the TV, a group for the setup, and the SPARQL that binds ?item.
+# Wikidata files a famous thing many ways: Gouda is a kind of cheese (P279) rather than an instance of one (P31),
+# Bohemian Rhapsody a "musical work/composition" rather than a song, Peugeot an organization that makes cars. So most
+# queries take either link and more than one class; scripts check against a list of answers that must count.
 FILM = "?item wdt:P31/wdt:P279* wd:Q11424."
-SONG = "?item wdt:P31/wdt:P279* wd:Q7366."
+KIND_OF = "?item (wdt:P31|wdt:P279)/wdt:P279* wd:{}."  # an instance or a subclass of the class, at any depth
+# A song: a song or a single, a "musical work/composition" (most big hits), an "audio track" (Material Girl) or an
+# "audio recording" (Holiday), but never an album.
+SONG = ("{ ?item wdt:P31/wdt:P279* wd:Q7366. } UNION { ?item wdt:P31/wdt:P279* wd:Q134556. }"
+        " UNION { VALUES ?work { wd:Q105543609 wd:Q7302866 wd:Q3302947 } ?item wdt:P31 ?work. }"
+        " MINUS { ?item wdt:P31/wdt:P279* wd:Q482994. }")
+# A Walt Disney Animation Studios film: the studio's own (its shorts and recent films), or one of its feature films
+# under Disney's older names (Bambi is "The Walt Disney Company", Aladdin "Walt Disney Pictures"), which Wikidata puts
+# in the series "Walt Disney Animation Studios feature film". Not Pixar's, Disneytoon's sequels or The Nightmare
+# Before Christmas.
+DISNEY_ANIMATION = ("{ ?item wdt:P272 wd:Q1047410. ?item wdt:P31/wdt:P279* wd:Q11424. } UNION { ?item wdt:P179 wd:Q56070713. }"
+                    " MINUS { VALUES ?item { wd:Q4531204 } }")  # a 2003 Korean film filed under the studio
+# A car maker: an automobile manufacturer or car brand, or a company that makes cars (Peugeot, Lada). Tesla is filed
+# only as a corporation in the car industry, and that industry also holds tire and parts makers, so it's named.
+CAR_MAKER = ("{ ?item wdt:P31/wdt:P279* wd:Q786820. } UNION { ?item wdt:P31 wd:Q10429667. } UNION"
+             " { VALUES ?car { wd:Q1420 wd:Q1144312 } ?item wdt:P1056 ?car. } UNION { VALUES ?item { wd:Q478214 } }")
+# A pasta: anything filed under pasta, but no pastry (samosa) and no dumpling or "stuffed pasta" from outside Italy
+# (wonton, pierogi, dim sum), which Wikidata files there too.
+PASTA = (KIND_OF.format("Q178") + " MINUS { ?item wdt:P31/wdt:P279* wd:Q477248. }"
+         " MINUS { VALUES ?filled { wd:Q1854639 wd:Q3897491 } ?item (wdt:P31|wdt:P279)/wdt:P279* ?filled. FILTER NOT EXISTS { ?item wdt:P495 wd:Q38. } }"
+         " MINUS { VALUES ?item { wd:Q3275692 } }")  # fios de ovos, egg-yolk threads that Wikidata calls angel hair
 NOVEL = "?item wdt:P31/wdt:P279* wd:Q7725634."
 CURRENT_TEAM = "FILTER NOT EXISTS { ?item wdt:P576 [] }"
 CURRENT = CURRENT_TEAM  # still exists: no "dissolved" date
 CATEGORIES = [
     ("pixar", "A Pixar film (shorts count)", "Film & TV", f"?item wdt:P272 wd:Q127552. {FILM}"),
-    ("disney-animation", "A Walt Disney Animation Studios film", "Film & TV", f"?item wdt:P272 wd:Q1047410. {FILM}"),
+    ("disney-animation", "A Walt Disney Animation Studios film", "Film & TV", DISNEY_ANIMATION),
     ("ghibli", "A Studio Ghibli film", "Film & TV", f"?item wdt:P272 wd:Q182950. {FILM}"),
     ("best-picture", "A Best Picture Oscar winner", "Film & TV", f"?item wdt:P166 wd:Q102427. {FILM}"),
     ("shakespeare", "A Shakespeare play", "Books", "?item wdt:P50 wd:Q692; wdt:P31 wd:Q116476516."),
@@ -57,15 +80,15 @@ CATEGORIES = [
     ("asia", "A country in Asia", "Places", f"?item wdt:P31 wd:Q3624078; wdt:P30 wd:Q48. {CURRENT}"),
     ("americas", "A country in the Americas", "Places", f"VALUES ?continent {{ wd:Q49 wd:Q18 }} ?item wdt:P31 wd:Q3624078; wdt:P30 ?continent. {CURRENT}"),
     ("us-state", "A US state", "Places", "?item wdt:P31 wd:Q35657."),
-    ("volcano", "A volcano", "Places", "?item wdt:P31/wdt:P279* wd:Q8072."),
+    ("volcano", "A volcano", "Places", "{ ?item wdt:P31/wdt:P279* wd:Q8072. } UNION { ?item wdt:P31 wd:Q159954. }"),  # calderas too (Krakatoa)
     ("element", "A chemical element", "Science", "?item wdt:P31 wd:Q11344."),
     ("constellation", "A constellation", "Science", "?item wdt:P31 wd:Q8928."),
     ("programming-language", "A programming language", "Science", "?item wdt:P31/wdt:P279* wd:Q9143."),
     ("dog-breed", "A dog breed", "Animals & food", "?item wdt:P31 wd:Q39367."),
     ("cat-breed", "A cat breed", "Animals & food", "?item wdt:P31 wd:Q43577."),
-    ("cheese", "A cheese", "Animals & food", "?item wdt:P31/wdt:P279* wd:Q10943."),
+    ("cheese", "A cheese", "Animals & food", KIND_OF.format("Q10943")),
     ("cocktail", "A cocktail", "Animals & food", "?item wdt:P31/wdt:P279* wd:Q134768."),
-    ("pasta", "A type of pasta", "Animals & food", "?item wdt:P279 wd:Q178."),
+    ("pasta", "A type of pasta", "Animals & food", PASTA),
     ("us-president", "A US president", "People & history", "?item wdt:P39 wd:Q11696; wdt:P31 wd:Q5."),
     ("roman-emperor", "A Roman emperor", "People & history", "?item wdt:P39 wd:Q842606."),
     ("greek-god", "A Greek god or goddess", "People & history", "?item wdt:P31/wdt:P279* wd:Q22989102."),
@@ -74,8 +97,8 @@ CATEGORIES = [
     ("nhl", "An NHL team", "Sports & games", f"?item wdt:P118 wd:Q1215892; wdt:P31/wdt:P279* wd:Q4498974. {CURRENT_TEAM}"),
     ("mlb", "An MLB team", "Sports & games", f"?item wdt:P118 wd:Q1163715; wdt:P31/wdt:P279* wd:Q13027888. {CURRENT_TEAM}"),
     ("console", "A video game console", "Sports & games", "?item wdt:P31/wdt:P279* wd:Q8076."),
-    ("board-game", "A board game", "Sports & games", "?item wdt:P31 wd:Q131436."),
-    ("car-maker", "A car maker", "Things", "?item wdt:P31/wdt:P279* wd:Q786820."),
+    ("board-game", "A board game", "Sports & games", KIND_OF.format("Q131436")),
+    ("car-maker", "A car maker", "Things", CAR_MAKER),
 ]
 
 
@@ -160,16 +183,37 @@ def views_for(titles):
 
 
 DISAMBIGUATION = re.compile(r"\s*\([^)]*\)$")
+# Shorter forms people type: "the USA" → "USA", "Kingdom of Swaziland" → "Swaziland", and for companies only (so
+# "Monsters, Inc." stays whole) "Ford Motor Company" → "Ford".
+SHORTER = [
+    re.compile(r"^the\s+", re.I),
+    re.compile(r"^(kingdom|republic|union|state|commonwealth|federation|principality|sultanate) of (the )?", re.I),
+]
+COMPANY_SUFFIX = re.compile(r",?\s+(motor company|motor corporation|motors?|motor co\.?|automobiles?|auto|cars|automotive|group|corporation|company|ag|s\.?a\.?|inc\.?|ltd\.?|plc|gmbh|s\.p\.a\.)$", re.I)
+COMPANIES = {"car-maker"}
+# The category's own word on the end of a name: "Comté cheese" is "Comté", "Laekenois dog" is "Laekenois". Only for
+# names (Wikidata writes "Comté" with a capital but "cream cheese" in lower case), so "Cream cheese" never becomes "Cream".
+CATEGORY_WORD = {"cheese": "cheese", "dog-breed": "dog", "cat-breed": "cat", "cocktail": "cocktail"}
 
 
-def clean_names(label, title, aliases):
+def shorter_forms(value, company=False, word=None):
+    out = []
+    for pattern in SHORTER + ([COMPANY_SUFFIX] if company else []) + ([re.compile(rf"\s+{word}$", re.I)] if word else []):
+        short = pattern.sub("", value).strip(" ,")
+        if short != value and len(short) >= 2:
+            out.append(short)
+    return out
+
+
+def clean_names(label, title, aliases, company=False, word=None):
     # The answer's display name: the article title without "(film)"-style disambiguation, unless the label is closer.
     name = DISAMBIGUATION.sub("", title)
     others = []
-    for value in [label, title, *aliases]:
-        if not value:
-            continue
-        value = DISAMBIGUATION.sub("", value).strip()
+    values = [DISAMBIGUATION.sub("", v).strip() for v in [label, title, *aliases] if v]
+    # The label and title first, then the short forms of every name, then the remaining aliases shortest first, so the
+    # limit keeps "USA" over "the U.S. of America".
+    ordered = values[:2] + [s for v in values for s in shorter_forms(v, company, word)] + sorted(values[2:], key=len)
+    for value in ordered:
         if 2 <= len(value) <= 40 and value.lower() != name.lower() and value.lower() not in (o.lower() for o in others):
             others.append(value)
     return name, others[:MAX_NAMES]
@@ -205,7 +249,7 @@ def main(argv):
         entries = []
         for row, count in zip(rows, counts):
             info = names.get(row["qid"], {})
-            name, others = clean_names(info.get("label"), row["title"], info.get("aliases", []))
+            name, others = clean_names(info.get("label"), row["title"], info.get("aliases", []), cid in COMPANIES, CATEGORY_WORD.get(cid) if (info.get("label") or "X")[:1].isupper() else None)
             entries.append([name, int(count), others])
         entries.sort(key=lambda e: -e[1])
         categories.append({"id": cid, "prompt": prompt, "group": group, "entries": entries})

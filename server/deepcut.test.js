@@ -1,4 +1,5 @@
 import { test, describe } from 'node:test'
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { encodeRoom } from './snapshot.js'
 import { createDeepCutGames, cleanCategory, matchEntry, pointsFor, POINTS, FLOOR_VIEWS, CAP_VIEWS } from './deepcut.js'
@@ -127,6 +128,17 @@ describe('a game', () => {
     assert.equal(game.status, 'complete')
     assert.equal(h.api.publicGame(game).history[0].best.name, 'Up')
   })
+  test('without a host the chart and the end of the practice send their clock length, so the screens show it', () => {
+    const h = harness(), game = newGame(h, { hostless: true, tutorial: true })
+    say(h, game, 'p0', 'Banana'); say(h, game, 'p1', 'Durian'); say(h, game, 'p2', 'Kiwi')
+    const chart = h.api.publicGame(game).round
+    assert.equal(chart.phase, 'reveal')
+    assert.ok(chart.deadline && chart.total === h.timers.deepcut.ms, 'the chart’s clock, whose length depends on its rows')
+    h.fire()
+    assert.equal(h.api.publicGame(game).round.total, h.timers.deepcut.ms, 'the “that’s the practice” screen counts down too')
+    h.fire()
+    assert.equal(h.api.publicGame(game).round.total, 30000, 'round one’s answers')
+  })
   test('alone without a host, an off-list answer just doesn’t count', () => {
     const h = harness(), game = newGame(h, { hostless: true, players: 1 })
     say(h, game, 'p0', 'Lava')
@@ -165,5 +177,37 @@ describe('practice round', () => {
     h.fire('deepcut')
     assert.ok(!inTutorial(game))
     assert.equal(game.round.category.prompt, 'A Pixar film')
+  })
+})
+
+// The built pack (scripts/build-deepcut-pack.py) against answers everyone would expect to count. Wikidata files famous
+// things in more ways than one query catches: "Brie" once failed as a cheese, and "Bohemian Rhapsody" as a Queen song.
+describe('the pack', () => {
+  const pack = JSON.parse(readFileSync(new URL('../public/data/deepcut-pack.json', import.meta.url), 'utf8'))
+  const MUST = {
+    cheese: ['Brie', 'Cheddar', 'Gouda', 'Feta', 'Camembert', 'Mozzarella', 'Parmesan', 'Gorgonzola', 'Ricotta', 'Mascarpone', 'Emmental', 'Gruyère', 'Stilton', 'Manchego', 'Provolone', 'Roquefort'],
+    'taylor-swift': ['Shake It Off', 'Love Story', 'Blank Space', 'Anti-Hero', 'Cruel Summer', 'You Belong with Me'],
+    queen: ['Bohemian Rhapsody', 'We Will Rock You', 'We Are the Champions', 'Under Pressure', 'Killer Queen', 'Another One Bites the Dust'],
+    madonna: ['Like a Prayer', 'Like a Virgin', 'Vogue', 'Material Girl', 'Hung Up'],
+    'disney-animation': ['Frozen', 'The Lion King', 'Aladdin', 'Bambi', 'Cinderella', 'Snow White and the Seven Dwarfs', 'Moana', 'Encanto'],
+    pasta: ['Spaghetti', 'Penne', 'Ravioli', 'Fusilli', 'Macaroni', 'Tortellini', 'Linguine', 'Rigatoni'],
+    'board-game': ['Chess', 'Monopoly', 'Scrabble', 'Catan', 'Go', 'Backgammon', 'Cluedo', 'Checkers'],
+    'car-maker': ['Toyota', 'Ford', 'Tesla', 'BMW', 'Mercedes-Benz', 'Ferrari', 'Peugeot', 'Honda', 'Volkswagen', 'Porsche'],
+    volcano: ['Mount Vesuvius', 'Mount Fuji', 'Krakatoa', 'Mount St. Helens', 'Mount Etna'],
+    americas: ['USA', 'United States', 'Canada', 'Brazil'],
+    asia: ['Burma', 'Myanmar', 'Japan'],
+    africa: ['Swaziland', 'Eswatini', 'Nigeria'],
+  }
+  for (const [id, answers] of Object.entries(MUST)) {
+    test(`${id}: the answers everyone knows count`, () => {
+      const raw = pack.categories.find((c) => c.id === id)
+      assert.ok(raw, `the pack has ${id}`)
+      const category = cleanCategory(raw)
+      assert.deepEqual(answers.filter((a) => matchEntry(category.entries, a) < 0), [])
+    })
+  }
+  test('pasta keeps out pastries and other dumplings', () => {
+    const category = cleanCategory(pack.categories.find((c) => c.id === 'pasta'))
+    for (const wrong of ['Samosa', 'Empanada', 'Spring roll']) assert.equal(matchEntry(category.entries, wrong), -1, wrong)
   })
 })
