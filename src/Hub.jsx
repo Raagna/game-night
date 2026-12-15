@@ -69,7 +69,7 @@ const GAMES = [
     id: "anime",
     name: "Anime Clue Drop",
     tag: "1–10 players",
-    blurb: "Pick a category, spin for the format, then watch the clue build: a wall of faces, a vague one-liner, the song titles, the opening itself, the food on screen. Buzz in with the anime or any character’s name. The faster you buzz, the more you score.",
+    blurb: "Pick a category, spin for the format, then watch the clue build: a wall of faces, a vague one-liner, a roll call of names, a title with missing letters, the opening itself, the food on screen. Buzz in with the anime or any character’s name. The faster you buzz, the more you score.",
   },
   {
     id: "populous",

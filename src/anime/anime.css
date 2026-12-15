@@ -134,7 +134,8 @@ body:has(.ac), body:has(.ac-setup) {
 .ac-wedge { stroke: var(--ac-ink); stroke-width: 2.5; }
 .ac-wedge.is-faces { fill: var(--ac-cream); }
 .ac-wedge.is-description { fill: var(--ac-red); }
-.ac-wedge.is-songs { fill: var(--ac-cyan); }
+.ac-wedge.is-rollcall { fill: var(--ac-cyan); }
+.ac-wedge.is-letters { fill: var(--ac-red-hi); }
 .ac-wedge.is-intro { fill: var(--ac-sun); }
 .ac-wedge.is-outro { fill: var(--ac-dim); }
 .ac-wedge.is-food { fill: var(--ac-tangerine); }
@@ -167,12 +168,21 @@ body:has(.ac), body:has(.ac-setup) {
 @keyframes ac-slam { from { transform: scale(1.25); opacity: 0; } to { transform: none; opacity: 1; } }
 .ac-description { margin: 0; max-width: 30ch; font: 700 clamp(1.8rem, 3.6vw, 3.3rem)/1.15 var(--ac-body); text-wrap: balance; }
 .ac-description.is-small { font-size: clamp(1.1rem, 1.8vw, 1.5rem); max-width: 46ch; margin-top: 14px; }
-.ac-songs { display: grid; gap: 18px; justify-items: center; }
-.ac-song { margin: 0; display: grid; gap: 2px; }
-.ac-song small { font: 800 0.95rem var(--ac-font); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ac-red); }
-.ac-song b { font: 800 clamp(2rem, 4vw, 3.6rem)/1 var(--ac-font); }
-.ac-song span { font: 600 clamp(1.1rem, 1.8vw, 1.6rem) var(--ac-body); }
-.ac-song.is-waiting b { color: rgb(14 12 28 / 0.25); }
+/* Roll Call: a numbered list of names, two columns, filling in from the top; the star's name comes up last. */
+.ac-roll { list-style: none; counter-reset: roll; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: repeat(3, auto); gap: 14px 40px; width: min(100%, 980px); text-align: left; }
+.ac-roll li { counter-increment: roll; display: flex; align-items: baseline; gap: 14px; padding: 6px 0 8px; border-bottom: 3px solid var(--ac-ink); font: 800 clamp(1.6rem, 3.2vw, 3rem)/1.05 var(--ac-font); overflow-wrap: anywhere; min-width: 0; }
+.ac-roll li::before { content: counter(roll); flex: none; width: 1.4em; font-size: 0.6em; color: var(--ac-red); }
+.ac-roll li.is-waiting { color: rgb(14 12 28 / 0.25); border-bottom-style: dashed; }
+.ac-roll li:last-child.is-in { color: var(--ac-red); }
+@media (prefers-reduced-motion: no-preference) { .ac-roll li.is-in { animation: ac-slam 380ms cubic-bezier(0.2, 1.5, 0.4, 1) both; } }
+/* Missing Letters: one tile per letter, a blank tile for each one still hidden. */
+.ac-letters { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 28px; max-width: 100%; }
+.ac-word { display: flex; gap: 6px; }
+.ac-tile { display: grid; place-items: center; width: clamp(34px, 4.2vw, 62px); height: clamp(46px, 5.6vw, 82px); border: 3px solid var(--ac-ink); background: var(--ac-cream); font: 800 clamp(1.6rem, 3.4vw, 3rem)/1 var(--ac-font); text-transform: uppercase; }
+.ac-tile.is-blank { background: var(--ac-cream-2); border-bottom-width: 7px; }
+.ac-tile.is-mark { width: auto; min-width: 0.5em; border-color: transparent; background: none; }
+@media (prefers-reduced-motion: no-preference) { .ac-tile:not(.is-blank):not(.is-mark) { animation: ac-flip 320ms ease-out both; } }
+@keyframes ac-flip { from { transform: rotateX(90deg); } to { transform: none; } }
 .ac-extra { margin: 0; padding: 6px 14px; background: var(--ac-ink); color: var(--ac-cream); font: 700 1.3rem var(--ac-font); letter-spacing: 0.06em; }
 /* Intros and Outros: a speaker of bars that moves while the clip plays, and whether it's playing or paused. */
 .ac-clip { display: grid; gap: 22px; justify-items: center; }
@@ -230,7 +240,7 @@ body:has(.ac), body:has(.ac-setup) {
 .ac-answer { display: grid; grid-template-columns: minmax(0, 3fr) minmax(240px, 2fr); gap: 30px; width: 100%; align-items: start; text-align: left; }
 .ac-reveal { display: grid; grid-template-columns: auto 1fr; column-gap: 22px; align-items: start; }
 .ac-reveal > :not(.ac-star):not(.ac-panel-tag) { grid-column: 2; }
-.ac-reveal .ac-faces, .ac-reveal .ac-songs, .ac-reveal .ac-description { grid-column: 1 / -1; margin-top: 18px; }
+.ac-reveal .ac-faces, .ac-reveal .ac-roll, .ac-reveal .ac-description { grid-column: 1 / -1; margin-top: 18px; }
 .ac-title { margin: 4px 0 0; font: 800 clamp(1.7rem, 3.4vw, 3.4rem)/0.95 var(--ac-font); text-transform: uppercase; text-wrap: balance; overflow-wrap: anywhere; min-width: 0; }
 .ac-meta { margin: 8px 0 0; font: 600 1.2rem var(--ac-body); color: #4a4470; }
 .ac-star { grid-row: 1 / span 3; margin: 0; width: clamp(96px, 11vw, 150px); }
@@ -238,7 +248,7 @@ body:has(.ac), body:has(.ac-setup) {
 .ac-star .ac-no-picture { display: grid; place-items: center; aspect-ratio: 23 / 32; border: 3px solid var(--ac-ink); background: var(--ac-cream-2); }
 .ac-star figcaption { margin-top: 6px; font: 700 1rem/1.1 var(--ac-body); }
 .ac-reveal .ac-faces { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
-.ac-reveal .ac-songs { justify-items: start; }
+.ac-reveal .ac-roll li { font-size: clamp(1.1rem, 1.8vw, 1.6rem); }
 .ac-results h3 { margin: 0 0 10px; font: 800 1.3rem var(--ac-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ac-dim); }
 .ac-results ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .ac-results li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 14px; border: 2px solid var(--rule-strong); border-radius: 4px; background: rgb(14 12 28 / 0.45); }

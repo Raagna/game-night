@@ -238,6 +238,8 @@ const Cross = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 
 // wheel to it. With reduced motion it's just shown landed.
 const point = (angle, radius) => [radius * Math.sin((angle * Math.PI) / 180), -radius * Math.cos((angle * Math.PI) / 180)];
 const SPIN_ANIM = 3200;
+// A wedge's label, on two lines when it's too long for one ("Missing Letters").
+const wedgeLines = (slot) => { const name = formatName(slot).toUpperCase(), cut = name.indexOf(" "); return name.length > 12 && cut > 0 ? [name.slice(0, cut), name.slice(cut + 1)] : [name]; };
 function FormatWheel({ round, onTv }) {
   const slots = round.wheel || [], n = Math.max(1, slots.length), size = 360 / n, R = 100;
   const [view, setView] = useState({ angle: 0, ms: 0 }), seen = useRef(null);
@@ -263,7 +265,7 @@ function FormatWheel({ round, onTv }) {
             return <path key={i} d={`M0 0 L${x1} ${y1} A${R} ${R} 0 0 1 ${x2} ${y2} Z`} className={`ac-wedge is-${slot}`} />;
           })}
           {slots.map((slot, i) => (
-            <g key={i} transform={`rotate(${i * size})`}><text transform={`translate(0 ${-R * 0.58}) rotate(90)`} className="ac-wedge-text" dominantBaseline="middle" textAnchor="middle">{formatName(slot).toUpperCase()}</text></g>
+            <g key={i} transform={`rotate(${i * size})`}><text transform={`translate(0 ${-R * 0.58}) rotate(90)`} className="ac-wedge-text" dominantBaseline="middle" textAnchor="middle">{wedgeLines(slot).map((line, j, all) => <tspan key={j} x="0" dy={j ? "1.1em" : `${-0.55 * (all.length - 1)}em`}>{line}</tspan>)}</text></g>
           ))}
           {slots.map((_, i) => { const [x, y] = point(i * size - size / 2, 96); return <circle key={i} cx={x} cy={y} r="1.8" className="ac-peg" />; })}
           <circle r="15" fill={`url(#${gid}-hub)`} stroke="#0e0c1c" strokeWidth="2" />
@@ -308,12 +310,24 @@ function Faces({ clue, answer = null }) {
     </ol>
   );
 }
-function Songs({ clue }) {
+// Roll Call: the characters' names, one more at a time, the star last. In the answer, every name.
+function RollCall({ names, total }) {
   return (
-    <div className="ac-songs">
-      {clue.songs.map((song, i) => <p key={i} className="ac-song"><small>{i === 0 ? "Opening" : "Ending"}</small><b>“{song.title}”</b><span>{song.artist}</span></p>)}
-      {clue.songs.length < 2 && <p className="ac-song is-waiting"><small>Ending</small><b>…</b></p>}
-      {clue.extra && <p className="ac-extra">{[clue.extra.year, clue.extra.studio].filter(Boolean).join(" · ")}</p>}
+    <ol className="ac-roll" aria-label="Roll call">
+      {Array.from({ length: total }, (_, i) => <li key={i} className={names[i] ? "is-in" : "is-waiting"}>{names[i] || <span aria-hidden="true">?</span>}</li>)}
+    </ol>
+  );
+}
+// Missing Letters: the title as tiles, a blank for each letter still hidden. Words stay whole when the line wraps.
+function Letters({ board }) {
+  const left = board.flat().filter((ch) => ch == null).length;
+  return (
+    <div className="ac-letters" role="img" aria-label={`The title, with ${left} letters still hidden`}>
+      {board.map((word, w) => (
+        <span key={w} className="ac-word">
+          {word.map((ch, i) => <span key={i} className={`ac-tile${ch == null ? " is-blank" : /[\p{L}\p{N}]/u.test(ch) ? "" : " is-mark"}`}>{ch ?? ""}</span>)}
+        </span>
+      ))}
     </div>
   );
 }
@@ -362,7 +376,8 @@ function ClueStage({ game, clip }) {
       <p className="ac-panel-tag"><span>{round.category}</span><span>{formatName(round.format)}</span></p>
       {round.format === "faces" && <Faces clue={clue} />}
       {round.format === "description" && <p className="ac-description">{clue.description}</p>}
-      {round.format === "songs" && <Songs clue={clue} />}
+      {round.format === "rollcall" && <RollCall {...clue} />}
+      {round.format === "letters" && clue.board && <Letters board={clue.board} />}
       {(round.format === "intro" || round.format === "outro") && <Clip game={game} {...clip} />}
       {round.format === "food" && clue.pictures && <Food clue={clue} />}
     </div>
@@ -402,7 +417,7 @@ function AnswerStage({ game, onAction }) {
         <p className="ac-meta">{[answer.year, answer.studio].filter(Boolean).join(" · ")}</p>
         {answer.star && <figure className="ac-star"><Picture src={answer.star.image} alt="" /><figcaption>{answer.star.name}</figcaption></figure>}
         {round.format === "faces" && <Faces answer={answer} />}
-        {round.format === "songs" && <Songs clue={{ songs: [answer.songs.op, answer.songs.ed].filter(Boolean) }} />}
+        {round.format === "rollcall" && answer.roll && <RollCall names={answer.roll} total={answer.roll.length} />}
         {round.format === "description" && <p className="ac-description is-small">{answer.description}</p>}
         {round.format === "food" && answer.food?.length > 0 && <Food answer={answer} />}
         {answer.clip && <p className="ac-now-playing"><small>{answer.clip.kind === "op" ? "Opening" : "Ending"}</small><b>“{answer.clip.song || answer.songs?.[answer.clip.kind]?.title}”</b></p>}
@@ -608,7 +623,7 @@ export function AnimeSetup({ onCreate }) {
             <span><b>Food pictures</b><small>{foodReady ? `Adds Food to the wheel for shows that ${FOOD_BLOG.name} on Tumblr has posted food from (${foodShows} of the shows in play): a screenshot of the food, one more each step, then the dish’s name.` : foodNames ? "Not available right now: the game server has no Food pictures (it needs a Tumblr API key)." : "Checking for Food pictures…"}</small></span>
           </label>
         </section>
-        <p className="ac-formats">Formats on the wheel: <b>Faces</b> (a wall of characters, least known first), <b>Descriptions</b> (one vague line), <b>Song Titles</b> (the opening and ending song names), and with the options above <b>Intros</b>, <b>Outros</b> and <b>Food</b>. Scenes are still to come.</p>
+        <p className="ac-formats">Formats on the wheel: <b>Faces</b> (a wall of characters, least known first), <b>Descriptions</b> (one vague line), <b>Roll Call</b> (the characters’ names, least known first; for this one, answer with the anime’s title), <b>Missing Letters</b> (the title, filling in letter by letter), and with the options above <b>Intros</b>, <b>Outros</b> and <b>Food</b>. Scenes are still to come.</p>
         <div className="ac-final-row">
           <p className="ac-summary">{rounds} rounds · {DIFFICULTIES[difficulty].name} · 1 to 10 players</p>
           <button className="primary" disabled={busy || !pack} onClick={start}>{busy ? "Creating…" : pack ? "Create lobby" : "Loading shows…"}</button>
@@ -636,12 +651,14 @@ function useSend(game, playerId) {
 }
 function TypeAnswer({ game, playerId, mine }) {
   const [value, setValue] = useState(""), { send, error, busy } = useSend(game, playerId);
+  // Roll Call shows the characters, so their names don't count: it takes the anime's title.
+  const prompt = game.round.format === "rollcall" ? "The anime’s title" : "The anime or a character";
   const submit = (e) => { e.preventDefault(); if (value.trim() && !busy) send("anime:answer", { text: value.trim() }); };
   return (
     <form className="ac-answer-form" onSubmit={submit}>
       <div className="ac-form-top"><span>Buzzed at {seconds(mine.ms)} · worth {pointsAt(mine.ms)}</span><Clock game={game} deadline={mine.until} total={ANIME_TIMES.typeMs} /></div>
-      <label className="sr-only" htmlFor="ac-answer">The anime or a character</label>
-      <input id="ac-answer" autoFocus autoComplete="off" autoCapitalize="words" enterKeyHint="send" maxLength={MAX_ANSWER_LENGTH} placeholder="The anime or a character" value={value} onChange={(e) => setValue(e.target.value)} />
+      <label className="sr-only" htmlFor="ac-answer">{prompt}</label>
+      <input id="ac-answer" autoFocus autoComplete="off" autoCapitalize="words" enterKeyHint="send" maxLength={MAX_ANSWER_LENGTH} placeholder={prompt} value={value} onChange={(e) => setValue(e.target.value)} />
       {error && <p className="notice" role="alert">{error}</p>}
       <button className="primary" disabled={!value.trim() || busy}>{busy ? "Sending…" : "Answer"}</button>
     </form>
