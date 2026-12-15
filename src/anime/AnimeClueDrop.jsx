@@ -608,7 +608,7 @@ export function AnimeSetup({ onCreate }) {
             <span><b>Food pictures</b><small>{foodReady ? `Adds Food to the wheel for shows that ${FOOD_BLOG.name} on Tumblr has posted food from (${foodShows} of the shows in play): a screenshot of the food, one more each step, then the dish’s name.` : foodNames ? "Not available right now: the game server has no Food pictures (it needs a Tumblr API key)." : "Checking for Food pictures…"}</small></span>
           </label>
         </section>
-        <p className="ac-formats">Formats on the wheel: <b>Faces</b> (a wall of characters, least known first), <b>Descriptions</b> (one vague line), <b>Theme Songs</b> (the opening and ending song names), and with the options above <b>Intros</b>, <b>Outros</b> and <b>Food</b>. Scenes are still to come.</p>
+        <p className="ac-formats">Formats on the wheel: <b>Faces</b> (a wall of characters, least known first), <b>Descriptions</b> (one vague line), <b>Song Titles</b> (the opening and ending song names), and with the options above <b>Intros</b>, <b>Outros</b> and <b>Food</b>. Scenes are still to come.</p>
         <div className="ac-final-row">
           <p className="ac-summary">{rounds} rounds · {DIFFICULTIES[difficulty].name} · 1 to 10 players</p>
           <button className="primary" disabled={busy || !pack} onClick={start}>{busy ? "Creating…" : pack ? "Create lobby" : "Loading shows…"}</button>

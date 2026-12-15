@@ -36,7 +36,7 @@ export const POINTS = { top: 1000, bottom: 100, wrong: -100, picker: 200 }
 export const ROUND_COUNTS = [6, 10, 15]
 // How each format gives more away. `steps` lists when each part comes up, in ms from the start of the clue.
 // Faces: a growing wall of characters, least known first, ending with the star. Descriptions: one vague line, up the
-// whole time. Theme Songs: the opening's title and artist, then the ending's, then the year and studio.
+// whole time. Song Titles: the opening's title and artist, then the ending's, then the year and studio.
 // Intros and Outros: the TV plays the opening (or ending) from the top and lets it run, stopping only while somebody
 // answers; the year and studio come up at the last step. The audio streams from AnimeThemes while the game is on (see
 // the README).
@@ -46,7 +46,7 @@ export const ROUND_COUNTS = [6, 10, 15]
 export const FORMATS = {
   faces: { name: 'Faces', steps: [0, 5000, 10000, 15000, 20000, 25000] },
   description: { name: 'Descriptions', steps: [0] },
-  songs: { name: 'Theme Songs', steps: [0, 10000, 20000] },
+  songs: { name: 'Song Titles', steps: [0, 10000, 20000] },
   intro: { name: 'Intros', steps: [0, 24000] },
   outro: { name: 'Outros', steps: [0, 24000] },
   food: { name: 'Food', steps: [0, 8000, 16000, 24000] },
@@ -205,7 +205,7 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
     }
     return {}
   }
-  // The song that goes with the answer: the clip's own song, or the opening after a Theme Songs round.
+  // The song that goes with the answer: the clip's own song, or the opening after a Song Titles round.
   function answerClip(round) {
     const kind = CLIP_FORMATS[round.format] || (round.format === 'songs' ? 'op' : null), audio = kind && round.show.audio[kind]
     return audio ? { kind, url: audio.url, song: audio.song } : null
