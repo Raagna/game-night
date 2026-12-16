@@ -10,7 +10,7 @@ Sources (every answer is fetched once and cached in CACHE_DIR, so a rerun only f
   (MAIN / SUPPORTING / BACKGROUND), favourites and picture link. Adult titles and the Hentai genre are left out;
   shows in the Ecchi genre are marked "ecchi" so the setup can leave them out (it does by default: a shared TV).
 - AnisongDB (https://anisongdb.com): each show's opening and ending songs (title and artist), by MyAnimeList id.
-  Only the names go in the pack (the Theme Songs format shows them as text).
+  Only the names go in the pack (the answer names the song that plays under it).
 - MangaDex (https://mangadex.org, REST API): more ways to type a show's title. For each show related on AniList to a
   manga (its source, an alternative version or an adaptation), the show's title is searched on MangaDex and a result
   counts only if its AniList link is one of those manga; its title and Latin-script alternative titles join the show's

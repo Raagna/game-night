@@ -36,7 +36,9 @@ export const POINTS = { top: 1000, bottom: 100, wrong: -100, picker: 200 }
 export const ROUND_COUNTS = [6, 10, 15]
 // How each format gives more away. `steps` lists when each part comes up, in ms from the start of the clue.
 // Faces: a growing wall of characters, least known first, ending with the star. Descriptions: one vague line, up the
-// whole time. Theme Songs: the opening's title and artist, then the ending's, then the year and studio.
+// whole time. Roll Call: the characters' names, one more every five seconds, least known first and the star last;
+// the names on the list don't count as answers, so it takes the show's title. Missing Letters: the show's title as
+// blanks, with letters filling in, in random order, every four seconds, up to 60% of them.
 // Intros and Outros: the TV plays the opening (or ending) from the top and lets it run, stopping only while somebody
 // answers; the year and studio come up at the last step. The audio streams from AnimeThemes while the game is on (see
 // the README).
@@ -46,11 +48,15 @@ export const ROUND_COUNTS = [6, 10, 15]
 export const FORMATS = {
   faces: { name: 'Faces', steps: [0, 5000, 10000, 15000, 20000, 25000] },
   description: { name: 'Descriptions', steps: [0] },
-  songs: { name: 'Theme Songs', steps: [0, 10000, 20000] },
+  rollcall: { name: 'Roll Call', steps: [0, 5000, 10000, 15000, 20000, 25000] },
   intro: { name: 'Intros', steps: [0, 24000] },
   outro: { name: 'Outros', steps: [0, 24000] },
   food: { name: 'Food', steps: [0, 8000, 16000, 24000] },
+  letters: { name: 'Missing Letters', steps: [0, 4000, 8000, 12000, 16000, 20000, 24000] },
 }
+// Missing Letters: the share of the title's letters showing at each step (none at first, 60% at the last).
+export const LETTERS_SHOWN = 0.1
+export const MAX_ROLL_CALL = 6
 export const AUDIO_HOST = 'https://a.animethemes.moe/'
 const CLIP_FORMATS = { intro: 'op', outro: 'ed' }
 // Intros and Outros: one player answers at a time, and the clue stops while they do.
@@ -108,15 +114,24 @@ export function pickFood(posts, random = Math.random) {
   }
   return out
 }
-// The formats a show has clues for.
+// Roll Call's names: the last few characters (least known first, the star last), leaving out ones like "Narrator".
+const UNNAMED = new Set(['narrator'])
+export const rollCall = (show) => show.characters.filter((c) => !UNNAMED.has(c.name.toLowerCase())).slice(-MAX_ROLL_CALL)
+// Missing Letters' board: the title without a tag like "(TV)" at the end. Letters and digits are hidden; spaces and
+// punctuation show from the start.
+export const boardTitle = (show) => show.title.replace(/\s*\([^)]*\)\s*$/, '').trim() || show.title
+const HIDDEN = /[\p{L}\p{N}]/u
+const hiddenCount = (title) => [...title].filter((ch) => HIDDEN.test(ch)).length
+// The formats a show has clues for. Faces lead the wheel and Missing Letters ends it.
 export function formatsFor(show) {
   const out = []
   if (show.characters.filter((c) => c.image).length >= 4) out.push('faces')
   if (show.description) out.push('description')
-  if (show.songs.op && show.songs.ed) out.push('songs')
+  if (rollCall(show).length >= 4) out.push('rollcall')
   if (show.audio?.op) out.push('intro')
   if (show.audio?.ed) out.push('outro')
   if (show.food?.length) out.push('food')
+  if (hiddenCount(boardTitle(show)) >= 4) out.push('letters')
   return out
 }
 // The Food pictures are the server's own (foodFor), never what the setup sent.
@@ -157,11 +172,12 @@ function startsLongTitle(given, title) {
 }
 // The show's own titles, and every name of every character in the pack for it ("Luffy" and "One Piece" both count),
 // a character's two-part name in either order ("Uzumaki Naruto").
-export function answerIsRight(show, answer) {
+// Characters in `shown` (Roll Call's names, already on screen) don't count.
+export function answerIsRight(show, answer, shown = []) {
   const given = nameForm(text(answer, MAX_ANSWER_LENGTH))
   if (!normalizeAnswer(given)) return false
   if (show.names.some((name) => { const form = nameForm(name); return answersMatch(given, form) || startsLongTitle(given, form) })) return true
-  return show.characters.some((c) => c.names.some((name) => {
+  return show.characters.filter((c) => !shown.some((s) => s.name === c.name)).some((c) => c.names.some((name) => {
     const form = nameForm(name), parts = form.split(/\s+/)
     return answersMatch(given, form) || (parts.length === 2 && answersMatch(given, `${parts[1]} ${parts[0]}`))
   }))
@@ -193,7 +209,8 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
     const show = round.show, step = round.step
     if (round.format === 'faces') return { faces: show.characters.filter((c) => c.image).slice(-MAX_FACES).slice(0, step + 1).map((c) => c.image), total: Math.min(MAX_FACES, show.characters.filter((c) => c.image).length) }
     if (round.format === 'description') return { description: show.description }
-    if (round.format === 'songs') return { songs: [show.songs.op, step >= 1 ? show.songs.ed : null].filter(Boolean), extra: step >= 2 ? { year: show.year, studio: show.studio } : null }
+    if (round.format === 'rollcall') { const names = rollCall(show); return { names: names.slice(0, step + 1).map((c) => c.name), total: names.length } }
+    if (round.format === 'letters') return { board: letterBoard(round, step) }
     if (CLIP_FORMATS[round.format]) {
       const last = FORMATS[round.format].steps.length - 1
       return { extra: step >= last ? { year: show.year, studio: show.studio } : null }
@@ -205,9 +222,19 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
     }
     return {}
   }
-  // The song that goes with the answer: the clip's own song, or the opening after a Theme Songs round.
+  // Missing Letters' board at a step: the title's words, each a list of characters with null for a hidden one. The
+  // hidden ones fill in in the order dealt at the spin (round.letterOrder), never the whole title.
+  function letterBoard(round, step) {
+    const chars = [...boardTitle(round.show)], hidden = chars.map((ch, i) => (HIDDEN.test(ch) ? i : -1)).filter((i) => i >= 0)
+    const order = round.letterOrder || hidden.map((_, n) => n), count = Math.min(hidden.length - 1, Math.round(hidden.length * LETTERS_SHOWN * step))
+    const shown = new Set(order.slice(0, count).map((n) => hidden[n]))
+    const out = [[]]
+    chars.forEach((ch, i) => { if (ch === ' ') out.push([]); else out.at(-1).push(HIDDEN.test(ch) && !shown.has(i) ? null : ch) })
+    return out.filter((word) => word.length)
+  }
+  // The song that goes with the answer: the clip's own song.
   function answerClip(round) {
-    const kind = CLIP_FORMATS[round.format] || (round.format === 'songs' ? 'op' : null), audio = kind && round.show.audio[kind]
+    const kind = CLIP_FORMATS[round.format], audio = kind && round.show.audio[kind]
     return audio ? { kind, url: audio.url, song: audio.song } : null
   }
   // The audio the TV may play right now, if any. The screens never see this link (its file name names the show):
@@ -233,7 +260,7 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
       // Which clip the TV can load (from the countdown on, so the song starts with the clue): the round's spin number.
       clipSeq: clipFor(game) ? round.spinSeq : null,
       players: statuses, skips: round.skips, closed: !!round.closed,
-      answer: revealed ? { title: round.show.title, year: round.show.year, studio: round.show.studio, star: round.show.characters.at(-1) || null, faces: round.show.characters.filter((c) => c.image).slice(-MAX_FACES).map(({ name, image }) => ({ name, image })), songs: round.show.songs, clip: answerClip(round) && { kind: answerClip(round).kind, song: answerClip(round).song }, description: round.show.description, food: round.format === 'food' ? round.show.food : null, skipped: round.skipped, pickerBonus: round.pickerBonus } : null,
+      answer: revealed ? { title: round.show.title, year: round.show.year, studio: round.show.studio, star: round.show.characters.at(-1) || null, faces: round.show.characters.filter((c) => c.image).slice(-MAX_FACES).map(({ name, image }) => ({ name, image })), songs: round.show.songs, clip: answerClip(round) && { kind: answerClip(round).kind, song: answerClip(round).song }, description: round.show.description, roll: round.format === 'rollcall' ? rollCall(round.show).map((c) => c.name) : null, food: round.format === 'food' ? round.show.food : null, skipped: round.skipped, pickerBonus: round.pickerBonus } : null,
     }
   }
   function publicGame(game) {
@@ -315,13 +342,17 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
     if (round.phase !== 'pick' || !choice) return false
     round.category = choice.category
     round.show = choice.show
-    // The wheel shows every format the show has, repeated to six wedges; the landing is one of them at random.
+    // The wheel shows every format the show has, repeated to six wedges (more when it has more formats); the landing
+    // is one of them at random.
     const formats = formatsFor(choice.show)
-    round.wheel = Array.from({ length: 6 }, (_, i) => formats[i % formats.length])
+    round.wheel = Array.from({ length: Math.max(6, formats.length) }, (_, i) => formats[i % formats.length])
     const landing = Math.floor(random() * round.wheel.length)
     round.format = inTutorial(game) && formats.includes('faces') ? 'faces' : round.wheel[landing]
     round.spinSeq++
     round.landing = inTutorial(game) ? round.wheel.indexOf(round.format) : landing
+    // Missing Letters: the order the letters fill in, dealt now so every step of the clue agrees.
+    const letters = [...boardTitle(round.show)].filter((ch) => HIDDEN.test(ch)).length
+    round.letterOrder = round.format === 'letters' ? Array.from({ length: letters }, (_, n) => [random(), n]).sort((a, b) => a[0] - b[0]).map(([, n]) => n) : null
     event(game, 'spin', { category: round.category, format: round.format })
     setPhase(game, 'spin', ANIME_TIMES.spinMs)
     return true
@@ -408,7 +439,7 @@ export function createAnimeGames({ io, games, emitGame, schedule, clearGameTimer
     if (!guess) return { ok: false, error: 'Type an answer.' }
     mine.guess = guess
     delete mine.until
-    if (answerIsRight(round.show, guess)) {
+    if (answerIsRight(round.show, guess, round.format === 'rollcall' ? rollCall(round.show) : [])) {
       mine.state = 'right'
       mine.points = pointsAt(mine.ms)
       award(game, playerId, mine.points)

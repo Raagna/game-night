@@ -67,15 +67,15 @@ function toClue(h, game, index = 0) {
 
 describe('shows and formats', () => {
   test('a show has the formats it has clues for', () => {
-    assert.deepEqual(formatsFor(cleanShow(SHOW)), ['faces', 'description', 'songs'])
-    assert.deepEqual(formatsFor(cleanShow(OTHER)), ['faces', 'songs'])
-    assert.deepEqual(formatsFor(cleanShow({ ...SHOW, characters: SHOW.characters.slice(0, 3), description: '', songs: {} })), [])
+    assert.deepEqual(formatsFor(cleanShow(SHOW)), ['faces', 'description', 'rollcall', 'letters'])
+    assert.deepEqual(formatsFor(cleanShow(OTHER)), ['faces', 'rollcall', 'letters'])
+    assert.deepEqual(formatsFor(cleanShow({ ...SHOW, title: 'K', names: ['K'], characters: SHOW.characters.slice(0, 3), description: '', songs: {} })), [])
   })
   test('song clips: only AnimeThemes audio links, and the setup can turn them off', () => {
-    assert.deepEqual(formatsFor(cleanShow(CLIPS)), ['faces', 'description', 'songs', 'intro', 'outro'])
-    assert.deepEqual(formatsFor(cleanShow(CLIPS, { clips: false })), ['faces', 'description', 'songs'])
+    assert.deepEqual(formatsFor(cleanShow(CLIPS)), ['faces', 'description', 'rollcall', 'intro', 'outro', 'letters'])
+    assert.deepEqual(formatsFor(cleanShow(CLIPS, { clips: false })), ['faces', 'description', 'rollcall', 'letters'])
     const elsewhere = { ...SHOW, audio: { op: { url: 'https://evil.example/Naruto-OP1.ogg' }, ed: clip('../x', '') } }
-    assert.deepEqual(formatsFor(cleanShow(elsewhere)), ['faces', 'description', 'songs'])
+    assert.deepEqual(formatsFor(cleanShow(elsewhere)), ['faces', 'description', 'rollcall', 'letters'])
   })
   test('pictures only from AniList’s image server', () => {
     const show = cleanShow({ ...SHOW, characters: [{ name: 'Bad', image: 'https://evil.example/x.png' }] })
@@ -84,7 +84,7 @@ describe('shows and formats', () => {
   test('a game needs a round with a show that has a clue', () => {
     const h = harness()
     assert.throws(() => h.api.makeGame('ABCDEF', { rounds: [] }))
-    assert.throws(() => h.api.makeGame('ABCDEF', { rounds: [{ choices: [{ category: 'x', show: { title: 'Nothing' } }] }] }))
+    assert.throws(() => h.api.makeGame('ABCDEF', { rounds: [{ choices: [{ category: 'x', show: { title: 'K' } }] }] }), 'a title too short for Missing Letters, and nothing else')
   })
 })
 
@@ -153,7 +153,48 @@ describe('a round', () => {
   test('the wheel only holds formats the show has', () => {
     const h = harness({ random: () => 0.99 }), game = newGame(h)
     send(h, game, 'p0', 'anime:pick', { index: 1 })
-    assert.deepEqual([...new Set(game.round.wheel)].sort(), ['faces', 'songs'])
+    assert.deepEqual([...new Set(game.round.wheel)].sort(), ['faces', 'letters', 'rollcall'])
+  })
+  test('Faces show up once on the wheel when a show has six formats, and the wheel grows past six', () => {
+    const h = harness({ random: () => 0.55 }), game = newGame(h, { rounds: 1 })
+    game.round.choices = [{ category: 'Shounen', show: cleanShow(CLIPS) }]
+    send(h, game, game.round.picker, 'anime:pick', { index: 0 })
+    assert.deepEqual(game.round.wheel, ['faces', 'description', 'rollcall', 'intro', 'outro', 'letters'])
+    const fh = harness({ foodFor: () => FOOD_POSTS }), fed = newGame(fh, { rounds: 1 })
+    fed.round.choices = fh.api.makeGame('ABCDEG', { rounds: [{ choices: [{ category: 'Shounen', show: CLIPS }] }] }).rounds[0]
+    send(fh, fed, fed.round.picker, 'anime:pick', { index: 0 })
+    assert.deepEqual(fed.round.wheel, ['faces', 'description', 'rollcall', 'intro', 'outro', 'food', 'letters'], 'seven formats, seven wedges')
+  })
+  test('Roll Call: one more name every few seconds, the star last, and the names on it don’t count as answers', () => {
+    // Faces, description, rollcall, letters repeat to six wedges; 0.4 lands on the third (rollcall).
+    const h = harness({ random: () => 0.4 }), game = newGame(h)
+    toClue(h, game)
+    assert.equal(game.round.format, 'rollcall')
+    assert.deepEqual(h.api.publicGame(game).round.clue, { names: ['Iruka Umino'], total: 6 })
+    for (let i = 1; i < FORMATS.rollcall.steps.length; i++) h.fire('animeStep')
+    assert.equal(h.api.publicGame(game).round.clue.names.at(-1), 'Naruto Uzumaki', 'the star comes up last')
+    send(h, game, 'p1', 'anime:buzz')
+    assert.equal(send(h, game, 'p1', 'anime:answer', { text: 'Kakashi' }).right, false, 'a name on the list is no answer')
+    send(h, game, 'p2', 'anime:buzz')
+    assert.equal(send(h, game, 'p2', 'anime:answer', { text: 'naruto' }).right, true, 'the title is')
+  })
+  test('Missing Letters: the title as blanks, filling in a little at a time, never all of it', () => {
+    // Faces, description, rollcall, letters repeat to six wedges; 0.55 lands on the fourth (letters).
+    const h = harness({ random: () => 0.55 }), game = newGame(h)
+    game.round.choices = [{ category: 'Shounen', show: cleanShow({ ...SHOW, title: 'Naruto: Shippuden (TV)' }) }]
+    send(h, game, game.round.picker, 'anime:pick', { index: 0 })
+    h.fire(); h.fire()
+    assert.equal(game.round.format, 'letters')
+    const blanks = () => h.api.publicGame(game).round.clue.board.flat().filter((ch) => ch == null).length
+    assert.deepEqual(h.api.publicGame(game).round.clue.board, [[null, null, null, null, null, null, ':'], Array(9).fill(null)], 'punctuation shows; the "(TV)" tag doesn’t')
+    let last = blanks()
+    for (let i = 1; i < FORMATS.letters.steps.length; i++) {
+      h.fire('animeStep')
+      assert.ok(blanks() < last, `more letters at step ${i}`)
+      last = blanks()
+    }
+    assert.equal(last, 15 - Math.round(15 * 0.6), 'about 60% show at the end')
+    assert.ok(!JSON.stringify(h.api.publicGame(game)).includes('Shippuden'))
   })
   test('nothing that names the show reaches the screens before the answer', () => {
     const h = harness(), game = newGame(h)
@@ -299,7 +340,7 @@ describe('the host', () => {
     assert.equal(game.rounds.length, 3)
   })
   test('an Intros round plays the song on from the top, and its link never reaches the screens', () => {
-    // Five formats repeat to six wedges: faces, description, songs, intro, outro, faces. 0.55 lands on the fourth.
+    // Six formats, one wedge each: faces, description, rollcall, intro, outro, letters. 0.55 lands on the fourth.
     const h = harness({ random: () => 0.55 }), game = newGame(h, { rounds: 1 })
     game.round.choices = [{ category: 'Shounen', show: cleanShow(CLIPS) }]
     send(h, game, game.round.picker, 'anime:pick', { index: 0 })
@@ -385,7 +426,7 @@ describe('the host', () => {
     assert.equal(h.api.clipFor(game), null)
   })
   test('a Food round: pictures one by one, the dish last, the blog credited, and no post links before the answer', () => {
-    // Faces, description, songs, food repeat to six wedges; 0.55 lands on the fourth (food).
+    // Faces, description, rollcall, food, letters repeat to six wedges; 0.55 lands on the fourth (food).
     const h = harness({ random: () => 0.55, foodFor: (show) => (show.names.some((n) => foodKey(n) === 'naruto') ? FOOD_POSTS : []) })
     const game = newGame(h, { rounds: 1 })
     assert.equal(game.rounds[0][0].show.food.length, 3, 'the server added the pictures when the game was made')

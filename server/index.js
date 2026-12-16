@@ -18,6 +18,8 @@ import { createAnimeGames, FOOD_BLOG } from './anime.js'
 import { createFoodSource } from './food.js'
 import { createPopulousGames } from './populous.js'
 import { createDeepCutGames } from './deepcut.js'
+import { createHitsGames, songsFromPack, deezerLookup } from './hits.js'
+import { readFileSync } from 'node:fs'
 import { repeatHostTap } from './taps.js'
 import { decodeRoom, encodeClosed, encodeRoom, shiftClocks, storeFromEnv } from './snapshot.js'
 import { beginTutorial, endTutorial, publicTutorial, registerTutorial, setTutorialStep, skipCarried } from './tutorial.js'
@@ -134,11 +136,23 @@ const food = createFoodSource({ apiKey: process.env.TUMBLR_API_KEY })
 const anime = createAnimeGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave, foodFor: food.postsFor })
 const populous = createPopulousGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
 const deepcut = createDeepCutGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
+// Shortest Clip deals songs on the server (the picker chooses a genre and a year mid-game), so it reads its pack here.
+// Each song's preview comes from Deezer when it's dealt: their links expire within a day, so none are kept for long.
+const hitsSongs = (() => { try { return songsFromPack(JSON.parse(readFileSync(new URL('../public/data/hits-pack.json', import.meta.url), 'utf8'))) } catch (error) { console.warn(`Shortest Clip: no song pack (${error.message})`); return [] } })()
+const previews = new Map()
+async function hitsLookup(id) {
+  const kept = previews.get(id)
+  if (kept && kept.until > Date.now()) return kept.clip
+  const clip = await deezerLookup(id)
+  if (clip) { previews.set(id, { clip, until: Date.now() + 60 * 60 * 1000 }); if (previews.size > 2000) previews.delete(previews.keys().next().value) }
+  return clip
+}
+const hits = createHitsGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave, songs: hitsSongs, lookup: hitsLookup })
 // Each module provides { MAX_PLAYERS, makeGame, publicGame, playerJoined, playerLeft, hostAction, register },
 // and optionally hostJoined(game, socket) for a host screen or controller connecting and maxPlayers(game)
 // when the limit depends on the game (Spin & Solve teams take more phones than solo play), with fullMessage(game) for
 // what a phone that can't join is told when the reason isn't a full room (a Red Herring case that has been dealt).
-const modes = { survey, wheel, fib, price, tongue, budget, herring, minds, pindrop, anime, populous, deepcut }
+const modes = { survey, wheel, fib, price, tongue, budget, herring, minds, pindrop, anime, populous, deepcut, hits }
 // Looked up with hasOwn because the name comes from the browser ("toString" must not count as a game).
 const modeFor = (kind) => Object.hasOwn(modes, kind) ? modes[kind] : undefined
 const modeOf = (game) => modeFor(game?.kind)
@@ -734,6 +748,13 @@ app.get('/anime/clip/:code/:seq', (req, res) => {
   const game = games.get(String(req.params.code).toUpperCase()), url = game?.kind === 'anime' ? anime.clipFor(game) : null
   res.set('Cache-Control', 'no-store')
   if (!url || String(game.round.spinSeq) !== req.params.seq) return res.status(404).end()
+  res.redirect(302, url)
+})
+// Shortest Clip's song preview, the same way: the TV is sent on to Deezer's file, and the phones never see the link.
+app.get('/hits/clip/:code/:seq', (req, res) => {
+  const game = games.get(String(req.params.code).toUpperCase()), url = game?.kind === 'hits' ? hits.clipFor(game) : null
+  res.set('Cache-Control', 'no-store')
+  if (!url || String(game.round.seq) !== req.params.seq) return res.status(404).end()
   res.redirect(302, url)
 })
 // The anime names that have Food pictures, so the setup can deal some of those shows. No pictures or links here:

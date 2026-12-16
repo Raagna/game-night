@@ -179,6 +179,17 @@ or that blog.
 The one-line descriptions in `scripts/anime-descriptions.json` were written for this project. The logo is drawn in SVG,
 and the sounds are the house sounds synthesized in the browser.
 
+## Shortest Clip charts and songs
+
+The charts are Billboard's Year-End Hot 100 for each year from 1960 to 2025, read from English Wikipedia's "Billboard
+Year-End Hot 100 singles of YEAR" lists; the rankings are Billboard's. The tracks, their genres, covers and 30-second
+previews come from [Deezer](https://www.deezer.com) through its public API
+([developers.deezer.com](https://developers.deezer.com)). The songs belong to their artists and labels: the pack keeps
+only Deezer's track ids, the game server asks Deezer for a preview link when a song is dealt, the TV streams the preview
+from Deezer's servers during a game, and the answer links the track on Deezer. Nothing of the audio or the covers is
+copied. Shortest Clip is not affiliated with Billboard, Wikipedia or Deezer. The logo is drawn in SVG, and the sounds
+are the house sounds synthesized in the browser.
+
 ## Populous populations
 
 Country populations are the World Bank's "Population, total" (SP.POP.TOTL), latest year, from
