@@ -6,12 +6,12 @@
 //    that genre that this game hasn't played (public/data/hits-pack.json, built by scripts/build-hits-pack.py).
 // 2. Loading: the server asks Deezer for the song's 30-second preview (lookup, given by server/index.js). A song
 //    with no preview is swapped for another from the same pick.
-// 3. Bidding: "I can name that song in 10 seconds". Anyone can bid lower on their phone, 1 to MAX_BID seconds.
+// 3. Bidding: opens at MAX_BID (30) seconds, the length of a preview: "I can name that song in N seconds". Anyone can bid lower on their phone, 1 to MAX_BID seconds.
 //    Each bid restarts a short "going, going" clock; when it runs out, the lowest bidder has to name it. With no bid
 //    in the first bidOpenMs, the song goes straight to an open round.
 // 4. Countdown: 3, 2, 1.
 // 5. Solo: the TV plays the clip from the top for exactly the bid, then stops. The bidder can type from the start of
-//    the clip until typeMs after it stops. Right: (11 - bid) × 100 points (1000 for one second, 100 for ten). Wrong,
+//    the clip until typeMs after it stops. Right: pointsForBid(bid), 50 for every second under 31 (1500 for one second, 50 for thirty). Wrong,
 //    or out of time: POINTS.miss, and the song goes to the others.
 // 6. Steal (or the open round): the clip plays from the top for everyone else, as long as the preview runs. One
 //    buzz at a time: the song and the clock stop while that player types. Right: POINTS.steal. Wrong: POINTS.wrong and
@@ -29,9 +29,10 @@
 import { answersMatch, normalizeAnswer } from './text.js'
 
 export const HITS_TIMES = { pickMs: 25000, loadMs: 10000, bidOpenMs: 12000, goingMs: 5000, countdownMs: 3000, typeMs: 15000, stealMs: 32000, stealTypeMs: 12000, answerMs: 12000 }
-export const MAX_BID = 10
+export const MAX_BID = 30
 export const POINTS = { miss: -100, steal: 300, wrong: -100 }
-export const pointsForBid = (seconds) => (MAX_BID + 1 - seconds) * 100
+export const BID_STEP_POINTS = 50
+export const pointsForBid = (seconds) => (MAX_BID + 1 - seconds) * BID_STEP_POINTS
 export const ROUND_COUNTS = [6, 10, 15]
 export const ALL_GENRES = 'All genres'
 export const GENRES = ['Pop', 'Hip-Hop', 'Rock', 'R&B & Soul', 'Country', 'Dance']

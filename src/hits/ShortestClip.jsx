@@ -372,7 +372,7 @@ export function HitsSetup({ onCreate }) {
       <Logo />
       <section className="sc-setup-card">
         <h1>Set up Shortest Clip</h1>
-        <p className="sc-setup-intro">Each round a player picks a genre and a year, and one of that year’s top 100 hits is cued up. Then everyone bids: “I can name that song in 6 seconds.” “4.” “2!” The lowest bid hears exactly that much and has to name it, for up to 1000 points. Miss, and everyone else gets to steal.</p>
+        <p className="sc-setup-intro">Each round a player picks a genre and a year, and one of that year’s top 100 hits is cued up. Bidding opens at 30 seconds: “I can name that song in 20 seconds.” “12.” “5!” The lowest bid hears exactly that much and has to name it, for up to 1500 points. Miss, and everyone else gets to steal.</p>
         <fieldset className="sc-fieldset">
           <legend>Years</legend>
           <div className="sc-choice-row" role="radiogroup" aria-label="Years">
@@ -394,7 +394,7 @@ export function HitsSetup({ onCreate }) {
             <span><b>Play without a host</b><small>The game runs itself: each answer stays up a few seconds, then the next round starts. With a host, the host controller moves on from each answer.</small></span>
           </label>
         </section>
-        <p className="sc-formats">Scoring: a right answer scores 1000 for a 1-second bid, 100 less for each second more (100 at 10 seconds). A miss costs {-POINTS.miss}. A steal scores {POINTS.steal}, a wrong steal costs {-POINTS.wrong}. The songs play on the TV, so it needs the internet and its sound on.</p>
+        <p className="sc-formats">Bidding opens at {MAX_BID} seconds. Scoring: a right answer scores {pointsForBid(1)} for a 1-second bid, {pointsForBid(1) - pointsForBid(2)} less for each second more ({pointsForBid(MAX_BID)} at {MAX_BID} seconds). A miss costs {-POINTS.miss}. A steal scores {POINTS.steal}, a wrong steal costs {-POINTS.wrong}. The songs play on the TV, so it needs the internet and its sound on.</p>
         <div className="sc-final-row">
           <p className="sc-summary">{rounds} rounds · {era} · 1 to 10 players</p>
           <button className="primary" disabled={busy || !pack || !inPlay} onClick={start}>{busy ? "Creating…" : pack ? "Create lobby" : "Loading songs…"}</button>

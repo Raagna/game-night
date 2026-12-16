@@ -453,7 +453,7 @@ body:has(.sc), body:has(.sc-setup) {
 .sc-years { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .sc-years button { min-height: 48px; border: 3px solid var(--sc-ink); border-radius: 3px; background: var(--sc-cream); color: var(--sc-ink); font: 800 1.15rem var(--sc-font); }
 .sc-bid-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.sc-bid-grid button { display: grid; place-content: center; min-height: 72px; border: 4px solid var(--sc-ink); border-radius: 4px; background: var(--sc-sun); color: var(--sc-ink); font: 800 2rem/1 var(--sc-font); box-shadow: 4px 4px 0 var(--sc-ink); }
+.sc-bid-grid button { display: grid; place-content: center; min-height: 60px; border: 4px solid var(--sc-ink); border-radius: 4px; background: var(--sc-sun); color: var(--sc-ink); font: 800 1.75rem/1 var(--sc-font); box-shadow: 4px 4px 0 var(--sc-ink); }
 .sc-bid-grid button small { margin-top: 4px; font: 700 0.75rem var(--sc-body); }
 .sc-bid-grid button:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--sc-ink); }
 .sc-mine.is-holding { border-color: var(--sc-sun); }

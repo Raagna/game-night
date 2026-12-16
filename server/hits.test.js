@@ -70,10 +70,10 @@ describe('the pack and answers', () => {
     for (const typed of ["We Don't Need Another Hero", 'we dont need another hero', "We Don't Need Another Hero (Thunderdome)"]) assert.ok(answerIsRight(hero, typed), typed)
     for (const typed of ['George Michael', 'Whisper', 'Careless', '']) assert.ok(!answerIsRight(whisper, typed), typed)
   })
-  test('points fall with the bid: 1000 for one second, 100 for ten', () => {
-    assert.equal(pointsForBid(1), 1000)
-    assert.equal(pointsForBid(5), 600)
-    assert.equal(pointsForBid(10), 100)
+  test('points fall with the bid: 1500 for one second, 50 for thirty', () => {
+    assert.equal(pointsForBid(1), 1500)
+    assert.equal(pointsForBid(10), 1050)
+    assert.equal(pointsForBid(30), 50)
   })
   test('Deezer lookups: only Deezer’s own preview and cover links', async () => {
     const reply = (body, ok = true) => async () => ({ ok, json: async () => body })
@@ -109,7 +109,7 @@ describe('a round', () => {
   test('bids go lower, the last one wins, and a right answer scores by the bid', async () => {
     const h = harness(), game = newGame(h)
     await toBidding(h, game)
-    assert.equal(send(h, game, 'p1', 'hits:bid', { seconds: 11 }).ok, false, 'ten is the most')
+    assert.equal(send(h, game, 'p1', 'hits:bid', { seconds: 31 }).ok, false, 'thirty is the most')
     assert.equal(send(h, game, 'p1', 'hits:bid', { seconds: 6 }).ok, true)
     assert.equal(send(h, game, 'p1', 'hits:bid', { seconds: 5 }).ok, false, 'no bidding against yourself')
     assert.equal(send(h, game, 'p2', 'hits:bid', { seconds: 6 }).ok, false, 'a bid has to be lower')
@@ -124,8 +124,8 @@ describe('a round', () => {
     assert.equal(game.round.playMs, 4000, 'the clip plays for the bid')
     assert.equal(send(h, game, 'p1', 'hits:answer', { text: 'Careless Whisper' }).ok, false, 'only the bidder answers')
     const result = send(h, game, 'p2', 'hits:answer', { text: 'careless whisper' })
-    assert.deepEqual([result.right, result.points], [true, 700])
-    assert.equal(score(game, 'p2'), 700)
+    assert.deepEqual([result.right, result.points], [true, 1350])
+    assert.equal(score(game, 'p2'), 1350)
     assert.equal(game.round.phase, 'answer')
     assert.equal(h.api.publicGame(game).round.answer.title, 'Careless Whisper')
   })
