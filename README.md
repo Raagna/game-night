@@ -1,6 +1,6 @@
 # Game Night
 
-Party games for a TV and everyone's phones: Jeoparty!, Survey Says!, Spin & Solve, Fib or Fact, Price Check, Tip of the Tongue, Word Budget, Red Herring, Great Minds, Pin Drop, Anime Clue Drop, Populous and Deep Cut. One screen everyone can see hosts the game; players join on their phones by scanning a QR code and play from there.
+Party games for a TV and everyone's phones: Jeoparty!, Survey Says!, Spin & Solve, Fib or Fact, Price Check, Tip of the Tongue, Word Budget, Red Herring, Great Minds, Pin Drop, Anime Clue Drop, Shortest Clip, Populous and Deep Cut. One screen everyone can see hosts the game; players join on their phones by scanning a QR code and play from there.
 
 ## Games
 
@@ -187,6 +187,18 @@ The nichest valid answer wins, for 1 to 12 players, about 10 to 20 minutes.
 - **Practice round** (on by default): one easy category (a US state), with tips on the TV and every phone. Nothing scores.
 - **The pack**: `public/data/deepcut-pack.json`, built by `scripts/build-deepcut-pack.py` from Wikidata (each category's answers and other names) and English Wikipedia's page views (the last 60 days, from the MediaWiki API). Nothing is looked up during a game. Wikidata files famous things more than one way (Gouda is a kind of cheese rather than an instance of one, Bohemian Rhapsody a musical work rather than a song), so the queries take both, and `server/deepcut.test.js` checks the built pack against answers everyone would expect to count. Each answer also takes short forms of its names: "USA" for "the USA", "Burma" for "Union of Burma", and for car makers "Ford" for "Ford Motor Company".
 
+### Shortest Clip
+Name that hit in as few seconds as you dare, for 1 to 10 players, about 10 to 20 minutes.
+
+- **A round**: the picking player (everyone takes a turn) chooses a genre (All genres, Pop, Hip-Hop, Rock, R&B & Soul, Country or Dance) and then a year on their phone. The server deals one of that year's Billboard Year-End Hot 100 in that genre that this game hasn't played; nobody, the picker included, knows which.
+- **Bidding**: "I can name that song in 10 seconds." Anyone can bid lower on their phone (1 to 10 seconds). Each bid restarts a 5-second "going" clock; when it runs out, the lowest bidder has to name it. A 1-second bid sells at once. With no bid in the first 12 seconds, the song goes to an open round.
+- **Naming it**: after a 3-2-1, the TV plays the song's preview from the top for exactly the bid and stops. The bidder can type while it plays and for 15 seconds after. Right: 1000 points for 1 second, 100 less for each second more (100 for 10). Wrong, or out of time: −100.
+- **The steal**: after a miss (or with no bids), the preview plays from the top for everyone else, up to 30 seconds. One buzz at a time: the song and the clock stop while that player types. Right: +300. Wrong: −100 and out of the round. Everyone still in can press Skip.
+- **Answers**: the song's title. A parenthesis can be left out ("Satisfaction"), a typo or two is fine, and "by" and the artist after it are ignored ("Careless Whisper by George Michael").
+- **The answer** shows the cover, the title, the artist, the year and its place on the chart, with a link to the track on Deezer, while the song plays on.
+- **Years**: the setup picks a span (all years, or one decade from the 60s to the 2020s); the picker chooses the year within it. 6, 10 or 15 rounds.
+- **The pack**: `public/data/hits-pack.json`, built by `scripts/build-hits-pack.py`. The charts are Billboard's Year-End Hot 100 for 1960 to 2025, as listed on English Wikipedia. Each song is matched to a track on [Deezer](https://www.deezer.com) through its public API (same title and lead artist, no live, karaoke, remix or cover versions, the artist's own release over a compilation), and its genre is that album's Deezer genre folded into the game's seven, so genres are approximate (Deezer files Springsteen's "I'm on Fire" under Pop). Songs Deezer has no match for are left out, so a year has a little under 100. Only Deezer's track ids go in the pack: the game server asks Deezer for each song's preview link when it's dealt (they expire within a day) and keeps it an hour; the TV asks the game server for `/hits/clip/CODE/N` and is sent on to the file, so the phones never see it. The game server and the TV both need the internet: the server reaches `api.deezer.com`, the TV the preview and cover files on Deezer's servers.
+
 ### With or without a host
 Every game can be played two ways:
 
@@ -274,6 +286,7 @@ src/                  React client
   anime/              Anime Clue Drop screens and styles (its pack is public/data/anime-pack.json)
   populous/           Populous screens and styles (its pack is public/data/populous-pack.json)
   deepcut/            Deep Cut screens and styles (its pack is public/data/deepcut-pack.json)
+  hits/               Shortest Clip screens and styles (its pack is public/data/hits-pack.json)
   FastMoney.jsx       Fast Money finale
   BoardEditor.jsx     custom board editor
   MyBoards.jsx        saved boards, board file and JeopardyLabs import
@@ -302,6 +315,7 @@ server/               game server (Express + Socket.IO)
   streak.js           higher-or-lower streak rules, shared (populous.test.js tests them)
   populous.js         Populous game logic and scoring (populous.test.js tests it)
   deepcut.js          Deep Cut game logic, answer matching and scoring (deepcut.test.js tests it)
+  hits.js             Shortest Clip game logic, bidding, steals, answer matching and Deezer lookups (hits.test.js tests it)
   taps.js             ignores a host's (or phone's) double tap on a ruling (taps.test.js tests it)
   tutorial.js         a game's practice round: its steps and the skip rules (tutorial.test.js tests it)
   snapshot.js         saves rooms so games survive a restart (snapshot.test.js tests it)
