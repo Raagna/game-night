@@ -1,7 +1,7 @@
 import { test, describe, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { encodeRoom } from './snapshot.js'
-import { createHitsGames, songsFromPack, answerIsRight, pointsForBid, deezerLookup, HITS_TIMES, POINTS, ALL_GENRES, DEFAULT_VOLUME, REPLAY_TAIL_MS } from './hits.js'
+import { createHitsGames, songsFromPack, answerIsRight, pointsForBid, deezerLookup, HITS_TIMES, POINTS, ALL_GENRES, DEFAULT_VOLUME, REPLAY_TAIL_MS, missPoints, heardSeconds, stealPoints } from './hits.js'
 
 // Shortest Clip without sockets or real timers: scheduled clocks run when a test calls fire(), the clock is a number the
 // test moves on, and Deezer is a stub that answers at once.
@@ -74,6 +74,11 @@ describe('the pack and answers', () => {
     assert.equal(pointsForBid(1), 1500)
     assert.equal(pointsForBid(10), 1050)
     assert.equal(pointsForBid(30), 50)
+  })
+  test('a miss costs what the bid was worth, at least 100; a steal pays by what was heard', () => {
+    assert.deepEqual([missPoints(1), missPoints(10), missPoints(29), missPoints(30)], [-1500, -1050, -100, -100])
+    assert.deepEqual([heardSeconds(0, 0), heardSeconds(0, 4200), heardSeconds(6, 2000), heardSeconds(6, 9100), heardSeconds(0, Infinity)], [1, 5, 6, 10, 30])
+    assert.deepEqual([stealPoints(5, false), stealPoints(5, true), stealPoints(30, true)], [1300, 650, 25])
   })
   test('Deezer lookups: only Deezer’s own preview and cover links', async () => {
     const reply = (body, ok = true) => async () => ({ ok, json: async () => body })
@@ -174,18 +179,21 @@ describe('a round', () => {
     send(h, game, 'p1', 'hits:bid', { seconds: 3 })
     h.fire(); h.fire()
     assert.equal(send(h, game, 'p1', 'hits:answer', { text: 'Last Christmas' }).right, false)
-    assert.equal(score(game, 'p1'), POINTS.miss)
+    assert.equal(score(game, 'p1'), -1400, 'the bidder loses what 3 seconds was worth')
     assert.equal(game.round.phase, 'steal')
     assert.equal(send(h, game, 'p1', 'hits:buzz').ok, false, 'the bidder sits the steal out')
     assert.equal(send(h, game, 'p0', 'hits:buzz').ok, true)
+    assert.equal(h.api.publicGame(game).round.players.p0.worth, 700, 'a buzz straight away: the 3 seconds already heard, halved')
     assert.ok(game.round.pausedAt != null, 'a buzz stops the song and the clock')
     assert.equal(send(h, game, 'p2', 'hits:buzz').ok, false, 'one at a time')
     assert.equal(send(h, game, 'p0', 'hits:answer', { text: 'Wham' }).right, false)
     assert.equal(game.round.pausedAt, null, 'the song carries on after a wrong steal')
+    now += 7500
     send(h, game, 'p2', 'hits:buzz')
-    assert.equal(send(h, game, 'p2', 'hits:answer', { text: 'Careless Whisper' }).points, POINTS.steal)
-    assert.deepEqual([score(game, 'p0'), score(game, 'p2')], [POINTS.wrong, POINTS.steal])
+    assert.equal(send(h, game, 'p2', 'hits:answer', { text: 'Careless Whisper' }).points, 575, '8 seconds in: half of 1150')
+    assert.deepEqual([score(game, 'p0'), score(game, 'p2')], [POINTS.wrong, 575])
     assert.equal(game.round.phase, 'answer')
+    assert.equal(h.api.publicGame(game).round.players.p2.heard, 8, 'the answer shows when they buzzed')
   })
   test('the bidder running out of time counts as a miss', async () => {
     const h = harness(), game = newGame(h)
@@ -194,8 +202,17 @@ describe('a round', () => {
     h.fire(); h.fire()
     assert.equal(h.timers.hitsTyping.ms, 2000 + HITS_TIMES.typeMs, 'the clip, then time to type')
     h.fire('hitsTyping')
-    assert.equal(score(game, 'p1'), POINTS.miss)
+    assert.equal(score(game, 'p1'), missPoints(2))
     assert.equal(game.round.phase, 'steal')
+  })
+  test('no bids: a right answer in the open round pays in full for the seconds heard', async () => {
+    const h = harness(), game = newGame(h)
+    await toBidding(h, game)
+    h.fire(); h.fire()
+    assert.equal(game.round.phase, 'steal')
+    now += 4200
+    send(h, game, 'p1', 'hits:buzz')
+    assert.equal(send(h, game, 'p1', 'hits:answer', { text: 'Careless Whisper' }).points, pointsForBid(5))
   })
   test('no bids: the song plays for everyone, and skipping ends it', async () => {
     const h = harness(), game = newGame(h)

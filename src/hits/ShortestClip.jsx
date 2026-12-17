@@ -8,7 +8,7 @@ import { BackToHub } from "../Hub";
 import { useSound, useEventSounds, playWinnersTune, playDing, playBuzz, playTick } from "../survey/sounds";
 import { playBuzzIn, useClockTicks } from "../wheel/sounds";
 import HostControls from "../HostControls";
-import { HITS_TIMES, MAX_BID, POINTS, ROUND_COUNTS, ALL_GENRES, MAX_ANSWER_LENGTH, DEFAULT_VOLUME, pointsForBid } from "../../server/hits.js";
+import { HITS_TIMES, MAX_BID, POINTS, ROUND_COUNTS, ALL_GENRES, MAX_ANSWER_LENGTH, DEFAULT_VOLUME, pointsForBid, missPoints, heardSeconds, stealPoints } from "../../server/hits.js";
 import "./hits.css";
 
 // ---------- The pack (the setup only needs its years) ----------
@@ -220,6 +220,7 @@ function PlayStage({ game, clip }) {
     <div className={`sc-play${solo ? " is-solo" : " is-steal"}`}>
       <p className="sc-callout">{solo ? <><b>{nameOf(game, round.solo)}</b> bid {secs(round.bid)}</> : round.solo ? <>Steal! Buzz in, everyone but <b>{nameOf(game, round.solo)}</b></> : <>Open round: <b>buzz in</b> when you know it</>}</p>
       <Equalizer on={clip.playing} />
+      {!solo && !answering && !round.closed && <p className="sc-worth" role="status">A steal is worth <b>{stealPoints(heardSeconds(round.solo ? round.bid : 0, clip.at * 1000), !!round.solo)}</b> now</p>}
       {solo && <div className="sc-meter" role="img" aria-label={`${played.toFixed(1)} of ${round.bid} seconds played`}><span style={{ "--done": Math.min(1, played / round.bid) }} /><b>{played.toFixed(1)}</b><small>of {round.bid} s</small></div>}
       <p className={`sc-clip-state${answering ? " is-paused" : ""}`} role="status">
         {clip.failed ? "This song didn’t load. Press Skip on your phones to move on." : solo ? (answering ? (clip.playing ? "Listen…" : "Time to type!") : "") : answering ? <>Paused: <b>{nameOf(game, answering)}</b> is answering</> : clip.playing ? "Playing from the top" : "…"}
@@ -254,7 +255,7 @@ function AnswerStage({ game, onAction }) {
             <li key={id} className={`is-${p.state}`}>
               <b>{nameOf(game, id)}</b>
               <em>{p.points != null ? signed(p.points) : ""}</em>
-              {p.guess && <small>“{p.guess}”{id === round.solo ? ` · bid ${secs(round.bid)}` : ""}</small>}
+              {p.guess && <small>“{p.guess}”{id === round.solo ? ` · bid ${secs(round.bid)}` : p.heard ? ` · buzzed at ${secs(p.heard)}` : ""}</small>}
             </li>
           ))}
         </ol>
@@ -425,7 +426,7 @@ export function HitsSetup({ onCreate }) {
             <span><b>Play without a host</b><small>The game runs itself: each answer stays up a few seconds, then the next round starts. With a host, the host controller moves on from each answer.</small></span>
           </label>
         </section>
-        <p className="sc-formats">Bidding opens at {MAX_BID} seconds. Scoring: a right answer scores {pointsForBid(1)} for a 1-second bid, {pointsForBid(1) - pointsForBid(2)} less for each second more ({pointsForBid(MAX_BID)} at {MAX_BID} seconds). A miss costs {-POINTS.miss}. A steal scores {POINTS.steal}, a wrong steal costs {-POINTS.wrong}. The songs play on the TV, so it needs the internet and its sound on.</p>
+        <p className="sc-formats">Bidding opens at {MAX_BID} seconds. Scoring: a right answer scores {pointsForBid(1)} for a 1-second bid, {pointsForBid(1) - pointsForBid(2)} less for each second more ({pointsForBid(MAX_BID)} at {MAX_BID} seconds). A miss costs the bidder what it was worth (at least {-POINTS.minMiss}). A steal scores by how much of the song you’d heard when you buzzed, counting the bid: half of what a bid that long is worth (in full in an open round, when nobody bid). A wrong steal costs {-POINTS.wrong}. The songs play on the TV, so it needs the internet and its sound on.</p>
         <div className="sc-final-row">
           <p className="sc-summary">{rounds} rounds · {era} · 1 to 10 players</p>
           <button className="primary" disabled={busy || !pack || !inPlay} onClick={start}>{busy ? "Creating…" : pack ? "Create lobby" : "Loading songs…"}</button>
@@ -482,7 +483,7 @@ function BidPad({ game, playerId }) {
     <div className="sc-bidpad">
       <div className="sc-form-top"><span>{round.bid == null ? "Open the bidding" : <>Beat <b>{secs(round.bid)}</b> ({nameOf(game, round.bidder)})</>}</span><Clock game={game} /></div>
       <div className="sc-bid-grid">{Array.from({ length: top }, (_, i) => top - i).map((n) => <button key={n} disabled={busy} onClick={() => send("hits:bid", { seconds: n })}>{n}<small>{pointsForBid(n)} pts</small></button>)}</div>
-      <p className="sc-hint">Tap how many seconds you need. Lower is riskier, and worth more.</p>
+      <p className="sc-hint">Tap how many seconds you need. Lower is worth more, and a miss costs you what it was worth.</p>
       {error && <p className="notice" role="alert">{error}</p>}
     </div>
   );
@@ -492,7 +493,7 @@ function TypeAnswer({ game, playerId, mine }) {
   const submit = (e) => { e.preventDefault(); if (value.trim() && !busy) send("hits:answer", { text: value.trim() }); };
   return (
     <form className="sc-answer-form" onSubmit={submit}>
-      <div className="sc-form-top"><span>{round.phase === "solo" ? `Your ${secs(round.bid)} · worth ${pointsForBid(round.bid)}` : `Steal · worth ${POINTS.steal}`}</span><Clock game={game} deadline={mine.until} total={round.phase === "solo" ? (round.playMs || 0) + HITS_TIMES.typeMs : HITS_TIMES.stealTypeMs} /></div>
+      <div className="sc-form-top"><span>{round.phase === "solo" ? `Your ${secs(round.bid)} · worth ${pointsForBid(round.bid)}` : `Steal · worth ${mine.worth ?? "?"}`}</span><Clock game={game} deadline={mine.until} total={round.phase === "solo" ? (round.playMs || 0) + HITS_TIMES.typeMs : HITS_TIMES.stealTypeMs} /></div>
       <label className="sr-only" htmlFor="sc-answer">The song’s title</label>
       <input id="sc-answer" autoFocus autoComplete="off" autoCapitalize="words" enterKeyHint="send" maxLength={MAX_ANSWER_LENGTH} placeholder="The song’s title" value={value} onChange={(e) => setValue(e.target.value)} />
       {error && <p className="notice" role="alert">{error}</p>}

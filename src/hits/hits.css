@@ -484,3 +484,5 @@ body:has(.sc), body:has(.sc-setup) {
   color: var(--steel-hi); font: 600 0.95rem var(--flap-font); letter-spacing: 0.18em;
 }
 .sc-volume.is-tv b { font-size: 1rem; }
+.sc-worth { margin: 0; font: 700 1.3rem var(--sc-body); color: var(--sc-dim); }
+.sc-worth b { color: var(--sc-sun); font: 800 1.7rem var(--sc-font); font-variant-numeric: tabular-nums; }

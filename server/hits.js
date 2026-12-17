@@ -12,9 +12,11 @@
 // 4. Countdown: 3, 2, 1.
 // 5. Solo: the TV plays the clip from the top for exactly the bid, then stops. The bidder can type from the start of
 //    the clip until typeMs after it stops. Right: pointsForBid(bid), 50 for every second under 31 (1500 for one second, 50 for thirty). Wrong,
-//    or out of time: POINTS.miss, and the song goes to the others.
+//    or out of time: they lose what it was worth, missPoints(bid) (at least 100), and the song goes to the others.
 // 6. Steal (or the open round): the clip plays from the top for everyone else, as long as the preview runs. One
-//    buzz at a time: the song and the clock stop while that player types. Right: POINTS.steal. Wrong: POINTS.wrong and
+//    buzz at a time: the song and the clock stop while that player types. Right: stealPoints, by how much of the song they'd
+//    heard when they buzzed (the bid's seconds count as heard): what a bid that long is worth, halved after a miss
+//    (the open round, with no bid, pays it in full). Wrong: POINTS.wrong and
 //    out of the round. Everyone still in can press Skip; once all of them have, the answer comes up.
 // 7. Answer: the song, the artist, the year and its place on the chart, with the cover and a link to the track on
 //    Deezer. The clip plays on under it. Replay (replayClip, from the TV or the controller) plays it from the top again,
@@ -33,9 +35,16 @@ import { answersMatch, normalizeAnswer } from './text.js'
 
 export const HITS_TIMES = { pickMs: 25000, loadMs: 10000, bidOpenMs: 12000, goingMs: 5000, countdownMs: 3000, typeMs: 15000, stealMs: 32000, stealTypeMs: 12000, answerMs: 12000 }
 export const MAX_BID = 30
-export const POINTS = { miss: -100, steal: 300, wrong: -100 }
+export const POINTS = { wrong: -100, minMiss: -100 }
 export const BID_STEP_POINTS = 50
 export const pointsForBid = (seconds) => (MAX_BID + 1 - seconds) * BID_STEP_POINTS
+// A bidder who misses loses what the bid was worth, and never less than 100.
+export const missPoints = (bid) => Math.min(POINTS.minMiss, -pointsForBid(bid))
+// How much of the song a stealer had heard when they buzzed, in whole seconds: the clip so far, or the bid if that's
+// more (they heard the bidder's seconds too), 1 to MAX_BID.
+export const heardSeconds = (bid, elapsedMs) => Math.min(MAX_BID, Math.max(1, bid || 0, Math.ceil(Math.max(0, elapsedMs) / 1000)))
+// A right steal: what a bid of that many seconds is worth, halved after a miss (the open round pays it in full).
+export const stealPoints = (seconds, afterMiss) => (afterMiss ? pointsForBid(seconds) / 2 : pointsForBid(seconds))
 export const ROUND_COUNTS = [6, 10, 15]
 export const ALL_GENRES = 'All genres'
 export const GENRES = ['Pop', 'Hip-Hop', 'Rock', 'R&B & Soul', 'Country', 'Dance']
@@ -113,7 +122,7 @@ export function createHitsGames({ io, games, emitGame, schedule, clearGameTimers
   // Nothing that names the song before the answer, and never the clip's link (the TV asks /hits/clip for it).
   function publicRound(game) {
     const round = game.round, revealed = round.phase === 'answer' || game.status === 'complete'
-    const statuses = Object.fromEntries(Object.entries(round.players).map(([id, p]) => [id, { state: p.state, points: p.points ?? null, ...(revealed ? { guess: p.guess ?? null } : {}), ...(p.state === 'typing' ? { until: p.until } : {}) }]))
+    const statuses = Object.fromEntries(Object.entries(round.players).map(([id, p]) => [id, { state: p.state, points: p.points ?? null, ...(revealed ? { guess: p.guess ?? null, heard: p.heard ?? null } : {}), ...(p.state === 'typing' ? { until: p.until, worth: p.worth ?? null } : {}) }]))
     return {
       phase: round.phase, deadline: round.deadline, picker: round.picker, genre: round.genre, year: round.year, notice: round.notice || null,
       menu: round.phase === 'pick' ? menuFor(game) : null,
@@ -307,9 +316,9 @@ export function createHitsGames({ io, games, emitGame, schedule, clearGameTimers
   function missed(game, mine) {
     const round = game.round
     mine.state = 'missed'
-    mine.points = POINTS.miss
+    mine.points = missPoints(round.bid)
     delete mine.until
-    award(game, round.solo, POINTS.miss)
+    award(game, round.solo, mine.points)
     event(game, 'wrong', { playerId: round.solo })
     if (connected(game).some((p) => p.id !== round.solo)) startSteal(game); else endRound(game)
   }
@@ -336,7 +345,8 @@ export function createHitsGames({ io, games, emitGame, schedule, clearGameTimers
     if (round.players[playerId]) return { ok: false, error: round.players[playerId].state === 'typing' ? 'Type your answer!' : 'You’re done for this round.' }
     const answering = Object.keys(round.players).find((id) => round.players[id].state === 'typing')
     if (answering) return { ok: false, error: `${game.players.get(answering)?.name || 'Someone'} is answering. Wait for your turn.` }
-    round.players[playerId] = { state: 'typing', until: Date.now() + HITS_TIMES.stealTypeMs }
+    const now = Date.now(), heard = heardSeconds(round.solo ? round.bid : 0, round.closed ? Infinity : now - round.playAt)
+    round.players[playerId] = { state: 'typing', until: now + HITS_TIMES.stealTypeMs, heard, worth: stealPoints(heard, !!round.solo) }
     round.skips = round.skips.filter((id) => id !== playerId)
     event(game, 'buzz', { playerId })
     if (!round.closed) pauseClock(game)
@@ -352,7 +362,7 @@ export function createHitsGames({ io, games, emitGame, schedule, clearGameTimers
     delete mine.until
     const right = answerIsRight(round.song, guess)
     if (round.phase === 'solo') {
-      if (!right) { mine.guess = guess; missed(game, mine); return { ok: true, right: false, points: POINTS.miss } }
+      if (!right) { missed(game, mine); return { ok: true, right: false, points: mine.points } }
       mine.state = 'right'
       mine.points = pointsForBid(round.bid)
       award(game, playerId, mine.points)
@@ -361,7 +371,7 @@ export function createHitsGames({ io, games, emitGame, schedule, clearGameTimers
       return { ok: true, right: true, points: mine.points }
     }
     mine.state = right ? 'right' : 'wrong'
-    mine.points = right ? POINTS.steal : POINTS.wrong
+    mine.points = right ? mine.worth ?? stealPoints(MAX_BID, !!round.solo) : POINTS.wrong
     award(game, playerId, mine.points)
     event(game, right ? 'right' : 'wrong', { playerId, points: mine.points })
     if (right) endRound(game); else afterSteal(game)
