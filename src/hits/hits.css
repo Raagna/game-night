@@ -410,6 +410,8 @@ body:has(.sc), body:has(.sc-setup) {
 /* The clip playing. */
 .sc-play { display: grid; gap: 22px; justify-items: center; width: 100%; }
 .sc-play .sc-eq span { background: var(--sc-night-3); border-radius: 3px 3px 0 0; }
+/* The bounce stretches a bar up to 1.45 times its height, past the top of its box: keep that room clear of the line above. */
+.sc-play .sc-eq { margin-top: calc(clamp(90px, 16vh, 150px) * 0.45); }
 .sc-eq.is-on span { height: var(--h); background: var(--sc-red); }
 @media (prefers-reduced-motion: no-preference) { .sc-eq.is-on span { animation: sc-bounce calc(420ms + var(--i) * 37ms) ease-in-out calc(var(--i) * -90ms) infinite alternate; } }
 .sc-play .sc-clip-state { border-color: var(--sc-cream); }
@@ -470,7 +472,8 @@ body:has(.sc), body:has(.sc-setup) {
   border: 3px solid var(--sc-sun); background: transparent; color: var(--sc-sun);
   font: 800 1.15rem/1 var(--sc-font); letter-spacing: 0.04em; text-transform: uppercase;
 }
-.sc .sc-replay:hover { background: var(--sc-sun); color: var(--sc-ink); }
+.sc .sc-replay:hover:not(:disabled) { background: var(--sc-sun); color: var(--sc-ink); }
+.sc .sc-replay:disabled { border-color: var(--sc-night-3); background: transparent; color: var(--sc-dim); box-shadow: none; cursor: default; }
 .sc .sc-replay svg { width: 20px; height: 20px; flex: none; }
 .sc-phone .sc-replay { width: 100%; margin-top: 10px; }
 .sc-volume { display: flex; align-items: center; gap: 12px; margin-top: 14px; color: var(--sc-dim); font: 700 0.95rem var(--sc-body); }
