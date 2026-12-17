@@ -8,7 +8,7 @@ import { BackToHub } from "../Hub";
 import { useSound, useEventSounds, playWinnersTune, playDing, playBuzz, playTick } from "../survey/sounds";
 import { playBuzzIn, useClockTicks } from "../wheel/sounds";
 import HostControls from "../HostControls";
-import { HITS_TIMES, MAX_BID, POINTS, ROUND_COUNTS, ALL_GENRES, MAX_ANSWER_LENGTH, pointsForBid } from "../../server/hits.js";
+import { HITS_TIMES, MAX_BID, POINTS, ROUND_COUNTS, ALL_GENRES, MAX_ANSWER_LENGTH, DEFAULT_VOLUME, pointsForBid, missPoints, heardSeconds, stealPoints } from "../../server/hits.js";
 import "./hits.css";
 
 // ---------- The pack (the setup only needs its years) ----------
@@ -104,14 +104,15 @@ const Cross = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 
 // ---------- The clip on the TV ----------
 // The TV loads the round's preview from the countdown (the server sends it on to Deezer's file). Solo: it plays from
 // the top and stops at the bid, to the tenth of a second. A steal: from the top again, pausing while somebody answers.
-// The answer lets it play on. The sound switch mutes it like every other sound.
-function useClip(game) {
+// The answer lets it play on; Replay starts it from the top again and stops it at the bid, as the bidder heard it.
+// The sound switch mutes it like every other sound; the volume is the game's, so the controller can set it too.
+function useClip(game, volume) {
   const round = game.round, seq = game.status === "playing" ? round?.clipSeq ?? null : null, [muted] = useSound();
-  const audio = useRef(null), [state, setState] = useState({ playing: false, failed: false, at: 0 });
+  const audio = useRef(null), heardReplay = useRef(null), [state, setState] = useState({ playing: false, failed: false, at: 0 });
   useEffect(() => {
     if (seq == null) return;
     const a = new Audio(`${SERVER}/hits/clip/${game.code}/${seq}`);
-    a.preload = "auto"; a.volume = 0.9; a.muted = muted; audio.current = a;
+    a.preload = "auto"; a.volume = volume / 100; a.muted = muted; audio.current = a;
     const sync = () => setState((s) => ({ ...s, playing: !a.paused, at: a.currentTime }));
     const fail = () => setState((s) => ({ ...s, failed: true }));
     for (const name of ["playing", "pause", "ended", "timeupdate"]) a.addEventListener(name, sync);
@@ -119,7 +120,9 @@ function useClip(game) {
     return () => { a.pause(); a.removeAttribute("src"); a.load(); audio.current = null; setState({ playing: false, failed: false, at: 0 }); };
   }, [game.code, seq]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (audio.current) audio.current.muted = muted; }, [muted, seq]);
-  const phase = round?.phase, paused = round?.pausedAt != null, stopAt = phase === "solo" ? (round.playMs || 0) / 1000 : null;
+  useEffect(() => { if (audio.current) audio.current.volume = volume / 100; }, [volume, seq]);
+  const phase = round?.phase, paused = round?.pausedAt != null, replays = round?.replays || 0;
+  const stopAt = phase === "solo" ? (round.playMs || 0) / 1000 : phase === "answer" && replays && round.replayMs ? round.replayMs / 1000 : null;
   // A new solo or steal starts the clip from the top.
   useEffect(() => {
     const a = audio.current;
@@ -129,6 +132,9 @@ function useClip(game) {
   useEffect(() => {
     const a = audio.current;
     if (!a || !["solo", "steal", "answer"].includes(phase)) return;
+    // Each Replay (a new count) starts the clip from the top.
+    const replay = `${seq}:${replays}`;
+    if (phase === "answer" && replays && heardReplay.current !== replay) { heardReplay.current = replay; try { a.currentTime = 0; } catch {} }
     if (paused || (stopAt != null && a.currentTime >= stopAt)) { a.pause(); return; }
     if (a.paused) a.play().catch(() => {}); // blocked until someone taps the page: the sound button says "Click for sound"
     if (stopAt == null) return;
@@ -137,7 +143,7 @@ function useClip(game) {
     const watch = () => { if (a.currentTime >= stopAt) a.pause(); else frame = requestAnimationFrame(watch); };
     frame = requestAnimationFrame(watch);
     return () => cancelAnimationFrame(frame);
-  }, [seq, phase, paused, stopAt]);
+  }, [seq, phase, paused, stopAt, replays]);
   return state;
 }
 function useTvSounds(game) {
@@ -214,6 +220,7 @@ function PlayStage({ game, clip }) {
     <div className={`sc-play${solo ? " is-solo" : " is-steal"}`}>
       <p className="sc-callout">{solo ? <><b>{nameOf(game, round.solo)}</b> bid {secs(round.bid)}</> : round.solo ? <>Steal! Buzz in, everyone but <b>{nameOf(game, round.solo)}</b></> : <>Open round: <b>buzz in</b> when you know it</>}</p>
       <Equalizer on={clip.playing} />
+      {!solo && !answering && !round.closed && <p className="sc-worth" role="status">A steal is worth <b>{stealPoints(heardSeconds(round.solo ? round.bid : 0, clip.at * 1000), !!round.solo)}</b> now</p>}
       {solo && <div className="sc-meter" role="img" aria-label={`${played.toFixed(1)} of ${round.bid} seconds played`}><span style={{ "--done": Math.min(1, played / round.bid) }} /><b>{played.toFixed(1)}</b><small>of {round.bid} s</small></div>}
       <p className={`sc-clip-state${answering ? " is-paused" : ""}`} role="status">
         {clip.failed ? "This song didn’t load. Press Skip on your phones to move on." : solo ? (answering ? (clip.playing ? "Listen…" : "Time to type!") : "") : answering ? <>Paused: <b>{nameOf(game, answering)}</b> is answering</> : clip.playing ? "Playing from the top" : "…"}
@@ -248,13 +255,37 @@ function AnswerStage({ game, onAction }) {
             <li key={id} className={`is-${p.state}`}>
               <b>{nameOf(game, id)}</b>
               <em>{p.points != null ? signed(p.points) : ""}</em>
-              {p.guess && <small>“{p.guess}”{id === round.solo ? ` · bid ${secs(round.bid)}` : ""}</small>}
+              {p.guess && <small>“{p.guess}”{id === round.solo ? ` · bid ${secs(round.bid)}` : p.heard ? ` · buzzed at ${secs(p.heard)}` : ""}</small>}
             </li>
           ))}
         </ol>
-        {!game.hostless && <button className="primary sc-next" onClick={() => onAction("next", { at: nextAt(game) })}>{game.index >= game.roundCount - 1 ? "See final scores" : "Next round"}</button>}
+        <div className="sc-answer-actions">
+          {!game.hostless && <button className="primary sc-next" onClick={() => onAction("next", { at: nextAt(game) })}>{game.index >= game.roundCount - 1 ? "See final scores" : "Next round"}</button>}
+          <ReplayButton game={game} onAction={onAction} />
+        </div>
       </div>
     </div>
+  );
+}
+const replayLabel = (round) => (round.bid ? `Replay the ${secs(round.bid)}` : "Replay the clip");
+function ReplayButton({ game, onAction, className = "secondary sc-replay" }) {
+  const round = game.round;
+  if (round?.phase !== "answer" || game.status !== "playing") return null;
+  return <button className={className} onClick={() => onAction("replayClip")}><ReplayIcon /> {replayLabel(round)}</button>;
+}
+const ReplayIcon = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10a5.5 5.5 0 1 0 1.8-4.1" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /><path d="M3.5 3.5v4h4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+// The clip's volume. It's the game's, so the TV and the host's controller show and set the same level; the slider
+// moves at once and sends the level on.
+function VolumeSlider({ game, onAction, className = "" }) {
+  const level = game.volume ?? DEFAULT_VOLUME, [value, setValue] = useState(level);
+  useEffect(() => setValue(level), [level]);
+  return (
+    <label className={`sc-volume ${className}`}>
+      <span>Volume</span>
+      <input type="range" min="0" max="100" step="5" value={value} aria-valuetext={`${value}%`}
+        onChange={(e) => { const next = Number(e.target.value); setValue(next); onAction("volume", { level: next }); }} />
+      <b aria-hidden="true">{value}</b>
+    </label>
   );
 }
 function Lobby({ game, onAction }) {
@@ -311,11 +342,12 @@ const TV_TITLES = { pick: "Pick a genre and year", loading: "Finding a song…",
 export function HitsDisplay({ game, onAction }) {
   const round = game.round, playing = game.status !== "lobby" && round;
   useTvSounds(game);
-  const clip = useClip(game);
+  const clip = useClip(game, game.volume ?? DEFAULT_VOLUME);
   useClockTicks(round?.phase === "pick" || round?.phase === "bidding" ? round.deadline : null, game.serverNow);
   return (
     <main className={`display sc sc-tv is-${round?.phase || "lobby"}`}>
       <SoundToggle />
+      {game.status === "playing" && <VolumeSlider game={game} onAction={onAction} className="is-tv" />}
       <div className="sc-bulbs" aria-hidden="true" />
       <header className="sc-tv-bar">
         <Logo />
@@ -394,7 +426,7 @@ export function HitsSetup({ onCreate }) {
             <span><b>Play without a host</b><small>The game runs itself: each answer stays up a few seconds, then the next round starts. With a host, the host controller moves on from each answer.</small></span>
           </label>
         </section>
-        <p className="sc-formats">Bidding opens at {MAX_BID} seconds. Scoring: a right answer scores {pointsForBid(1)} for a 1-second bid, {pointsForBid(1) - pointsForBid(2)} less for each second more ({pointsForBid(MAX_BID)} at {MAX_BID} seconds). A miss costs {-POINTS.miss}. A steal scores {POINTS.steal}, a wrong steal costs {-POINTS.wrong}. The songs play on the TV, so it needs the internet and its sound on.</p>
+        <p className="sc-formats">Bidding opens at {MAX_BID} seconds. Scoring: a right answer scores {pointsForBid(1)} for a 1-second bid, {pointsForBid(1) - pointsForBid(2)} less for each second more ({pointsForBid(MAX_BID)} at {MAX_BID} seconds). A miss costs the bidder what it was worth (at least {-POINTS.minMiss}). A steal scores by how much of the song you’d heard when you buzzed, counting the bid: half of what a bid that long is worth (in full in an open round, when nobody bid). A wrong steal costs {-POINTS.wrong}. The songs play on the TV, so it needs the internet and its sound on.</p>
         <div className="sc-final-row">
           <p className="sc-summary">{rounds} rounds · {era} · 1 to 10 players</p>
           <button className="primary" disabled={busy || !pack || !inPlay} onClick={start}>{busy ? "Creating…" : pack ? "Create lobby" : "Loading songs…"}</button>
@@ -451,7 +483,7 @@ function BidPad({ game, playerId }) {
     <div className="sc-bidpad">
       <div className="sc-form-top"><span>{round.bid == null ? "Open the bidding" : <>Beat <b>{secs(round.bid)}</b> ({nameOf(game, round.bidder)})</>}</span><Clock game={game} /></div>
       <div className="sc-bid-grid">{Array.from({ length: top }, (_, i) => top - i).map((n) => <button key={n} disabled={busy} onClick={() => send("hits:bid", { seconds: n })}>{n}<small>{pointsForBid(n)} pts</small></button>)}</div>
-      <p className="sc-hint">Tap how many seconds you need. Lower is riskier, and worth more.</p>
+      <p className="sc-hint">Tap how many seconds you need. Lower is worth more, and a miss costs you what it was worth.</p>
       {error && <p className="notice" role="alert">{error}</p>}
     </div>
   );
@@ -461,7 +493,7 @@ function TypeAnswer({ game, playerId, mine }) {
   const submit = (e) => { e.preventDefault(); if (value.trim() && !busy) send("hits:answer", { text: value.trim() }); };
   return (
     <form className="sc-answer-form" onSubmit={submit}>
-      <div className="sc-form-top"><span>{round.phase === "solo" ? `Your ${secs(round.bid)} · worth ${pointsForBid(round.bid)}` : `Steal · worth ${POINTS.steal}`}</span><Clock game={game} deadline={mine.until} total={round.phase === "solo" ? (round.playMs || 0) + HITS_TIMES.typeMs : HITS_TIMES.stealTypeMs} /></div>
+      <div className="sc-form-top"><span>{round.phase === "solo" ? `Your ${secs(round.bid)} · worth ${pointsForBid(round.bid)}` : `Steal · worth ${mine.worth ?? "?"}`}</span><Clock game={game} deadline={mine.until} total={round.phase === "solo" ? (round.playMs || 0) + HITS_TIMES.typeMs : HITS_TIMES.stealTypeMs} /></div>
       <label className="sr-only" htmlFor="sc-answer">The song’s title</label>
       <input id="sc-answer" autoFocus autoComplete="off" autoCapitalize="words" enterKeyHint="send" maxLength={MAX_ANSWER_LENGTH} placeholder="The song’s title" value={value} onChange={(e) => setValue(e.target.value)} />
       {error && <p className="notice" role="alert">{error}</p>}
@@ -542,6 +574,8 @@ export function HitsController({ game, onAction }) {
       {round.phase === "pick" && <p className="sc-hint"><b>{nameOf(game, round.picker)}</b> is picking.</p>}
       {round.phase === "bidding" && <p className="sc-hint">{round.bidder ? <><b>{nameOf(game, round.bidder)}</b> bid {secs(round.bid)}.</> : "No bids yet."}</p>}
       {label && <button className="wide on" onClick={() => onAction("next", { at: nextAt(game) })}>{label}</button>}
+      <ReplayButton game={game} onAction={onAction} className="wide sc-replay" />
+      <VolumeSlider game={game} onAction={onAction} />
       <RoundControls game={game} onAction={onAction} />
       <section className="controller-players"><h2>Players</h2><PlayerTools game={game} onAction={onAction} /></section>
     </main>

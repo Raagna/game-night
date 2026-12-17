@@ -461,3 +461,28 @@ body:has(.sc), body:has(.sc-setup) {
 .sc-status small { display: block; margin-top: 8px; font: 600 1rem var(--sc-body); color: var(--sc-dim); }
 .sc-mine-title small:last-child { margin: 6px 0 0; letter-spacing: 0.04em; text-transform: none; }
 .sc-setup-intro + .sc-fieldset { margin-top: 8px; }
+
+/* ---------- Replay and volume ---------- */
+.sc-answer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.sc-answer-actions .sc-next { margin-top: 0; }
+.sc .sc-replay {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 20px;
+  border: 3px solid var(--sc-sun); background: transparent; color: var(--sc-sun);
+  font: 800 1.15rem/1 var(--sc-font); letter-spacing: 0.04em; text-transform: uppercase;
+}
+.sc .sc-replay:hover { background: var(--sc-sun); color: var(--sc-ink); }
+.sc .sc-replay svg { width: 20px; height: 20px; flex: none; }
+.sc-phone .sc-replay { width: 100%; margin-top: 10px; }
+.sc-volume { display: flex; align-items: center; gap: 12px; margin-top: 14px; color: var(--sc-dim); font: 700 0.95rem var(--sc-body); }
+.sc-volume span { letter-spacing: 0.12em; text-transform: uppercase; }
+.sc-volume input { flex: 1; min-width: 0; height: 32px; accent-color: var(--sc-sun); cursor: pointer; }
+.sc-volume b { min-width: 2.6ch; text-align: right; color: var(--sc-cream); font: 800 1.1rem var(--sc-font); font-variant-numeric: tabular-nums; }
+/* On the TV it sits on the bottom rail, right of Sound and Back to settings, as one of their steel labels. */
+.sc-volume.is-tv {
+  position: fixed; z-index: 5; bottom: calc(var(--frame) + 12px); left: calc(var(--frame) + 420px);
+  width: 240px; min-height: 40px; margin: 0; padding: 0 14px; border-radius: var(--radius-sm);
+  color: var(--steel-hi); font: 600 0.95rem var(--flap-font); letter-spacing: 0.18em;
+}
+.sc-volume.is-tv b { font-size: 1rem; }
+.sc-worth { margin: 0; font: 700 1.3rem var(--sc-body); color: var(--sc-dim); }
+.sc-worth b { color: var(--sc-sun); font: 800 1.7rem var(--sc-font); font-variant-numeric: tabular-nums; }
