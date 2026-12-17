@@ -2,6 +2,7 @@
 its genres, year, studio and popularity, the names of its first opening and ending songs, and links to their audio.
 
 Usage:  python scripts/build-anime-pack.py CACHE_DIR [--pages 40] [--refresh] [--report report.txt]
+        python scripts/build-anime-pack.py CACHE_DIR --audio-only   (only fetch the audio links again, into the pack as it is)
 Writes: public/data/anime-pack.json
 
 Sources (every answer is fetched once and cached in CACHE_DIR, so a rerun only fetches what's missing):
@@ -19,7 +20,11 @@ Sources (every answer is fetched once and cached in CACHE_DIR, so a rerun only f
 - AnimeThemes (https://animethemes.moe, GraphQL API at rs.animethemes.moe, 90 requests a minute): a link to the audio
   of each show's first opening and first ending, by AniList id, 50 shows to a request. The Intros and Outros formats
   play snippets of it on the TV, streamed from AnimeThemes' own server (a.animethemes.moe) while the game is on.
-  Entries marked as spoilers or NSFW are skipped. (Deezer's previews were the first idea, but its API terms, October
+  A version AnimeThemes marks as a spoiler or NSFW is used only when the theme has no clean one: those flags are about
+  the video (the animation spoils the plot, or shows nudity), and the game plays only the audio. Skipping them left
+  out the openings and endings of about a hundred shows (Kill la Kill, Elfen Lied, Steins;Gate, 5 Centimeters per
+  Second). Shows AnimeThemes doesn't list (most Ghibli films, Akira) have no clips, and a film with only an ending has
+  no Intro. (Deezer's previews were the first idea, but its API terms, October
   2026, only allow playing them inside Deezer's widget, which shows the song's title.)
 
 A show and its sequels, prequels, side stories, summaries and alternative versions are one entry (they're found
@@ -220,21 +225,55 @@ def first_songs(entries, mal_id):
 
 # ---------- Theme audio ----------
 def first_audio(anime):
-    """The first opening and first ending that aren't marked as spoilers or NSFW, with a link to their audio."""
+    """The first opening and first ending with a link to their audio: a version not marked as a spoiler or NSFW if any
+    theme of that kind has one, else a marked one (the marks are about the video; the game plays only the audio)."""
     out = {}
-    for theme in sorted(anime.get("themes") or [], key=lambda t: t.get("sequence") or 1):
-        kind = {"OP": "op", "ED": "ed"}.get(theme.get("type"))
-        if not kind or kind in out:
-            continue
-        for entry in sorted(theme.get("entries") or [], key=lambda e: e.get("version") or 1):
-            if entry.get("nsfw") or entry.get("spoiler"):
+    themes = sorted(anime.get("themes") or [], key=lambda t: t.get("sequence") or 1)
+    for clean in (True, False):
+        for theme in themes:
+            kind = {"OP": "op", "ED": "ed"}.get(theme.get("type"))
+            if not kind or kind in out:
                 continue
-            links = [((v.get("audio") or {}).get("link") or "") for v in (entry.get("videos") or {}).get("nodes") or []]
-            link = next((l for l in links if l.startswith(AUDIO_HOST)), None)
-            if link:
-                out[kind] = {"url": link, "song": tidy(((theme.get("song") or {}).get("title") or {}).get("romaji") or "")}
-                break
+            for entry in sorted(theme.get("entries") or [], key=lambda e: e.get("version") or 1):
+                if clean and (entry.get("nsfw") or entry.get("spoiler")):
+                    continue
+                links = [((v.get("audio") or {}).get("link") or "") for v in (entry.get("videos") or {}).get("nodes") or []]
+                link = next((l for l in links if l.startswith(AUDIO_HOST)), None)
+                if link:
+                    out[kind] = {"url": link, "song": tidy(((theme.get("song") or {}).get("title") or {}).get("romaji") or "")}
+                    break
     return out
+
+
+def fetch_audio(shows, cache, refresh):
+    """Links to each show's opening and ending audio, by AniList id, 50 ids to a request."""
+    audio = {}
+    for start in range(0, len(shows), 50):
+        batch = shows[start:start + 50]
+        print(f"AnimeThemes {start + 1}-{start + len(batch)}", file=sys.stderr)
+        data = cached(cache / "animethemes" / f"batch-{start:05d}-{batch[0]['id']}.json", refresh,
+                      lambda: request(ANIMETHEMES, {"query": THEMES_QUERY, "variables": {"id": [s["id"] for s in batch]}}), 1.0)
+        for anime in (data.get("data") or {}).get("filterAnimeByExternalSite") or []:
+            for resource in anime.get("resourcesV2") or []:
+                if resource.get("site") == "ANILIST" and resource.get("externalId") not in audio:
+                    audio[resource["externalId"]] = first_audio(anime)
+    return audio
+
+
+def audio_only(cache, refresh):
+    """Fetch the audio links again and put them in the pack as it stands, leaving everything else as it was."""
+    pack = json.loads(OUT.read_text(encoding="utf-8"))
+    audio = fetch_audio(pack["shows"], cache, refresh)
+    changed = {"op": 0, "ed": 0}
+    for show in pack["shows"]:
+        new = audio.get(show["id"]) or {}
+        for kind in ("op", "ed"):
+            if (show.get("audio") or {}).get(kind) != new.get(kind):
+                changed[kind] += 1
+        show["audio"] = new
+    OUT.write_text(json.dumps(pack, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    have = {kind: sum(bool(s["audio"].get(kind)) for s in pack["shows"]) for kind in ("op", "ed")}
+    print(f"{len(pack['shows'])} shows; opening audio: {have['op']}; ending audio: {have['ed']}; changed: {changed}", file=sys.stderr)
 
 
 # ---------- Building ----------
@@ -244,9 +283,12 @@ def main(argv):
     parser.add_argument("--pages", type=int, default=40)
     parser.add_argument("--refresh", action="store_true")
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--audio-only", action="store_true")
     args = parser.parse_args(argv)
     for sub in ("anilist", "anisongdb", "animethemes", "mangadex"):
         (args.cache / sub).mkdir(parents=True, exist_ok=True)
+    if args.audio_only:
+        return audio_only(args.cache, args.refresh)
 
     media = []
     for page in range(1, args.pages + 1):
@@ -341,17 +383,8 @@ def main(argv):
             found[kind] += 1
         show.pop("mal")
 
-    # Links to the opening's and ending's audio, 50 AniList ids to a request.
-    audio = {}
-    for start in range(0, len(shows), 50):
-        batch = shows[start:start + 50]
-        print(f"AnimeThemes {start + 1}-{start + len(batch)}", file=sys.stderr)
-        data = cached(args.cache / "animethemes" / f"batch-{start:05d}-{batch[0]['id']}.json", args.refresh,
-                      lambda: request(ANIMETHEMES, {"query": THEMES_QUERY, "variables": {"id": [s["id"] for s in batch]}}), 1.0)
-        for anime in (data.get("data") or {}).get("filterAnimeByExternalSite") or []:
-            for resource in anime.get("resourcesV2") or []:
-                if resource.get("site") == "ANILIST" and resource.get("externalId") not in audio:
-                    audio[resource["externalId"]] = first_audio(anime)
+    # Links to the opening's and ending's audio.
+    audio = fetch_audio(shows, args.cache, args.refresh)
     for show in shows:
         show["audio"] = audio.get(show["id"]) or {}
         for kind in show["audio"]:
