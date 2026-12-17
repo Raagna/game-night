@@ -21,7 +21,7 @@
 // 7. Answer: the song, the artist, the year and its place on the chart, with the cover and a link to the track on
 //    Deezer. The clip plays on under it. Replay (replayClip, from the TV or the controller) plays it from the top again,
 //    for exactly the winning bid if there was one; without a host, it holds the answer up long enough to hear it.
-//    Replay works in the solo too, once the bidder's seconds have played: they hear them again and get at least
+//    Replay works in the solo too, the whole time the bidder is guessing: they hear their seconds again from the top and get at least
 //    SOLO_REPLAY_TYPE_MS to type after.
 //
 // The clip's volume is the game's (volume, 0 to 100), so the controller can turn the TV up or down from the sofa.

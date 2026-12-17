@@ -104,7 +104,7 @@ const Cross = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 
 // ---------- The clip on the TV ----------
 // The TV loads the round's preview from the countdown (the server sends it on to Deezer's file). Solo: it plays from
 // the top and stops at the bid, to the tenth of a second. A steal: from the top again, pausing while somebody answers.
-// The answer lets it play on. Replay (in the solo once the bid has played, or on the answer) starts it from the top
+// The answer lets it play on. Replay (any time the bidder is guessing, or on the answer) starts it from the top
 // again and stops it at the bid, as the bidder heard it.
 // The sound switch mutes it like every other sound; the volume is the game's, so the controller can set it too.
 function useClip(game, volume) {
@@ -223,7 +223,7 @@ function PlayStage({ game, clip, onAction }) {
       <Equalizer on={clip.playing} />
       {!solo && <StealMeter game={game} />}
       {solo && <div className="sc-meter" role="img" aria-label={`${played.toFixed(1)} of ${round.bid} seconds played`}><span style={{ "--done": Math.min(1, played / round.bid) }} /><b>{played.toFixed(1)}</b><small>of {round.bid} s</small></div>}
-      {solo && !clip.playing && round.players[round.solo]?.state === "typing" && <ReplayButton game={game} onAction={onAction} />}
+      {solo && round.players[round.solo]?.state === "typing" && <ReplayButton game={game} onAction={onAction} />}
       <p className={`sc-clip-state${answering ? " is-paused" : ""}`} role="status">
         {clip.failed ? "This song didn’t load. Press Skip on your phones to move on." : solo ? (answering ? (clip.playing ? "Listen…" : "Time to type!") : "") : answering ? <>Paused: <b>{nameOf(game, answering)}</b> is answering</> : clip.playing ? "Playing from the top" : "…"}
       </p>
