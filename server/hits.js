@@ -19,8 +19,9 @@
 //    (the open round, with no bid, pays it in full). Wrong: POINTS.wrong and
 //    out of the round. Everyone still in can press Skip; once all of them have, the answer comes up.
 // 7. Answer: the song, the artist, the year and its place on the chart, with the cover and a link to the track on
-//    Deezer. The clip plays on under it. Replay (replayClip, from the TV or the controller) plays it from the top again,
-//    for exactly the winning bid if there was one; without a host, it holds the answer up long enough to hear it.
+//    Deezer. The clip plays on under it. The next round starts by itself after answerMs, with or without a host (whose
+//    Next goes straight on). Replay (replayClip, from the TV or the controller) plays it from the top again, for exactly
+//    the winning bid if there was one, and holds the answer up long enough to hear it.
 //    Replay works in the solo too, the whole time the bidder is guessing: they hear their seconds again from the top and get at least
 //    SOLO_REPLAY_TYPE_MS to type after.
 //
@@ -35,7 +36,7 @@
 // Nothing here imports node: modules, because the screens import the constants straight from this file.
 import { answersMatch, normalizeAnswer } from './text.js'
 
-export const HITS_TIMES = { pickMs: 25000, loadMs: 10000, bidOpenMs: 12000, goingMs: 5000, countdownMs: 3000, typeMs: 15000, stealMs: 32000, stealTypeMs: 12000, answerMs: 12000 }
+export const HITS_TIMES = { pickMs: 25000, loadMs: 10000, bidOpenMs: 12000, goingMs: 5000, countdownMs: 3000, typeMs: 15000, stealMs: 32000, stealTypeMs: 12000, answerMs: 5000 }
 export const MAX_BID = 30
 export const POINTS = { wrong: -100, minMiss: -100 }
 export const BID_STEP_POINTS = 50
@@ -163,7 +164,7 @@ export function createHitsGames({ io, games, emitGame, schedule, clearGameTimers
   function setPhase(game, phase, ms) {
     const round = game.round
     round.phase = phase
-    round.replays = 0
+    round.replays = 0 // Replay is once a phase
     round.deadline = ms ? Date.now() + ms : null
     if (ms) TIMERS.phase(game, ms)
   }
@@ -301,7 +302,7 @@ export function createHitsGames({ io, games, emitGame, schedule, clearGameTimers
     for (const p of Object.values(round.players)) if (p.state === 'typing') { p.state = 'cut'; delete p.until }
     if (round.song) game.history.push({ title: round.song.title, artist: round.song.artist, year: round.song.year, genre: round.genre, bid: round.bid, bidder: round.solo, skipped: round.skipped, players: Object.fromEntries(Object.entries(round.players).map(([id, p]) => [id, { state: p.state, points: p.points ?? null }])) })
     event(game, 'answer', { skipped: round.skipped })
-    setPhase(game, 'answer', game.hostless ? HITS_TIMES.answerMs : null)
+    setPhase(game, 'answer', HITS_TIMES.answerMs)
   }
   // The phase clock ran out, or the host tapped Next.
   function advance(game) {
@@ -429,7 +430,8 @@ export function createHitsGames({ io, games, emitGame, schedule, clearGameTimers
     if (action === 'skip' && playing) {
       if (['solo', 'steal'].includes(round.phase)) { round.skipped = true; endRound(game) } else if (round.phase !== 'answer') { if (round.song) game.history.push({ title: round.song.title, artist: round.song.artist, year: round.song.year, genre: round.genre, bid: null, bidder: null, skipped: true, players: {} }); nextRound(game) } else nextRound(game)
     }
-    if (action === 'replayClip' && playing && round.clip?.preview) {
+    // One replay a turn: once while the bidder is guessing, once on the answer (setPhase starts each count at 0).
+    if (action === 'replayClip' && playing && round.clip?.preview && !round.replays) {
       const now = Date.now(), mine = round.players[round.solo]
       if (round.phase === 'answer') {
         const need = (round.bid ? round.bid * 1000 : PREVIEW_MS) + REPLAY_TAIL_MS

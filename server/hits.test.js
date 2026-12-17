@@ -146,7 +146,20 @@ describe('a round', () => {
     h.api.hostAction(game, 'replayClip', {})
     h.api.hostAction(game, 'replayClip', {})
     const round = h.api.publicGame(game).round
-    assert.deepEqual([round.replays, round.replayMs, round.deadline], [2, 4000, null], 'each replay counts; a hosted answer waits for Next')
+    assert.deepEqual([round.replays, round.replayMs], [1, 4000], 'one replay a turn: the second press does nothing')
+    assert.equal(h.timers.hits.ms, 4000 + REPLAY_TAIL_MS, 'the answer stays up for the replay')
+  })
+  test('the answer moves on to the next round by itself after 5 seconds, with a host too', async () => {
+    const h = harness(), game = newGame(h)
+    await toBidding(h, game)
+    send(h, game, 'p1', 'hits:bid', { seconds: 4 })
+    h.fire(); h.fire()
+    send(h, game, 'p1', 'hits:answer', { text: 'careless whisper' })
+    assert.equal(game.round.phase, 'answer')
+    assert.equal(HITS_TIMES.answerMs, 5000)
+    assert.equal(h.timers.hits.ms, 5000)
+    h.fire()
+    assert.deepEqual([game.index, game.round.phase], [1, 'pick'])
   })
   test('Replay while the bidder is guessing: the seconds again, and time to type after', async () => {
     const h = harness(), game = newGame(h)
@@ -161,6 +174,10 @@ describe('a round', () => {
     assert.equal(round.players.p1.until, now + 4000 + SOLO_REPLAY_TYPE_MS, 'the clip, then time to type')
     assert.equal(h.timers.hits.ms, 4000 + SOLO_REPLAY_TYPE_MS)
     assert.equal(h.timers.hitsTyping.ms, 4000 + SOLO_REPLAY_TYPE_MS)
+    now += 3000
+    h.api.hostAction(game, 'replayClip', {})
+    assert.equal(game.round.players.p1.until, now - 3000 + 4000 + SOLO_REPLAY_TYPE_MS, 'a second replay is ignored, and buys no time')
+    assert.equal(h.api.publicGame(game).round.replays, 1)
     send(h, game, 'p1', 'hits:answer', { text: 'careless whisper' })
     assert.equal(game.round.phase, 'answer')
     assert.equal(h.api.publicGame(game).round.replays, 0, 'the answer starts its own count, so the song plays on')

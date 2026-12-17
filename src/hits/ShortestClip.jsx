@@ -287,7 +287,9 @@ const replayLabel = (round) => (round.bid ? `Replay the ${secs(round.bid)}` : "R
 function ReplayButton({ game, onAction, className = "secondary sc-replay" }) {
   const round = game.round;
   if (game.status !== "playing" || !(round?.phase === "answer" || (round?.phase === "solo" && round.players[round.solo]?.state === "typing"))) return null;
-  return <button className={className} onClick={() => onAction("replayClip")}><ReplayIcon /> {replayLabel(round)}</button>;
+  // One press a turn: once it's used, the button says so and stays put so the layout doesn't jump.
+  const used = round.replays > 0;
+  return <button className={className} disabled={used} onClick={() => onAction("replayClip")}><ReplayIcon /> {used ? "Replayed" : replayLabel(round)}</button>;
 }
 const ReplayIcon = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10a5.5 5.5 0 1 0 1.8-4.1" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /><path d="M3.5 3.5v4h4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 // The clip's volume. It's the game's, so the TV and the host's controller show and set the same level; the slider

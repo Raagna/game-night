@@ -472,7 +472,8 @@ body:has(.sc), body:has(.sc-setup) {
   border: 3px solid var(--sc-sun); background: transparent; color: var(--sc-sun);
   font: 800 1.15rem/1 var(--sc-font); letter-spacing: 0.04em; text-transform: uppercase;
 }
-.sc .sc-replay:hover { background: var(--sc-sun); color: var(--sc-ink); }
+.sc .sc-replay:hover:not(:disabled) { background: var(--sc-sun); color: var(--sc-ink); }
+.sc .sc-replay:disabled { border-color: var(--sc-night-3); background: transparent; color: var(--sc-dim); box-shadow: none; cursor: default; }
 .sc .sc-replay svg { width: 20px; height: 20px; flex: none; }
 .sc-phone .sc-replay { width: 100%; margin-top: 10px; }
 .sc-volume { display: flex; align-items: center; gap: 12px; margin-top: 14px; color: var(--sc-dim); font: 700 0.95rem var(--sc-body); }
