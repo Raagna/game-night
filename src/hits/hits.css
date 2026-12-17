@@ -414,7 +414,7 @@ body:has(.sc), body:has(.sc-setup) {
 @media (prefers-reduced-motion: no-preference) { .sc-eq.is-on span { animation: sc-bounce calc(420ms + var(--i) * 37ms) ease-in-out calc(var(--i) * -90ms) infinite alternate; } }
 .sc-play .sc-clip-state { border-color: var(--sc-cream); }
 .sc-play .sc-clip-state:empty { display: none; }
-.sc-meter { position: relative; display: flex; align-items: baseline; justify-content: center; gap: 8px; width: min(100%, 640px); padding: 10px; border: 3px solid var(--sc-cream); overflow: hidden; }
+.sc-meter { position: relative; height: auto; display: flex; align-items: baseline; justify-content: center; gap: 8px; width: min(100%, 640px); padding: 10px; border: 3px solid var(--sc-cream); overflow: hidden; }
 .sc-meter span { position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--done)); background: var(--sc-red); }
 .sc-meter b, .sc-meter small { position: relative; }
 .sc-meter b { font: 800 2.6rem/1 var(--sc-font); font-variant-numeric: tabular-nums; }
@@ -484,5 +484,10 @@ body:has(.sc), body:has(.sc-setup) {
   color: var(--steel-hi); font: 600 0.95rem var(--flap-font); letter-spacing: 0.18em;
 }
 .sc-volume.is-tv b { font-size: 1rem; }
-.sc-worth { margin: 0; font: 700 1.3rem var(--sc-body); color: var(--sc-dim); }
-.sc-worth b { color: var(--sc-sun); font: 800 1.7rem var(--sc-font); font-variant-numeric: tabular-nums; }
+/* The steal's points: a bar that drains as the clip plays, the score at its end, as in Anime Clue Drop. */
+.sc-points { position: relative; width: min(100%, 640px); height: 52px; border: 3px solid var(--sc-cream); background: var(--sc-night-3); display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 0 16px; overflow: hidden; }
+.sc-points-bar { position: absolute; inset: 0 auto 0 0; width: calc(var(--left) * 100%); background: var(--sc-red); transition: width 100ms linear; }
+.sc-points b, .sc-points small { position: relative; }
+.sc-points b { font: 800 2.2rem/1 var(--sc-font); font-variant-numeric: tabular-nums; text-shadow: 2px 2px 0 var(--sc-ink); }
+.sc-points small { font: 700 1rem var(--sc-font); letter-spacing: 0.1em; text-transform: uppercase; }
+.sc-points.is-paused .sc-points-bar { background: var(--sc-dim); }

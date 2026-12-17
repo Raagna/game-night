@@ -21,6 +21,8 @@
 // 7. Answer: the song, the artist, the year and its place on the chart, with the cover and a link to the track on
 //    Deezer. The clip plays on under it. Replay (replayClip, from the TV or the controller) plays it from the top again,
 //    for exactly the winning bid if there was one; without a host, it holds the answer up long enough to hear it.
+//    Replay works in the solo too, once the bidder's seconds have played: they hear them again and get at least
+//    SOLO_REPLAY_TYPE_MS to type after.
 //
 // The clip's volume is the game's (volume, 0 to 100), so the controller can turn the TV up or down from the sofa.
 //
@@ -52,6 +54,8 @@ export const MAX_ANSWER_LENGTH = 80
 export const DEFAULT_VOLUME = 90
 // Without a host, a replay keeps the answer up for the clip plus this long.
 export const REPLAY_TAIL_MS = 4000
+// A replay while the bidder is guessing leaves them at least this long to type once it ends.
+export const SOLO_REPLAY_TYPE_MS = 8000
 export const DEEZER_HOST = 'https://api.deezer.com/'
 const MAX_PLAYERS = 10
 const PREVIEW_MS = 30000
@@ -128,7 +132,7 @@ export function createHitsGames({ io, games, emitGame, schedule, clearGameTimers
       menu: round.phase === 'pick' ? menuFor(game) : null,
       bid: round.bid, bidder: round.bidder, bids: round.bids, solo: round.solo,
       playAt: round.playAt, playMs: round.playMs, pausedAt: round.pausedAt ?? null, pausedLeft: round.pausedLeft ?? null,
-      clipSeq: clipFor(game) ? round.seq : null, replays: round.replays || 0, replayMs: round.phase === 'answer' && round.bid ? round.bid * 1000 : null,
+      clipSeq: clipFor(game) ? round.seq : null, replays: round.replays || 0, replayMs: ['answer', 'solo'].includes(round.phase) && round.bid ? round.bid * 1000 : null,
       players: statuses, skips: round.skips, closed: !!round.closed,
       answer: revealed && round.song ? { title: round.song.title, artist: round.song.artist, year: round.song.year, rank: round.song.rank, genre: round.song.genre, cover: round.clip?.cover || null, link: round.clip?.link || null, skipped: !!round.skipped } : null,
     }
@@ -159,6 +163,7 @@ export function createHitsGames({ io, games, emitGame, schedule, clearGameTimers
   function setPhase(game, phase, ms) {
     const round = game.round
     round.phase = phase
+    round.replays = 0
     round.deadline = ms ? Date.now() + ms : null
     if (ms) TIMERS.phase(game, ms)
   }
@@ -424,10 +429,20 @@ export function createHitsGames({ io, games, emitGame, schedule, clearGameTimers
     if (action === 'skip' && playing) {
       if (['solo', 'steal'].includes(round.phase)) { round.skipped = true; endRound(game) } else if (round.phase !== 'answer') { if (round.song) game.history.push({ title: round.song.title, artist: round.song.artist, year: round.song.year, genre: round.genre, bid: null, bidder: null, skipped: true, players: {} }); nextRound(game) } else nextRound(game)
     }
-    if (action === 'replayClip' && playing && round.phase === 'answer' && round.clip?.preview) {
-      round.replays = (round.replays || 0) + 1
-      const need = (round.bid ? round.bid * 1000 : PREVIEW_MS) + REPLAY_TAIL_MS
-      if (round.deadline && round.deadline - Date.now() < need) setPhase(game, 'answer', need)
+    if (action === 'replayClip' && playing && round.clip?.preview) {
+      const now = Date.now(), mine = round.players[round.solo]
+      if (round.phase === 'answer') {
+        const need = (round.bid ? round.bid * 1000 : PREVIEW_MS) + REPLAY_TAIL_MS
+        if (round.deadline && round.deadline - now < need) setPhase(game, 'answer', need)
+        round.replays = (round.replays || 0) + 1
+      } else if (round.phase === 'solo' && mine?.state === 'typing') {
+        // The bidder hears their seconds again, and still has a while to type once they end.
+        mine.until = Math.max(mine.until, now + round.playMs + SOLO_REPLAY_TYPE_MS)
+        round.deadline = mine.until
+        TIMERS.phase(game, round.deadline - now)
+        armTyping(game)
+        round.replays = (round.replays || 0) + 1
+      }
     }
     if (action === 'volume') { const level = Math.round(Number(payload?.level)); if (Number.isFinite(level)) game.volume = Math.min(100, Math.max(0, level)) }
     if (action === 'endGame' && game.status === 'playing') finish(game)

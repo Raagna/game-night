@@ -104,7 +104,8 @@ const Cross = () => <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 
 // ---------- The clip on the TV ----------
 // The TV loads the round's preview from the countdown (the server sends it on to Deezer's file). Solo: it plays from
 // the top and stops at the bid, to the tenth of a second. A steal: from the top again, pausing while somebody answers.
-// The answer lets it play on; Replay starts it from the top again and stops it at the bid, as the bidder heard it.
+// The answer lets it play on. Replay (in the solo once the bid has played, or on the answer) starts it from the top
+// again and stops it at the bid, as the bidder heard it.
 // The sound switch mutes it like every other sound; the volume is the game's, so the controller can set it too.
 function useClip(game, volume) {
   const round = game.round, seq = game.status === "playing" ? round?.clipSeq ?? null : null, [muted] = useSound();
@@ -133,8 +134,8 @@ function useClip(game, volume) {
     const a = audio.current;
     if (!a || !["solo", "steal", "answer"].includes(phase)) return;
     // Each Replay (a new count) starts the clip from the top.
-    const replay = `${seq}:${replays}`;
-    if (phase === "answer" && replays && heardReplay.current !== replay) { heardReplay.current = replay; try { a.currentTime = 0; } catch {} }
+    const replay = `${seq}:${phase}:${replays}`;
+    if ((phase === "answer" || phase === "solo") && replays && heardReplay.current !== replay) { heardReplay.current = replay; try { a.currentTime = 0; } catch {} }
     if (paused || (stopAt != null && a.currentTime >= stopAt)) { a.pause(); return; }
     if (a.paused) a.play().catch(() => {}); // blocked until someone taps the page: the sound button says "Click for sound"
     if (stopAt == null) return;
@@ -213,19 +214,34 @@ function Statuses({ game }) {
     </ul>
   );
 }
-function PlayStage({ game, clip }) {
+function PlayStage({ game, clip, onAction }) {
   const round = game.round, solo = round.phase === "solo", answering = Object.keys(round.players).find((id) => round.players[id].state === "typing");
   const played = Math.min(solo ? round.bid : 30, clip.at);
   return (
     <div className={`sc-play${solo ? " is-solo" : " is-steal"}`}>
       <p className="sc-callout">{solo ? <><b>{nameOf(game, round.solo)}</b> bid {secs(round.bid)}</> : round.solo ? <>Steal! Buzz in, everyone but <b>{nameOf(game, round.solo)}</b></> : <>Open round: <b>buzz in</b> when you know it</>}</p>
       <Equalizer on={clip.playing} />
-      {!solo && !answering && !round.closed && <p className="sc-worth" role="status">A steal is worth <b>{stealPoints(heardSeconds(round.solo ? round.bid : 0, clip.at * 1000), !!round.solo)}</b> now</p>}
+      {!solo && <StealMeter game={game} />}
       {solo && <div className="sc-meter" role="img" aria-label={`${played.toFixed(1)} of ${round.bid} seconds played`}><span style={{ "--done": Math.min(1, played / round.bid) }} /><b>{played.toFixed(1)}</b><small>of {round.bid} s</small></div>}
+      {solo && !clip.playing && round.players[round.solo]?.state === "typing" && <ReplayButton game={game} onAction={onAction} />}
       <p className={`sc-clip-state${answering ? " is-paused" : ""}`} role="status">
         {clip.failed ? "This song didn’t load. Press Skip on your phones to move on." : solo ? (answering ? (clip.playing ? "Listen…" : "Time to type!") : "") : answering ? <>Paused: <b>{nameOf(game, answering)}</b> is answering</> : clip.playing ? "Playing from the top" : "…"}
       </p>
       <Statuses game={game} />
+    </div>
+  );
+}
+// What a right steal scores this moment, draining as the clip plays (as Anime Clue Drop's intros and outros do). It
+// runs on the server's clock from when the steal started, as the server scores it, and stops while someone answers.
+function StealMeter({ game }) {
+  const round = game.round, now = useServerTime(game), paused = round.pausedAt != null;
+  useTick(round.phase === "steal" && !paused && !round.closed, 100);
+  const elapsed = round.closed ? Infinity : Math.max(0, (paused ? round.pausedAt : now()) - (round.playAt || 0));
+  const points = stealPoints(heardSeconds(round.solo ? round.bid : 0, elapsed), !!round.solo), left = Math.max(0, 1 - elapsed / (MAX_BID * 1000));
+  return (
+    <div className={`sc-points${paused ? " is-paused" : ""}`} role="img" aria-label={`A right steal now scores ${points}`}>
+      <span className="sc-points-bar" style={{ "--left": left }} />
+      <b>{points}</b><small>points now</small>
     </div>
   );
 }
@@ -270,7 +286,7 @@ function AnswerStage({ game, onAction }) {
 const replayLabel = (round) => (round.bid ? `Replay the ${secs(round.bid)}` : "Replay the clip");
 function ReplayButton({ game, onAction, className = "secondary sc-replay" }) {
   const round = game.round;
-  if (round?.phase !== "answer" || game.status !== "playing") return null;
+  if (game.status !== "playing" || !(round?.phase === "answer" || (round?.phase === "solo" && round.players[round.solo]?.state === "typing"))) return null;
   return <button className={className} onClick={() => onAction("replayClip")}><ReplayIcon /> {replayLabel(round)}</button>;
 }
 const ReplayIcon = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10a5.5 5.5 0 1 0 1.8-4.1" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /><path d="M3.5 3.5v4h4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -362,7 +378,7 @@ export function HitsDisplay({ game, onAction }) {
             {round.phase === "loading" && <p className="sc-callout"><b>{pickLabel(round)}</b>: cueing up a hit…</p>}
             {round.phase === "bidding" && <BidStage game={game} />}
             {round.phase === "countdown" && <Countdown game={game} />}
-            {(round.phase === "solo" || round.phase === "steal") && <PlayStage game={game} clip={clip} />}
+            {(round.phase === "solo" || round.phase === "steal") && <PlayStage game={game} clip={clip} onAction={onAction} />}
             {round.phase === "answer" && <AnswerStage game={game} onAction={onAction} />}
           </div>
           <Scoreboard game={game} />
