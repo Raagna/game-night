@@ -1,7 +1,7 @@
 import { test, describe, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { encodeRoom } from './snapshot.js'
-import { createHitsGames, songsFromPack, answerIsRight, pointsForBid, deezerLookup, HITS_TIMES, POINTS, ALL_GENRES, DEFAULT_VOLUME, REPLAY_TAIL_MS, missPoints, heardSeconds, stealPoints } from './hits.js'
+import { createHitsGames, songsFromPack, answerIsRight, pointsForBid, deezerLookup, HITS_TIMES, POINTS, ALL_GENRES, DEFAULT_VOLUME, REPLAY_TAIL_MS, SOLO_REPLAY_TYPE_MS, missPoints, heardSeconds, stealPoints } from './hits.js'
 
 // Shortest Clip without sockets or real timers: scheduled clocks run when a test calls fire(), the clock is a number the
 // test moves on, and Deezer is a stub that answers at once.
@@ -147,6 +147,23 @@ describe('a round', () => {
     h.api.hostAction(game, 'replayClip', {})
     const round = h.api.publicGame(game).round
     assert.deepEqual([round.replays, round.replayMs, round.deadline], [2, 4000, null], 'each replay counts; a hosted answer waits for Next')
+  })
+  test('Replay while the bidder is guessing: the seconds again, and time to type after', async () => {
+    const h = harness(), game = newGame(h)
+    await toBidding(h, game)
+    send(h, game, 'p1', 'hits:bid', { seconds: 4 })
+    h.fire(); h.fire()
+    assert.equal(game.round.phase, 'solo')
+    now += 4000 + HITS_TIMES.typeMs - 2000
+    h.api.hostAction(game, 'replayClip', {})
+    const round = h.api.publicGame(game).round
+    assert.deepEqual([round.replays, round.replayMs], [1, 4000])
+    assert.equal(round.players.p1.until, now + 4000 + SOLO_REPLAY_TYPE_MS, 'the clip, then time to type')
+    assert.equal(h.timers.hits.ms, 4000 + SOLO_REPLAY_TYPE_MS)
+    assert.equal(h.timers.hitsTyping.ms, 4000 + SOLO_REPLAY_TYPE_MS)
+    send(h, game, 'p1', 'hits:answer', { text: 'careless whisper' })
+    assert.equal(game.round.phase, 'answer')
+    assert.equal(h.api.publicGame(game).round.replays, 0, 'the answer starts its own count, so the song plays on')
   })
   test('without a host, a replay holds the answer up long enough to hear it', async () => {
     const h = harness(), game = newGame(h, { hostless: true })
