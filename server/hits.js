@@ -17,7 +17,10 @@
 //    buzz at a time: the song and the clock stop while that player types. Right: POINTS.steal. Wrong: POINTS.wrong and
 //    out of the round. Everyone still in can press Skip; once all of them have, the answer comes up.
 // 7. Answer: the song, the artist, the year and its place on the chart, with the cover and a link to the track on
-//    Deezer. The clip plays on under it.
+//    Deezer. The clip plays on under it. Replay (replayClip, from the TV or the controller) plays it from the top again,
+//    for exactly the winning bid if there was one; without a host, it holds the answer up long enough to hear it.
+//
+// The clip's volume is the game's (volume, 0 to 100), so the controller can turn the TV up or down from the sofa.
 //
 // The answer is the song's title. A parenthesis can be left out ("Satisfaction"), and "by" and the artist after it are
 // fine ("Careless Whisper by George Michael").
@@ -37,8 +40,12 @@ export const ROUND_COUNTS = [6, 10, 15]
 export const ALL_GENRES = 'All genres'
 export const GENRES = ['Pop', 'Hip-Hop', 'Rock', 'R&B & Soul', 'Country', 'Dance']
 export const MAX_ANSWER_LENGTH = 80
+export const DEFAULT_VOLUME = 90
+// Without a host, a replay keeps the answer up for the clip plus this long.
+export const REPLAY_TAIL_MS = 4000
 export const DEEZER_HOST = 'https://api.deezer.com/'
 const MAX_PLAYERS = 10
+const PREVIEW_MS = 30000
 const MAX_TRIES = 4
 
 const text = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
@@ -86,7 +93,7 @@ export function createHitsGames({ io, games, emitGame, schedule, clearGameTimers
   function makeGame(code, rawConfig) {
     if (!songs.length) throw new Error('The song pack isn’t on this server.')
     const config = cleanConfig(rawConfig)
-    return { kind: 'hits', code, status: 'lobby', hostSocketId: null, hostless: config.hostless, players: new Map(), config, index: 0, round: null, pickTurn: 0, played: [], history: [], lastEvent: null }
+    return { kind: 'hits', code, status: 'lobby', hostSocketId: null, hostless: config.hostless, players: new Map(), config, index: 0, round: null, pickTurn: 0, played: [], history: [], lastEvent: null, volume: DEFAULT_VOLUME }
   }
   function playerJoined() {}
 
@@ -112,7 +119,7 @@ export function createHitsGames({ io, games, emitGame, schedule, clearGameTimers
       menu: round.phase === 'pick' ? menuFor(game) : null,
       bid: round.bid, bidder: round.bidder, bids: round.bids, solo: round.solo,
       playAt: round.playAt, playMs: round.playMs, pausedAt: round.pausedAt ?? null, pausedLeft: round.pausedLeft ?? null,
-      clipSeq: clipFor(game) ? round.seq : null,
+      clipSeq: clipFor(game) ? round.seq : null, replays: round.replays || 0, replayMs: round.phase === 'answer' && round.bid ? round.bid * 1000 : null,
       players: statuses, skips: round.skips, closed: !!round.closed,
       answer: revealed && round.song ? { title: round.song.title, artist: round.song.artist, year: round.song.year, rank: round.song.rank, genre: round.song.genre, cover: round.clip?.cover || null, link: round.clip?.link || null, skipped: !!round.skipped } : null,
     }
@@ -122,7 +129,7 @@ export function createHitsGames({ io, games, emitGame, schedule, clearGameTimers
       kind: 'hits', code: game.code, status: game.status, hostless: game.hostless, hostConnected: !!game.hostSocketId,
       yearFrom: game.config.yearFrom, yearTo: game.config.yearTo, index: game.index, roundCount: game.config.rounds,
       players: [...game.players.values()].map(({ socketId, ...player }) => ({ ...player, connected: !!socketId })),
-      round: game.round && publicRound(game),
+      round: game.round && publicRound(game), volume: game.volume ?? DEFAULT_VOLUME,
       history: game.status === 'complete' ? game.history : null,
       serverNow: Date.now(), lastEvent: game.lastEvent, events: game.recentEvents || [],
     }
@@ -407,6 +414,12 @@ export function createHitsGames({ io, games, emitGame, schedule, clearGameTimers
     if (action === 'skip' && playing) {
       if (['solo', 'steal'].includes(round.phase)) { round.skipped = true; endRound(game) } else if (round.phase !== 'answer') { if (round.song) game.history.push({ title: round.song.title, artist: round.song.artist, year: round.song.year, genre: round.genre, bid: null, bidder: null, skipped: true, players: {} }); nextRound(game) } else nextRound(game)
     }
+    if (action === 'replayClip' && playing && round.phase === 'answer' && round.clip?.preview) {
+      round.replays = (round.replays || 0) + 1
+      const need = (round.bid ? round.bid * 1000 : PREVIEW_MS) + REPLAY_TAIL_MS
+      if (round.deadline && round.deadline - Date.now() < need) setPhase(game, 'answer', need)
+    }
+    if (action === 'volume') { const level = Math.round(Number(payload?.level)); if (Number.isFinite(level)) game.volume = Math.min(100, Math.max(0, level)) }
     if (action === 'endGame' && game.status === 'playing') finish(game)
     if (action === 'adjustScore') { const player = game.players.get(payload.playerId), amount = Math.trunc(Number(payload.amount)); if (player && Number.isFinite(amount)) player.score += amount }
     if (action === 'renamePlayer') { const player = game.players.get(payload.playerId), name = text(payload.name, 20); if (player && name) player.name = name }

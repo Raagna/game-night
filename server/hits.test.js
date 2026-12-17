@@ -1,7 +1,7 @@
 import { test, describe, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { encodeRoom } from './snapshot.js'
-import { createHitsGames, songsFromPack, answerIsRight, pointsForBid, deezerLookup, HITS_TIMES, POINTS, ALL_GENRES } from './hits.js'
+import { createHitsGames, songsFromPack, answerIsRight, pointsForBid, deezerLookup, HITS_TIMES, POINTS, ALL_GENRES, DEFAULT_VOLUME, REPLAY_TAIL_MS } from './hits.js'
 
 // Shortest Clip without sockets or real timers: scheduled clocks run when a test calls fire(), the clock is a number the
 // test moves on, and Deezer is a stub that answers at once.
@@ -128,6 +128,39 @@ describe('a round', () => {
     assert.equal(score(game, 'p2'), 1350)
     assert.equal(game.round.phase, 'answer')
     assert.equal(h.api.publicGame(game).round.answer.title, 'Careless Whisper')
+  })
+  test('Replay plays the clip from the top for the bid, and only once the song is out', async () => {
+    const h = harness(), game = newGame(h)
+    await toBidding(h, game)
+    send(h, game, 'p1', 'hits:bid', { seconds: 4 })
+    h.api.hostAction(game, 'replayClip', {})
+    assert.equal(h.api.publicGame(game).round.replays, 0, 'no replays while bidding')
+    h.fire(); h.fire()
+    send(h, game, 'p1', 'hits:answer', { text: 'careless whisper' })
+    assert.equal(game.round.phase, 'answer')
+    h.api.hostAction(game, 'replayClip', {})
+    h.api.hostAction(game, 'replayClip', {})
+    const round = h.api.publicGame(game).round
+    assert.deepEqual([round.replays, round.replayMs, round.deadline], [2, 4000, null], 'each replay counts; a hosted answer waits for Next')
+  })
+  test('without a host, a replay holds the answer up long enough to hear it', async () => {
+    const h = harness(), game = newGame(h, { hostless: true })
+    await toBidding(h, game)
+    send(h, game, 'p1', 'hits:bid', { seconds: 10 })
+    h.fire(); h.fire()
+    send(h, game, 'p1', 'hits:answer', { text: 'careless whisper' })
+    assert.equal(h.timers.hits.ms, HITS_TIMES.answerMs)
+    h.api.hostAction(game, 'replayClip', {})
+    assert.equal(h.timers.hits.ms, 10000 + REPLAY_TAIL_MS, 'the clip plus a moment')
+    assert.equal(game.round.phase, 'answer')
+  })
+  test('the clip volume is the game’s, 0 to 100', () => {
+    const h = harness(), game = newGame(h)
+    assert.equal(h.api.publicGame(game).volume, DEFAULT_VOLUME)
+    for (const [level, expected] of [[40, 40], [150, 100], [-5, 0], ['loud', 0], [62.4, 62]]) {
+      h.api.hostAction(game, 'volume', { level })
+      assert.equal(h.api.publicGame(game).volume, expected, String(level))
+    }
   })
   test('a one-second bid sells at once', async () => {
     const h = harness(), game = newGame(h)
