@@ -148,6 +148,12 @@ The typed text reuses Courier Prime from `src/herring/fonts/` (see Red Herring f
 Barlow Condensed and Barlow Semi Condensed from Fontsource (SIL Open Font License 1.1). The cork board, map sheet,
 pins, postcard and stamps are drawn in CSS and SVG for this project.
 
+## Odd One Out word pairs
+
+The word pairs in `src/oddone/pairs.json` were written for this project. Its sounds are the Great Minds and Survey
+Says! sounds, synthesized in the browser, and its mark and dotted frame are drawn in SVG and CSS. It uses the house
+Barlow Condensed and Barlow Semi Condensed fonts.
+
 ## Great Minds prompts, font and sounds
 
 The prompts in `src/minds/prompts.json` were written for this project. The sounds are synthesized in the browser by

@@ -1,0 +1,401 @@
+/* Odd One Out — a night-blue room of cream name tags. Teal is the crowd that shares the word; hot pink is the one who
+   doesn't (the impostor, once they're revealed, and the meeting siren). The type is the house condensed face, set big
+   and upright like a lineup board. Being the impostor or voted out is always said in words as well as colour.
+   Everything is scoped to Odd One Out's own screens (.oo, .oo-setup) and its hub row; the hub keeps the house board. */
+
+/* ---------- Palette ---------- */
+body:has(.oo), body:has(.oo-setup), .oo, .oo-setup {
+  --oo-night: #111a2c;
+  --oo-night-2: #18233a;
+  --oo-panel: #1f2c48;
+  --oo-panel-2: #2a3a5c;
+  --oo-ink: #0a0f1c;
+  --oo-paper: #f3eee2;
+  --oo-paper-2: #e2dccb;
+  --oo-teal: #4fd1c5;
+  --oo-teal-lo: #1f6f69;
+  --oo-pink: #ff5c8a;
+  --oo-pink-hi: #ff8fae;
+  --oo-gold: #ffcf5c;
+  --oo-font: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --oo-text: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  /* The house variables, re-lit for the night room, so shared pieces (host tools, the coach, dialogs, the TV rail) match. */
+  --board: var(--oo-night);
+  --well: #0d1424;
+  --flap-face: var(--oo-panel);
+  --flap-face-lo: #1a2540;
+  --flap-gap: #070b14;
+  --rule: #2f4066;
+  --rule-strong: #43588a;
+  --paint: var(--oo-paper);
+  --paint-dim: #9aa7c2;
+  --steel-hi: #c9d3e8;
+  --steel: #a5b2cf;
+  --steel-mid: #6a7898;
+  --steel-lo: #0d1424;
+  --table: var(--oo-teal);
+  --on-table: var(--oo-ink);
+}
+/* The frame: a dotted lineup wall, teal dots with the odd pink one. */
+body:has(.oo), body:has(.oo-setup) {
+  background:
+    radial-gradient(circle at 70px 14px, #ff5c8a 0 3.5px, transparent 4px) 0 0 / 112px 28px,
+    radial-gradient(circle at 14px 14px, #2c5f6a 0 3.5px, transparent 4px) 0 0 / 28px 28px,
+    #0c1322;
+  background-attachment: fixed;
+}
+.oo, .oo-setup {
+  position: relative;
+  font-family: var(--oo-text);
+  color: var(--oo-paper);
+  background: radial-gradient(120% 80% at 50% 0%, var(--oo-night-2) 0%, var(--oo-night) 60%, #0e1626 100%);
+  border-radius: 18px;
+  box-shadow: 0 0 0 3px var(--oo-ink), 0 0 0 5px #24345a;
+}
+.oo ::selection, .oo-setup ::selection { background: var(--oo-teal); color: var(--oo-ink); }
+.oo :focus-visible, .oo-setup :focus-visible { outline: 3px solid var(--oo-gold); outline-offset: 3px; }
+
+/* ---------- Buttons ---------- */
+.oo .primary, .oo-setup .primary, body:has(.oo) .confirm-dialog .primary {
+  min-height: 54px; padding: 0 28px;
+  border-radius: 10px; border: 0;
+  background: var(--oo-teal); color: var(--oo-ink);
+  font: 700 1.3rem/1 var(--oo-font); letter-spacing: 0.06em; text-transform: uppercase;
+  box-shadow: 0 4px 0 var(--oo-teal-lo);
+  transition: transform 90ms ease-out, box-shadow 90ms ease-out;
+}
+.oo .primary:active:not(:disabled), .oo-setup .primary:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--oo-teal-lo); }
+.oo .primary:disabled, .oo-setup .primary:disabled { background: var(--oo-panel-2); color: var(--paint-dim); box-shadow: none; }
+.oo-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 50px; padding: 0 20px;
+  border-radius: 10px; border: 2px solid var(--oo-paper-2);
+  color: var(--oo-paper); font: 600 1.2rem/1 var(--oo-font); letter-spacing: 0.04em; text-transform: uppercase;
+  transition: background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out;
+}
+.oo-btn:hover:not(:disabled) { background: rgb(243 238 226 / 0.08); }
+.oo-btn:disabled { opacity: 0.5; }
+.oo-btn.is-call { border-color: var(--oo-pink); color: var(--oo-pink-hi); }
+.oo-btn.is-call.is-on { background: var(--oo-pink); color: var(--oo-ink); }
+.oo-wide { width: 100%; }
+.oo .secondary, .oo .chip-btn, .oo-setup .chip-btn { border-radius: 8px; }
+.oo .wide { border-radius: 10px; font: 700 1.25rem var(--oo-font); letter-spacing: 0.05em; text-transform: uppercase; }
+.oo .wide.on { background: var(--oo-teal); color: var(--oo-ink); border: 0; box-shadow: 0 4px 0 var(--oo-teal-lo); }
+.oo .notice { color: var(--oo-pink-hi); }
+.oo-hint { font: 400 0.98rem/1.4 var(--oo-text); color: var(--steel); }
+
+/* ---------- The mark and the logo ---------- */
+.oo-mark { display: block; width: 2.6em; height: auto; flex-shrink: 0; }
+.oo-logo { display: inline-flex; align-items: center; gap: 0.45em; font: 700 clamp(1.4rem, 2.4vw, 2.2rem)/1 var(--oo-font); color: var(--oo-paper); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
+.oo-logo.is-small { font-size: 1.15rem; }
+
+/* ---------- Clock ---------- */
+.oo-clock {
+  --ring: var(--oo-teal);
+  display: inline-grid; place-items: center; flex-shrink: 0; vertical-align: middle;
+  width: 3.3em; height: 3.3em; border-radius: 50%;
+  background: conic-gradient(var(--ring) calc(var(--left) * 360deg), rgb(243 238 226 / 0.12) 0);
+}
+.oo-clock b { display: grid; place-items: center; width: calc(100% - 0.6em); height: calc(100% - 0.6em); border-radius: 50%; background: var(--oo-ink); color: var(--oo-paper); font: 700 1.2em/1 var(--oo-font); font-variant-numeric: tabular-nums; }
+.oo-clock.is-low { --ring: var(--oo-pink); }
+.oo-clock.is-low b { color: var(--oo-pink-hi); }
+
+/* ---------- TV ---------- */
+.oo-tv { display: flex; flex-direction: column; padding: 18px 26px 78px; text-align: center; overflow: hidden; }
+.oo-tv-bar { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 22px; margin-bottom: 12px; }
+.oo-tv-title { font: 700 clamp(1.4rem, 2.6vw, 2.4rem)/1 var(--oo-font); color: var(--oo-teal); letter-spacing: 0.08em; text-transform: uppercase; }
+.oo-tv-bar .oo-clock { font-size: clamp(1rem, 1.6vw, 1.5rem); }
+.oo-join-corner { display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: 12px; background: var(--oo-paper); color: var(--oo-ink); text-align: left; }
+.oo-join-corner .qr { width: 64px; height: 64px; border-radius: 6px; }
+.oo-join-corner small { display: block; font: 500 0.82rem var(--oo-text); }
+.oo-join-corner b { font: 700 1.6rem/1.05 var(--oo-font); letter-spacing: 0.12em; }
+.oo .coach { border-radius: 12px; background: rgb(243 238 226 / 0.06); }
+.oo .coach-label { color: var(--oo-teal); }
+
+.oo-stage { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 20vw, 300px); gap: 24px; align-items: start; min-height: 0; }
+.oo-center { min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.oo-center-stack { width: min(100%, 980px); display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 2vh; }
+.oo-center-stack.is-wide { width: min(100%, 1200px); }
+.oo-big { font: 700 clamp(2.6rem, 6.4vw, 6rem)/0.95 var(--oo-font); letter-spacing: 0.04em; text-transform: uppercase; color: var(--oo-paper); text-wrap: balance; }
+.oo-big.is-meeting { color: var(--oo-pink); }
+.oo-big.is-win { color: var(--oo-teal); }
+.oo-big.is-lose { color: var(--oo-pink); }
+.oo-callout { max-width: 52ch; font: 500 clamp(1.1rem, 1.9vw, 1.6rem)/1.35 var(--oo-text); color: var(--steel-hi); text-wrap: balance; }
+@media (prefers-reduced-motion: no-preference) {
+  .is-meeting .oo-big.is-meeting { animation: oo-alarm 900ms ease-out both; }
+  .is-verdict .oo-big { animation: oo-drop 600ms cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+}
+@keyframes oo-alarm { 0% { transform: scale(0.6); opacity: 0; } 40% { transform: scale(1.08); } 55% { transform: rotate(-2deg) scale(1.04); } 70% { transform: rotate(2deg); } 100% { transform: none; } }
+@keyframes oo-drop { from { transform: translateY(-24px) scale(0.9); opacity: 0; } }
+
+/* Name chips: who's ready, who's voted. */
+.oo-names { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0; padding: 0; max-width: 1000px; }
+.oo-names li {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 16px; border-radius: 8px; border: 2px dashed var(--steel-mid);
+  font: 600 clamp(1.05rem, 1.6vw, 1.45rem)/1.1 var(--oo-font); letter-spacing: 0.04em; color: var(--steel-hi);
+}
+.oo-names li svg { width: 1em; height: 1em; }
+.oo-names li b { padding: 0 8px; border-radius: 6px; background: var(--oo-gold); color: var(--oo-ink); }
+.oo-names li.is-in { background: var(--oo-paper); color: var(--oo-ink); border: 2px solid var(--oo-paper); }
+.oo-names li.is-away { opacity: 0.55; }
+.oo-names li.is-open { border-style: dotted; opacity: 0.55; }
+
+/* "Rina's clue" over the sheet. */
+.oo-up { display: grid; gap: 4px; }
+.oo-up span { font: 600 clamp(1rem, 1.4vw, 1.3rem) var(--oo-font); color: var(--steel); letter-spacing: 0.12em; text-transform: uppercase; }
+.oo-up b { font: 700 clamp(2.2rem, 4.6vw, 4.4rem)/1 var(--oo-font); letter-spacing: 0.03em; color: var(--oo-gold); text-transform: uppercase; }
+
+/* ---------- The clue sheet ---------- */
+/* Each player a row: a name tag, then one cream tile per round. The player giving a clue now is lit gold. */
+.oo-sheet { list-style: none; display: grid; gap: 8px; width: 100%; margin: 0; padding: 0; text-align: left; }
+.oo-sheet-row { display: grid; grid-template-columns: minmax(6em, 0.7fr) repeat(var(--rounds, 3), minmax(0, 1fr)); align-items: stretch; gap: 8px; padding: 6px; border-radius: 12px; background: var(--oo-panel); }
+.oo-tag { display: flex; flex-direction: column; justify-content: center; padding: 4px 12px; border-left: 5px solid var(--oo-teal); font: 700 1.5rem/1.05 var(--oo-font); letter-spacing: 0.03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oo-tag small { font: 700 0.6em/1.2 var(--oo-font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--oo-pink-hi); }
+.oo-tile {
+  display: grid; place-items: center; min-height: 2.4em; padding: 4px 10px; border-radius: 8px;
+  border: 2px dashed rgb(243 238 226 / 0.16);
+  font: 700 1.6rem/1.05 var(--oo-font); letter-spacing: 0.02em; overflow-wrap: anywhere; text-align: center;
+}
+.oo-tile.is-clue { background: var(--oo-paper); color: var(--oo-ink); border: 2px solid var(--oo-paper); }
+.oo-tile.is-pass { color: var(--steel-mid); font-weight: 500; font-style: italic; text-transform: lowercase; }
+.oo-tile.is-now { border: 2px solid var(--oo-gold); color: var(--oo-gold); }
+.oo-sheet-row.is-up { background: var(--oo-panel-2); box-shadow: inset 0 0 0 3px var(--oo-gold); }
+.oo-sheet-row.is-up .oo-tag { border-left-color: var(--oo-gold); color: var(--oo-gold); }
+.oo-sheet-row.is-odd { background: #3a1d33; box-shadow: inset 0 0 0 3px var(--oo-pink); }
+.oo-sheet-row.is-odd .oo-tag { border-left-color: var(--oo-pink); }
+.oo-sheet-row.is-odd .oo-tile.is-clue { background: var(--oo-pink-hi); border-color: var(--oo-pink-hi); }
+.oo-sheet-row.is-out:not(.is-odd) .oo-tag { text-decoration: line-through; text-decoration-thickness: 3px; }
+.oo-sheet-row.is-gone { opacity: 0.5; }
+@media (prefers-reduced-motion: no-preference) {
+  .oo-tile.is-clue { animation: oo-flip 420ms cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+  .oo-tile.is-now { animation: oo-wait 1.3s ease-in-out infinite; }
+}
+@keyframes oo-flip { from { transform: rotateX(80deg); opacity: 0; } }
+@keyframes oo-wait { 50% { opacity: 0.45; } }
+.oo-sheet.is-md .oo-tag { font-size: 1.2rem; }
+.oo-sheet.is-md .oo-tile { min-height: 1.9em; font-size: 1.25rem; }
+.oo-sheet.is-sm { gap: 5px; }
+.oo-sheet.is-sm .oo-sheet-row { gap: 5px; padding: 4px; border-radius: 9px; grid-template-columns: minmax(4.5em, 0.8fr) repeat(var(--rounds, 3), minmax(0, 1fr)); }
+.oo-sheet.is-sm .oo-tag { padding: 2px 8px; border-left-width: 4px; font-size: 1.05rem; }
+.oo-sheet.is-sm .oo-tile { min-height: 1.9em; padding: 2px 6px; border-radius: 6px; font-size: 1rem; }
+
+/* The meeting meter. */
+.oo-calls { display: inline-flex; align-items: center; gap: 12px; padding: 10px 18px; border-radius: 10px; background: var(--oo-panel); font: 500 clamp(1rem, 1.5vw, 1.35rem) var(--oo-text); color: var(--steel-hi); }
+.oo-calls b { color: var(--oo-pink-hi); }
+.oo-calls.is-on { background: #3a1d33; box-shadow: inset 0 0 0 2px var(--oo-pink); color: var(--oo-paper); }
+.oo-siren { display: inline-block; width: 0.9em; height: 0.9em; border-radius: 50% 50% 2px 2px; background: currentColor; flex-shrink: 0; }
+.oo-calls .oo-siren { color: var(--oo-pink); }
+@media (prefers-reduced-motion: no-preference) {
+  .oo-calls.is-on .oo-siren { animation: oo-blink 900ms steps(2) infinite; }
+}
+@keyframes oo-blink { 50% { opacity: 0.25; } }
+
+/* ---------- The verdict ---------- */
+.oo-tally { list-style: none; display: grid; gap: 8px; width: min(100%, 820px); margin: 0; padding: 0; text-align: left; }
+.oo-tally li { display: grid; grid-template-columns: minmax(6em, 0.35fr) 1fr; grid-template-areas: "name bar" ". who"; align-items: center; gap: 2px 14px; }
+.oo-tally b { grid-area: name; font: 700 1.5rem/1.1 var(--oo-font); letter-spacing: 0.03em; }
+.oo-bar { grid-area: bar; display: block; height: 2.2em; border-radius: 8px; background: rgb(243 238 226 / 0.08); }
+.oo-bar span { display: flex; align-items: center; justify-content: flex-end; width: max(2.2em, calc(var(--share) * 100%)); height: 100%; padding: 0 10px; border-radius: 8px; background: var(--oo-paper-2); color: var(--oo-ink); font: 700 1.3rem var(--oo-font); }
+.oo-tally small { grid-area: who; font: 400 0.95rem var(--oo-text); color: var(--steel); }
+.oo-tally li.is-out .oo-bar span { background: var(--oo-gold); }
+.oo-tally li.is-out b::after { content: " · voted out"; font-size: 0.75em; color: var(--oo-gold); }
+.oo-tally li.is-skip b { color: var(--steel); font-style: italic; }
+@media (prefers-reduced-motion: no-preference) {
+  .oo-bar span { animation: oo-grow 700ms cubic-bezier(0.2, 1, 0.4, 1) both; transform-origin: left; }
+}
+@keyframes oo-grow { from { transform: scaleX(0); } }
+
+/* Both words, side by side. */
+.oo-reveal { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 18px; }
+.oo-word { display: grid; justify-items: center; gap: 4px; min-width: 9em; padding: 14px 26px 16px; border-radius: 14px; background: var(--oo-paper); color: var(--oo-ink); }
+.oo-word small { font: 700 0.95rem var(--oo-font); letter-spacing: 0.1em; text-transform: uppercase; color: #53607d; }
+.oo-word b { font: 700 clamp(2rem, 4vw, 3.6rem)/1 var(--oo-font); letter-spacing: 0.03em; text-transform: uppercase; }
+.oo-word.is-crowd { box-shadow: 0 0 0 4px var(--oo-teal); }
+.oo-word.is-odd { background: var(--oo-pink); box-shadow: 0 0 0 4px var(--oo-pink-hi); }
+.oo-word.is-odd small { color: #4a0f22; }
+.oo-vs { font: 700 1.4rem var(--oo-font); color: var(--steel); text-transform: uppercase; letter-spacing: 0.1em; }
+.oo-reveal.is-small .oo-word { min-width: 0; padding: 8px 14px 10px; }
+.oo-reveal.is-small .oo-word b { font-size: 1.7rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .oo-tv .oo-word.is-odd { animation: oo-drop 600ms cubic-bezier(0.2, 1.3, 0.4, 1) 300ms both; }
+}
+
+.oo-tv-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 22px; }
+
+/* ---------- Points (TV) ---------- */
+.oo-scores { padding: 14px; border-radius: 14px; background: rgb(7 11 20 / 0.45); text-align: left; }
+.oo-scores h2 { margin-bottom: 8px; font: 700 1.05rem var(--oo-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--steel); }
+.oo-scores ol { list-style: none; display: grid; gap: 6px; margin: 0; padding: 0; }
+.oo-scores li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name score" "status status"; align-items: center; gap: 0 8px; padding: 7px 12px; border-radius: 10px; background: var(--oo-panel); }
+.oo-score-name { grid-area: name; font: 700 clamp(1.1rem, 1.4vw, 1.35rem)/1.15 var(--oo-font); letter-spacing: 0.03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oo-score-name small { font-weight: 400; color: var(--steel); }
+.oo-score-points { grid-area: score; font: 700 clamp(1.3rem, 1.9vw, 1.8rem)/1 var(--oo-font); color: var(--oo-gold); font-variant-numeric: tabular-nums; }
+.oo-score-status { grid-area: status; display: inline-flex; align-items: center; gap: 4px; font: 500 0.9rem var(--oo-text); color: var(--steel); }
+.oo-score-status svg { width: 14px; height: 14px; }
+.oo-scores li.is-done .oo-score-status { color: var(--oo-teal); }
+.oo-scores li.is-up { box-shadow: inset 0 0 0 2px var(--oo-gold); }
+.oo-scores li.is-away { opacity: 0.55; }
+.oo-score-note { margin-top: 10px; font: 400 0.88rem/1.35 var(--oo-text); color: var(--steel-mid); }
+
+/* ---------- Lobby (TV) ---------- */
+.oo-lobby { display: grid; justify-items: center; gap: 20px; padding-top: 6px; }
+.oo-lobby-join { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 22px; }
+.oo-code-card { display: grid; align-content: center; justify-items: center; gap: 6px; padding: 18px 34px; border-radius: 16px; background: var(--oo-paper); color: var(--oo-ink); box-shadow: 0 0 0 4px var(--oo-teal); }
+.oo-code-label { font: 700 1.05rem var(--oo-font); letter-spacing: 0.12em; text-transform: uppercase; }
+.oo-code { font: 700 clamp(2.4rem, min(10vh, 13vw), 7rem)/1 var(--oo-font); letter-spacing: 0.12em; }
+.oo-lobby-url { max-width: 30ch; font: 400 1rem/1.3 var(--oo-text); }
+.oo-qr-card { margin: 0; display: grid; justify-items: center; gap: 6px; padding: 14px; border-radius: 16px; background: var(--oo-paper); color: var(--oo-ink); }
+.oo-qr-card .qr { width: clamp(130px, 22vh, 210px); height: auto; }
+.oo-qr-card figcaption { font: 700 1.05rem var(--oo-font); letter-spacing: 0.08em; text-transform: uppercase; }
+.oo-lobby-note { max-width: 60ch; font: 400 1.15rem/1.4 var(--oo-text); color: var(--steel-hi); }
+@media (min-width: 721px) {
+  .oo-lobby > .oo-start { position: fixed; z-index: 6; left: 50%; bottom: calc(var(--frame) + 10px); transform: translateX(-50%); }
+  .oo-lobby > .oo-start:active:not(:disabled) { transform: translate(-50%, 3px); }
+}
+@media (max-width: 520px) { .oo-code-card { padding: 14px 18px; } }
+
+/* The TV rail (Sound, Back to settings, Host controller) in the night room. */
+body:has(.oo) .sv-sound, body:has(.oo) .controller-link, body:has(.oo) .back-to-settings.is-tv { color: var(--oo-paper); background: rgb(10 15 28 / 0.9); border-radius: 8px; }
+body:has(.oo) .sv-sound svg { width: 18px; height: 18px; }
+body:has(.oo) :is(.sv-sound, .controller-link, .back-to-settings.is-tv):hover { background: var(--oo-panel-2); color: var(--oo-paper); }
+.oo-host-tools { margin-top: 16px; border-radius: 12px; }
+/* The controller's Back to settings and "Use your phone" links sit on the dark frame. */
+body:has(.oo) .back-to-settings.is-controller { color: var(--oo-paper); }
+body:has(.oo) .back-to-settings.is-controller:hover { color: var(--oo-teal); }
+
+/* ---------- Setup ---------- */
+.oo-setup { max-width: 980px; margin: 0 auto; padding: 22px clamp(18px, 4vw, 44px) 40px; }
+.oo-setup > .oo-logo { margin: 14px 0 6px; font-size: clamp(2rem, 4vw, 3rem); }
+.oo-setup-card { display: grid; gap: 18px; }
+.oo-setup h1 { font: 700 1.9rem/1.1 var(--oo-font); letter-spacing: 0.04em; text-transform: uppercase; color: var(--oo-teal); }
+.oo-setup-intro { max-width: 68ch; font: 400 1.1rem/1.45 var(--oo-text); color: var(--steel-hi); }
+.oo-fieldset { margin: 0; padding: 14px 18px 16px; border: 0; border-radius: 14px; background: rgb(7 11 20 / 0.4); display: grid; gap: 10px; }
+.oo-fieldset legend { float: left; padding: 0; font: 700 1.15rem var(--oo-font); letter-spacing: 0.08em; text-transform: uppercase; color: var(--oo-paper); }
+.oo-fieldset legend + * { clear: both; }
+.oo-setup-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+.oo-choices { display: flex; flex-wrap: wrap; gap: 10px; }
+.oo-choices button { min-width: 80px; min-height: 50px; padding: 0 18px; border-radius: 10px; border: 2px solid var(--oo-panel-2); color: var(--oo-paper); font: 700 1.35rem var(--oo-font); }
+.oo-choices button[aria-checked="true"] { background: var(--oo-teal); color: var(--oo-ink); border-color: var(--oo-teal); }
+.oo-cats { display: flex; flex-wrap: wrap; gap: 8px; }
+.oo-cats button { min-height: 40px; padding: 0 14px; border-radius: 8px; border: 2px solid var(--oo-panel-2); color: var(--steel-hi); font: 600 1.1rem var(--oo-font); letter-spacing: 0.03em; }
+.oo-cats button.is-on { background: var(--oo-paper); color: var(--oo-ink); border-color: var(--oo-paper); }
+.oo-setup .game-options { border-top: 0; padding-top: 0; margin-top: 4px; }
+.oo-setup .game-options h2 { color: var(--steel); }
+.oo-final-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding-top: 6px; }
+.oo-summary { font: 600 1.1rem var(--oo-font); letter-spacing: 0.03em; color: var(--steel-hi); }
+.oo-setup .back-to-hub { color: var(--oo-paper); }
+
+/* ---------- Phone and controller ---------- */
+.oo-phone { padding: calc(10px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom)); text-align: center; display: flex; flex-direction: column; gap: 12px; }
+.oo-phone-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.oo-phone-name { display: inline-flex; align-items: center; gap: 10px; min-width: 0; font: 700 1.2rem var(--oo-font); letter-spacing: 0.03em; }
+.oo-phone-name b { padding: 2px 12px; border-radius: 8px; background: var(--oo-gold); color: var(--oo-ink); }
+.oo-ctrl-code { font: 700 1.4rem var(--oo-font); letter-spacing: 0.14em; color: var(--oo-teal); }
+.oo-status { margin: 30px 0; font: 700 1.5rem/1.25 var(--oo-font); letter-spacing: 0.02em; text-wrap: balance; }
+/* The word card: face down (the mark) until tapped. */
+.oo-card {
+  display: grid; justify-items: center; align-content: center; gap: 6px; width: 100%; min-height: 150px; padding: 16px;
+  border-radius: 16px; background: repeating-linear-gradient(135deg, var(--oo-panel) 0 12px, var(--oo-panel-2) 12px 24px); color: var(--oo-paper);
+  box-shadow: inset 0 0 0 3px var(--oo-teal-lo);
+}
+.oo-card .oo-mark { width: 4.4rem; }
+.oo-card.is-up { background: var(--oo-paper); color: var(--oo-ink); box-shadow: inset 0 0 0 4px var(--oo-teal); }
+.oo-card.is-up.is-odd { box-shadow: inset 0 0 0 4px var(--oo-pink); }
+.oo-card small { font: 700 1rem var(--oo-font); letter-spacing: 0.1em; text-transform: uppercase; color: #53607d; }
+.oo-card.is-odd small { color: #b3204f; }
+.oo-card b { font: 700 2.8rem/1 var(--oo-font); letter-spacing: 0.03em; text-transform: uppercase; overflow-wrap: anywhere; }
+.oo-card-note { font: 500 1rem/1.3 var(--oo-text); }
+@media (prefers-reduced-motion: no-preference) {
+  .oo-card.is-up { animation: oo-turn 320ms ease-out both; }
+}
+@keyframes oo-turn { from { transform: rotateY(70deg); } }
+.oo-turn { display: flex; align-items: center; justify-content: center; gap: 12px; font: 700 1.6rem var(--oo-font); letter-spacing: 0.04em; text-transform: uppercase; color: var(--oo-gold); }
+.oo-turn .oo-clock { font-size: 0.6rem; }
+.oo-turn.is-waiting { flex-direction: column; gap: 2px; font-size: 1.25rem; color: var(--steel-hi); text-transform: none; letter-spacing: 0.02em; }
+.oo-turn.is-waiting small { font: 600 1rem var(--oo-text); color: var(--oo-gold); }
+.oo-turn.is-meeting { color: var(--oo-pink); }
+.oo-clue-form { display: grid; gap: 10px; }
+.oo-clue-form input {
+  width: 100%; min-height: 58px; padding: 0 18px; border-radius: 10px;
+  background: var(--oo-ink); color: var(--oo-paper); border: 3px solid var(--oo-gold);
+  font: 700 1.6rem var(--oo-font); letter-spacing: 0.03em; text-align: center;
+}
+.oo-clue-form input::placeholder { color: var(--steel-mid); font-weight: 500; }
+.oo-clue-form input:focus { outline: none; box-shadow: 0 0 0 3px var(--oo-teal); }
+.oo-call { display: grid; gap: 4px; }
+.oo-call small { font: 400 0.95rem var(--oo-text); color: var(--steel); }
+.oo-vote h2 { margin-bottom: 8px; font: 700 1.4rem var(--oo-font); letter-spacing: 0.05em; text-transform: uppercase; }
+.oo-vote ul { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin: 0; padding: 0; }
+.oo-vote .oo-btn { width: 100%; min-height: 56px; text-transform: none; font-size: 1.35rem; }
+.oo-btn.is-suspect { background: var(--oo-panel); border-color: var(--oo-panel-2); }
+.oo-btn.is-suspect:hover { border-color: var(--oo-pink); }
+.oo-btn.is-skip { border-style: dashed; color: var(--steel-hi); }
+.oo-done { display: grid; justify-items: center; gap: 6px; padding: 16px; border-radius: 14px; background: rgb(7 11 20 / 0.4); }
+.oo-done > svg { width: 34px; height: 34px; padding: 6px; border-radius: 50%; background: var(--oo-teal); color: var(--oo-ink); }
+.oo-done p { font: 700 1.4rem/1.2 var(--oo-font); }
+.oo-done small { font: 400 0.98rem var(--oo-text); color: var(--steel); }
+.oo-result { display: grid; justify-items: center; gap: 12px; padding: 16px; border-radius: 14px; background: rgb(7 11 20 / 0.4); }
+.oo-result-head { font: 700 2.6rem/1 var(--oo-font); letter-spacing: 0.04em; text-transform: uppercase; }
+.oo-result.is-win .oo-result-head { color: var(--oo-teal); }
+.oo-result.is-lose .oo-result-head { color: var(--oo-pink); }
+.oo-result > p:not(.oo-result-head) { font: 500 1.1rem/1.35 var(--oo-text); }
+.oo-result .oo-word b { font-size: 1.8rem; }
+.oo-result .oo-word { min-width: 0; padding: 8px 14px; }
+.oo-phone .coach.is-phone { border-radius: 12px; }
+.oo-ctrl-status { display: flex; align-items: center; justify-content: center; gap: 10px; font: 500 1.05rem/1.35 var(--oo-text); color: var(--steel-hi); }
+.oo-ctrl-status .oo-clock { font-size: 0.6rem; }
+.oo-secret { padding: 10px 12px; border-radius: 12px; background: rgb(7 11 20 / 0.5); box-shadow: inset 0 0 0 2px var(--oo-panel-2); }
+.oo-secret summary { cursor: pointer; font: 700 1.1rem var(--oo-font); letter-spacing: 0.08em; text-transform: uppercase; color: var(--oo-gold); }
+.oo-secret[open] summary { margin-bottom: 10px; }
+.controller.oo h1, .controller.oo h2 { font-family: var(--oo-font); }
+.oo-round-controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+.oo-player-tools input { font-family: var(--oo-text); }
+
+/* ---------- End of a game ---------- */
+.oo-end { display: grid; justify-items: center; align-content: start; gap: 18px; padding: 24px 18px 90px; overflow: auto; }
+.oo-end.oo-phone { display: grid; gap: 14px; padding: 14px 14px 30px; }
+.oo-winner { font: 700 clamp(2.6rem, 6.6vw, 5.6rem)/1 var(--oo-font); letter-spacing: 0.04em; text-transform: uppercase; color: var(--oo-paper); text-wrap: balance; }
+.oo-winner.is-win { color: var(--oo-teal); }
+.oo-winner.is-lose { color: var(--oo-pink); }
+.oo-phone .oo-winner { font-size: 2.6rem; }
+.oo-how { max-width: 56ch; font: 500 clamp(1.05rem, 1.7vw, 1.4rem)/1.35 var(--oo-text); color: var(--steel-hi); }
+.oo-end-grid { display: grid; gap: 18px 32px; width: min(100%, 1400px); text-align: left; }
+@media (min-width: 1000px) { .oo-tv .oo-end-grid { grid-template-columns: minmax(0, 1.6fr) minmax(260px, 0.8fr); } }
+.oo-end-grid h2 { margin-bottom: 8px; font: 700 1.1rem var(--oo-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--steel); }
+.oo-standings { list-style: none; display: grid; gap: 6px; margin: 0; padding: 0; }
+.oo-standings li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name gain score" "note gain score"; align-items: center; gap: 0 12px; padding: 8px 14px; border-radius: 10px; background: var(--oo-panel); }
+.oo-standings b { grid-area: name; font: 700 1.35rem/1.15 var(--oo-font); letter-spacing: 0.03em; overflow: hidden; text-overflow: ellipsis; }
+.oo-standings small { grid-area: note; font: 700 0.85rem var(--oo-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--oo-pink-hi); }
+.oo-gain { grid-area: gain; font: 700 1.1rem var(--oo-font); color: var(--oo-teal); }
+.oo-standing-score { grid-area: score; font: 700 1.8rem var(--oo-font); color: var(--oo-gold); }
+.oo-standings li.is-winner { box-shadow: inset 0 0 0 2px var(--oo-teal); }
+.oo-standings li.is-odd { background: #3a1d33; }
+.oo-standings li.is-me { outline: 2px dashed var(--oo-gold); outline-offset: 2px; }
+.oo-history { margin-top: 16px; }
+.oo-history ol { list-style: none; display: grid; gap: 4px; margin: 0; padding: 0; }
+.oo-history li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; font: 500 1rem var(--oo-text); }
+.oo-history b { font-family: var(--oo-font); font-size: 1.1rem; color: var(--oo-paper); }
+.oo-history b.is-odd { color: var(--oo-pink-hi); }
+.oo-history small { color: var(--steel); }
+.oo-r-num { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--oo-panel-2); font: 700 0.85rem var(--oo-font); }
+.oo-end-buttons { display: grid; justify-items: center; gap: 12px; margin-top: 6px; }
+.oo-end-buttons p { font: 500 1.15rem var(--oo-text); }
+.oo-end-buttons a { color: var(--oo-paper); font: 500 1rem var(--oo-text); }
+
+/* ---------- Smaller TVs and laptops ---------- */
+@media (max-height: 800px) {
+  .oo-tv { padding-top: 12px; }
+  .oo-join-corner .qr { width: 52px; height: 52px; }
+  .oo-center-stack { gap: 12px; padding-top: 0; }
+  .oo-tile { min-height: 2em; font-size: 1.35rem; }
+}
+@media (max-width: 900px) {
+  .oo-stage { grid-template-columns: 1fr; }
+  .oo-tv-bar { grid-template-columns: auto 1fr auto; }
+  .oo-join-corner { display: none; }
+}
+
+/* ---------- The hub row ---------- */
+.oo, .oo-setup { --table: #4fd1c5; --on-table: #0a0f1c; }
+.hub-row.row--oddone, .instruction-card .row--oddone { --table: #4fd1c5; --on-table: #0a0f1c; --row-tint: #ff5c8a; }

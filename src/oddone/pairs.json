@@ -1,0 +1,84 @@
+{
+  "about": "Odd One Out's word pairs, written for this project. Each pair is two things close enough that the impostor's word could pass for the real one. Which word of a pair goes to the impostor is picked at random each game.",
+  "categories": [
+    { "name": "Food", "pairs": [
+      ["Pizza", "Flatbread"], ["Burger", "Hot dog"], ["Pancakes", "Waffles"], ["Sushi", "Poke bowl"], ["Taco", "Burrito"],
+      ["Spaghetti", "Ramen"], ["Croissant", "Bagel"], ["Popcorn", "Nachos"], ["Ice cream", "Frozen yogurt"], ["Cupcake", "Muffin"],
+      ["Doughnut", "Churro"], ["Cheesecake", "Brownie"], ["Omelette", "Quiche"], ["Dumplings", "Spring rolls"], ["Curry", "Chili"],
+      ["Salad", "Coleslaw"], ["Toast", "Crackers"], ["Peanut butter", "Nutella"], ["Ketchup", "Mustard"], ["Lasagna", "Mac and cheese"]
+    ] },
+    { "name": "Drinks", "pairs": [
+      ["Coffee", "Tea"], ["Lemonade", "Iced tea"], ["Milkshake", "Smoothie"], ["Beer", "Cider"], ["Wine", "Champagne"],
+      ["Hot chocolate", "Latte"], ["Orange juice", "Apple juice"], ["Cola", "Root beer"], ["Margarita", "Mojito"], ["Water", "Sparkling water"]
+    ] },
+    { "name": "Fruit and veg", "pairs": [
+      ["Apple", "Pear"], ["Lemon", "Lime"], ["Strawberry", "Raspberry"], ["Orange", "Grapefruit"], ["Banana", "Plantain"],
+      ["Watermelon", "Cantaloupe"], ["Peach", "Mango"], ["Grape", "Blueberry"], ["Potato", "Sweet potato"], ["Onion", "Garlic"],
+      ["Carrot", "Parsnip"], ["Broccoli", "Cauliflower"], ["Cucumber", "Zucchini"], ["Pumpkin", "Squash"], ["Tomato", "Red pepper"]
+    ] },
+    { "name": "Animals", "pairs": [
+      ["Cat", "Tiger"], ["Dog", "Wolf"], ["Horse", "Zebra"], ["Dolphin", "Shark"], ["Frog", "Toad"],
+      ["Rabbit", "Hamster"], ["Owl", "Eagle"], ["Butterfly", "Moth"], ["Bee", "Wasp"], ["Crocodile", "Lizard"],
+      ["Penguin", "Puffin"], ["Lion", "Cheetah"], ["Turtle", "Snail"], ["Mouse", "Squirrel"], ["Octopus", "Jellyfish"],
+      ["Sheep", "Goat"], ["Duck", "Swan"], ["Bear", "Gorilla"], ["Spider", "Scorpion"], ["Whale", "Seal"]
+    ] },
+    { "name": "Places", "pairs": [
+      ["Beach", "Lake"], ["Library", "Bookstore"], ["Hospital", "Pharmacy"], ["Airport", "Train station"], ["Gym", "Swimming pool"],
+      ["Museum", "Art gallery"], ["Zoo", "Aquarium"], ["Hotel", "Campsite"], ["Cinema", "Theatre"], ["Supermarket", "Market"],
+      ["School", "University"], ["Church", "Castle"], ["Farm", "Garden"], ["Bakery", "Café"], ["Desert", "Savanna"],
+      ["Forest", "Jungle"], ["Mountain", "Volcano"], ["Island", "Cruise ship"], ["Prison", "Police station"], ["Casino", "Arcade"]
+    ] },
+    { "name": "Around the house", "pairs": [
+      ["Pillow", "Blanket"], ["Fork", "Chopsticks"], ["Mirror", "Window"], ["Candle", "Lamp"], ["Sofa", "Bed"],
+      ["Toothbrush", "Hairbrush"], ["Microwave", "Oven"], ["Fridge", "Freezer"], ["Shower", "Bath"], ["Clock", "Calendar"],
+      ["Scissors", "Knife"], ["Umbrella", "Raincoat"], ["Key", "Lock"], ["Vacuum", "Broom"], ["Towel", "Bathrobe"],
+      ["Mug", "Wine glass"], ["Kettle", "Toaster"], ["Curtains", "Blinds"], ["Stairs", "Elevator"], ["Doorbell", "Alarm clock"]
+    ] },
+    { "name": "Jobs", "pairs": [
+      ["Doctor", "Nurse"], ["Teacher", "Librarian"], ["Chef", "Baker"], ["Pilot", "Astronaut"], ["Firefighter", "Police officer"],
+      ["Farmer", "Gardener"], ["Lawyer", "Judge"], ["Dentist", "Vet"], ["Painter", "Photographer"], ["Singer", "DJ"],
+      ["Waiter", "Bartender"], ["Plumber", "Electrician"], ["Pirate", "Sailor"], ["Magician", "Clown"], ["Scientist", "Inventor"]
+    ] },
+    { "name": "Sports and games", "pairs": [
+      ["Soccer", "Rugby"], ["Basketball", "Volleyball"], ["Tennis", "Badminton"], ["Baseball", "Cricket"], ["Golf", "Mini golf"],
+      ["Skiing", "Snowboarding"], ["Swimming", "Diving"], ["Boxing", "Wrestling"], ["Chess", "Checkers"], ["Poker", "Blackjack"],
+      ["Bowling", "Darts"], ["Surfing", "Skateboarding"], ["Hockey", "Lacrosse"], ["Marathon", "Triathlon"], ["Karate", "Yoga"],
+      ["Hide and seek", "Tag"], ["Monopoly", "Scrabble"], ["Jigsaw puzzle", "Crossword"]
+    ] },
+    { "name": "Getting around", "pairs": [
+      ["Car", "Taxi"], ["Bus", "Tram"], ["Bicycle", "Motorcycle"], ["Airplane", "Helicopter"], ["Boat", "Submarine"],
+      ["Train", "Subway"], ["Skateboard", "Scooter"], ["Rocket", "Hot air balloon"], ["Truck", "Tractor"], ["Canoe", "Kayak"],
+      ["Ambulance", "Fire truck"], ["Limousine", "Convertible"]
+    ] },
+    { "name": "Clothes", "pairs": [
+      ["Hat", "Helmet"], ["Sneakers", "Boots"], ["Sweater", "Hoodie"], ["Jeans", "Shorts"], ["Dress", "Skirt"],
+      ["Scarf", "Tie"], ["Gloves", "Mittens"], ["Sunglasses", "Goggles"], ["Pajamas", "Tracksuit"], ["Swimsuit", "Wetsuit"],
+      ["Watch", "Bracelet"], ["Backpack", "Suitcase"], ["Wedding dress", "Tuxedo"], ["Socks", "Slippers"]
+    ] },
+    { "name": "Nature and weather", "pairs": [
+      ["Rain", "Snow"], ["Sun", "Moon"], ["Thunder", "Lightning"], ["Rainbow", "Sunset"], ["Tornado", "Hurricane"],
+      ["River", "Waterfall"], ["Rose", "Tulip"], ["Tree", "Bush"], ["Cloud", "Fog"], ["Earthquake", "Tsunami"],
+      ["Star", "Planet"], ["Cave", "Tunnel"], ["Sand", "Mud"], ["Ice", "Glacier"], ["Wind", "Breeze"]
+    ] },
+    { "name": "Fun and celebrations", "pairs": [
+      ["Birthday", "Anniversary"], ["Christmas", "Thanksgiving"], ["Halloween", "Carnival"], ["Wedding", "Graduation"], ["Fireworks", "Bonfire"],
+      ["Concert", "Festival"], ["Picnic", "Barbecue"], ["Sleepover", "Camping"], ["Karaoke", "Talent show"], ["Roller coaster", "Ferris wheel"],
+      ["Circus", "Magic show"], ["Road trip", "Cruise"], ["Balloon", "Bubble"], ["Present", "Party bag"]
+    ] },
+    { "name": "Music and screen", "pairs": [
+      ["Guitar", "Violin"], ["Piano", "Organ"], ["Drums", "Tambourine"], ["Trumpet", "Saxophone"], ["Harp", "Ukulele"],
+      ["Cartoon", "Anime"], ["Movie", "TV series"], ["Podcast", "Radio"], ["Video game", "Board game"], ["Superhero", "Wizard"],
+      ["Vampire", "Zombie"], ["Robot", "Alien"], ["Dragon", "Dinosaur"], ["Mermaid", "Fairy"], ["Ghost", "Skeleton"]
+    ] },
+    { "name": "School and work", "pairs": [
+      ["Pencil", "Pen"], ["Notebook", "Diary"], ["Pencil case", "Lunchbox"], ["Homework", "Exam"], ["Laptop", "Tablet"],
+      ["Email", "Text message"], ["Meeting", "Interview"], ["Calculator", "Ruler"], ["Stapler", "Paper clip"], ["Whiteboard", "Chalkboard"],
+      ["Holiday", "Weekend"], ["Coffee break", "Lunch break"]
+    ] },
+    { "name": "Body and health", "pairs": [
+      ["Hand", "Foot"], ["Eye", "Ear"], ["Hair", "Beard"], ["Knee", "Elbow"], ["Tooth", "Tongue"],
+      ["Cold", "Flu"], ["Sneeze", "Cough"], ["Bandage", "Cast"], ["Nap", "Sleep"], ["Yawn", "Stretch"],
+      ["Freckle", "Tattoo"], ["Hiccups", "Burp"]
+    ] }
+  ]
+}
