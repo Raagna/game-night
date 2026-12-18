@@ -17,6 +17,7 @@ for adding one to a new game, with Jeoparty! as the worked example.
 | Red Herring | a short case (everyone a Detective against a made-up killer; the storyteller skips it) | `server/herring.js`, `server/herringCase.js` |
 | Pin Drop | one easy place | `server/pindrop.js` |
 | Great Minds | one prompt: matching, scoring and the Lone Wolf | `server/greatminds.js` |
+| Odd One Out | a short game on Coffee and Tea: the word, one round of clues, the final meeting and the verdict | `server/oddone.js` |
 | Anime Clue Drop | one easy Faces round: picking, buzzing, answering | `server/anime.js` |
 | Populous | three calls on big countries; nothing scores and nobody drops out | `server/populous.js` |
 | Deep Cut | one easy category (a US state): answering, judging, the chart | `server/deepcut.js` |

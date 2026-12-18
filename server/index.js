@@ -14,6 +14,7 @@ import { createBudgetGames } from './budget.js'
 import { createHerringGames } from './herring.js'
 import { createPinDropGames } from './pindrop.js'
 import { createMindsGames } from './greatminds.js'
+import { createOddOneGames, pairsFromPack } from './oddone.js'
 import { createAnimeGames, FOOD_BLOG } from './anime.js'
 import { createFoodSource } from './food.js'
 import { createPopulousGames } from './populous.js'
@@ -131,6 +132,9 @@ const budget = createBudgetGames({ io, games, emitGame, schedule, clearGameTimer
 const herring = createHerringGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
 const pindrop = createPinDropGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
 const minds = createMindsGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave })
+// Odd One Out deals its words on the server, so they never pass through the TV that set the game up.
+const oddPairs = (() => { try { return pairsFromPack(JSON.parse(readFileSync(new URL('../src/oddone/pairs.json', import.meta.url), 'utf8'))) } catch (error) { console.warn(`Odd One Out: no word pairs (${error.message})`); return [] } })()
+const oddone = createOddOneGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave, pairs: oddPairs })
 // Anime Clue Drop's Food pictures, read from Tumblr when there's a key (server/food.js).
 const food = createFoodSource({ apiKey: process.env.TUMBLR_API_KEY })
 const anime = createAnimeGames({ io, games, emitGame, schedule, clearGameTimers, cancelLeave, foodFor: food.postsFor })
@@ -152,7 +156,7 @@ const hits = createHitsGames({ io, games, emitGame, schedule, clearGameTimers, c
 // and optionally hostJoined(game, socket) for a host screen or controller connecting and maxPlayers(game)
 // when the limit depends on the game (Spin & Solve teams take more phones than solo play), with fullMessage(game) for
 // what a phone that can't join is told when the reason isn't a full room (a Red Herring case that has been dealt).
-const modes = { survey, wheel, fib, price, tongue, budget, herring, minds, pindrop, anime, populous, deepcut, hits }
+const modes = { survey, wheel, fib, price, tongue, budget, herring, minds, oddone, pindrop, anime, populous, deepcut, hits }
 // Looked up with hasOwn because the name comes from the browser ("toString" must not count as a game).
 const modeFor = (kind) => Object.hasOwn(modes, kind) ? modes[kind] : undefined
 const modeOf = (game) => modeFor(game?.kind)

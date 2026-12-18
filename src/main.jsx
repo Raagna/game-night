@@ -30,6 +30,7 @@ import { LobbyJoin, JoinCorner, Departures, QRCode, useJoinBase } from "./JoinQR
 import { Coach } from "./Tutorial";
 import HostControls from "./HostControls";
 import { MindsSetup, MindsDisplay, MindsPlayer, MindsController, MindsEnd } from "./minds/GreatMinds";
+import { OddSetup, OddDisplay, OddPlayer, OddController, OddEnd } from "./oddone/OddOneOut";
 import { SurveySetup, SurveyDisplay, SurveyPlayer, SurveyController, SurveyEnd, SoundToggle } from "./survey/SurveySays";
 import { WheelSetup, WheelDisplay, WheelPlayer, WheelController, WheelEnd } from "./wheel/SpinSolve";
 import { FibSetup, FibDisplay, FibPlayer, FibController, FibEnd } from "./fib/FibOrFact";
@@ -1086,7 +1087,7 @@ function Join({ onJoined, initialError, presetCode = "" }) {
         </button>
       </form>
       {error && <p className="notice" role="alert">{error}</p>}
-      <p className="muted">Jeoparty! takes up to 6 players, Spin &amp; Solve 6 (or 12 in teams), Fib or Fact and Price Check 8, Pin Drop, Anime Clue Drop and Shortest Clip 10, Survey Says!, Tip of the Tongue, Red Herring, Great Minds, Populous and Deep Cut 12, and Word Budget 16. You can join after a game starts, except in Red Herring, where every guest is dealt in at the start.</p>
+      <p className="muted">Jeoparty! takes up to 6 players, Spin &amp; Solve 6 (or 12 in teams), Fib or Fact and Price Check 8, Pin Drop, Anime Clue Drop and Shortest Clip 10, Survey Says!, Tip of the Tongue, Red Herring, Great Minds, Odd One Out, Populous and Deep Cut 12, and Word Budget 16. You can join after a game starts, except in Red Herring and Odd One Out, where everyone is dealt in at the start.</p>
       <a className="back-link" href="./"><Arrow back /> Game Night</a>
     </main>
   );
@@ -1179,7 +1180,7 @@ function ControllerOnPhone({ code }) {
     </details>
   );
 }
-const SETUPS = { jeopardy: Setup, survey: SurveySetup, wheel: WheelSetup, fib: FibSetup, price: PriceSetup, tongue: TongueSetup, budget: BudgetSetup, herring: HerringSetup, minds: MindsSetup, pindrop: PinDropSetup, anime: AnimeSetup, hits: HitsSetup, populous: PopulousSetup, deepcut: DeepCutSetup };
+const SETUPS = { jeopardy: Setup, survey: SurveySetup, wheel: WheelSetup, fib: FibSetup, price: PriceSetup, tongue: TongueSetup, budget: BudgetSetup, herring: HerringSetup, minds: MindsSetup, oddone: OddSetup, pindrop: PinDropSetup, anime: AnimeSetup, hits: HitsSetup, populous: PopulousSetup, deepcut: DeepCutSetup };
 
 function App() {
   const params = new URLSearchParams(location.search),
@@ -1386,6 +1387,12 @@ function App() {
     if (controller) return <>{banner}<DeepCutController game={game} onAction={action} /></>;
     if (host) return <>{banner}<DeepCutDisplay game={game} onAction={action} /></>;
     return <>{banner}<DeepCutPlayer game={game} playerId={playerId} /></>;
+  }
+  if (game.kind === "oddone") {
+    if (game.status === "complete") return <>{banner}<OddEnd game={game} host={host || controller} display={host} onAction={action} playerId={playerId} /></>;
+    if (controller) return <>{banner}<OddController game={game} onAction={action} /></>;
+    if (host) return <>{banner}<OddDisplay game={game} onAction={action} /></>;
+    return <>{banner}<OddPlayer game={game} playerId={playerId} /></>;
   }
   if (game.kind === "minds") {
     if (game.status === "complete") return <>{banner}<MindsEnd game={game} host={host || controller} display={host} onAction={action} playerId={playerId} /></>;
